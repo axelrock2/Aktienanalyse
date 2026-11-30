@@ -1,202 +1,202 @@
 {
-  "stand": "2026-11-27",
-  "erzeugt": "2026-11-27T16:33:54.279Z",
+  "stand": "2026-11-30",
+  "erzeugt": "2026-11-30T19:01:11.213Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "QCOM",
-      "name": "QUALCOMM Incorporated",
-      "kurs": 178.42,
-      "cur": "USD",
-      "wert": 5.79,
-      "stichtag": "2026-11-27"
-    },
-    {
       "sym": "ASX",
       "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 31.04,
+      "kurs": 33.37,
       "cur": "USD",
-      "wert": 5.26,
-      "stichtag": "2026-11-27"
+      "wert": 6.46,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "CENX",
-      "name": "Century Aluminum Company",
-      "kurs": 30.93,
+      "sym": "GOOGL",
+      "name": "Alphabet Inc.",
+      "kurs": 291.93,
       "cur": "USD",
-      "wert": 4.74,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "BABA",
-      "name": "Alibaba Group Holding Limited",
-      "kurs": 90.17,
-      "cur": "USD",
-      "wert": 4.53,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "AMZN",
-      "name": "Amazon.com, Inc.",
-      "kurs": 253.69,
-      "cur": "USD",
-      "wert": 3.79,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "META",
-      "name": "Meta Platforms, Inc.",
-      "kurs": 632.59,
-      "cur": "USD",
-      "wert": 3.72,
-      "stichtag": "2026-11-27"
+      "wert": 6.17,
+      "stichtag": "2026-11-30"
     },
     {
       "sym": "AVGO",
       "name": "Broadcom Inc.",
-      "kurs": 311.24,
+      "kurs": 328.27,
       "cur": "USD",
-      "wert": 3.45,
+      "wert": 5.1,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "GTES",
+      "name": "Gates Industrial Corporation Ltd.",
+      "kurs": 23.92,
+      "cur": "USD",
+      "wert": 4.89,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "1686.HK",
+      "name": "SUNeVision Holdings Ltd.",
+      "kurs": 4.22,
+      "cur": "HKD",
+      "wert": 4.58,
       "stichtag": "2026-11-27"
     },
     {
-      "sym": "CAT",
-      "name": "Caterpillar Inc.",
-      "kurs": 561.93,
-      "cur": "USD",
-      "wert": 3.36,
+      "sym": "2196.HK",
+      "name": "Shanghai Fosun Pharmaceutical (Group) Co., Ltd.",
+      "kurs": 15.34,
+      "cur": "HKD",
+      "wert": 4.35,
       "stichtag": "2026-11-27"
     },
     {
-      "sym": "ABX.TO",
-      "name": "Barrick Mining Corporation",
-      "kurs": 51.49,
-      "cur": "CAD",
-      "wert": 3.3,
-      "stichtag": "2026-11-27"
+      "sym": "CDW",
+      "name": "CDW Corporation",
+      "kurs": 171.7,
+      "cur": "USD",
+      "wert": -4.13,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "ATHM",
-      "name": "Autohome Inc.",
-      "kurs": 21.49,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 103.1,
       "cur": "USD",
-      "wert": 3.22,
-      "stichtag": "2026-11-27"
+      "wert": 3.95,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "INTC",
-      "name": "Intel Corporation",
-      "kurs": 56.22,
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 144.91,
       "cur": "USD",
-      "wert": 3.21,
-      "stichtag": "2026-11-27"
+      "wert": 3.89,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "TXN",
-      "name": "Texas Instruments Incorporated",
-      "kurs": 278.54,
+      "sym": "BNTX",
+      "name": "BioNTech SE",
+      "kurs": 91.87,
       "cur": "USD",
-      "wert": 3.09,
+      "wert": 3.63,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 365.51,
+      "cur": "USD",
+      "wert": 3.44,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "0388.HK",
+      "name": "Hong Kong Exchanges and Clearing Limited",
+      "kurs": 363.4,
+      "cur": "HKD",
+      "wert": 3.41,
       "stichtag": "2026-11-27"
     }
   ],
   "woche": [
     {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 100.82,
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 33.37,
       "cur": "USD",
-      "wert": 18.85,
-      "stichtag": "2026-11-27"
+      "wert": 27.01,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "0151.HK",
-      "name": "Want Want China Holdings Limited",
-      "kurs": 2.38,
-      "cur": "HKD",
-      "wert": -16.9,
-      "stichtag": "2026-11-26"
-    },
-    {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 418,
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 150.62,
       "cur": "USD",
-      "wert": -14.55,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "ABX.TO",
-      "name": "Barrick Mining Corporation",
-      "kurs": 51.49,
-      "cur": "CAD",
-      "wert": 13.8,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "AVGO",
-      "name": "Broadcom Inc.",
-      "kurs": 311.24,
-      "cur": "USD",
-      "wert": -10.21,
-      "stichtag": "2026-11-27"
+      "wert": 19.98,
+      "stichtag": "2026-11-30"
     },
     {
       "sym": "QCOM",
       "name": "QUALCOMM Incorporated",
-      "kurs": 178.42,
+      "kurs": 176.38,
       "cur": "USD",
-      "wert": 10.13,
+      "wert": 17.64,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 98.97,
+      "cur": "USD",
+      "wert": 17.05,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 144.91,
+      "cur": "USD",
+      "wert": 16.34,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "0151.HK",
+      "name": "Want Want China Holdings Limited",
+      "kurs": 2.39,
+      "cur": "HKD",
+      "wert": -15.82,
       "stichtag": "2026-11-27"
+    },
+    {
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 103.1,
+      "cur": "USD",
+      "wert": 15.58,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "INTC",
+      "name": "Intel Corporation",
+      "kurs": 59.01,
+      "cur": "USD",
+      "wert": 15.07,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 365.51,
+      "cur": "USD",
+      "wert": 14.68,
+      "stichtag": "2026-11-30"
+    },
+    {
+      "sym": "CENX",
+      "name": "Century Aluminum Company",
+      "kurs": 32.33,
+      "cur": "USD",
+      "wert": 14.18,
+      "stichtag": "2026-11-30"
     },
     {
       "sym": "BNTX",
       "name": "BioNTech SE",
-      "kurs": 89.39,
+      "kurs": 91.87,
       "cur": "USD",
-      "wert": 9.84,
-      "stichtag": "2026-11-27"
+      "wert": 13.48,
+      "stichtag": "2026-11-30"
     },
     {
-      "sym": "BMW.DE",
-      "name": "Bayerische Motoren Werke Aktiengesellschaft",
-      "kurs": 58.64,
-      "cur": "EUR",
-      "wert": 9.69,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "GDS",
-      "name": "GDS Holdings Limited",
-      "kurs": 13.5,
+      "sym": "CAT",
+      "name": "Caterpillar Inc.",
+      "kurs": 578.02,
       "cur": "USD",
-      "wert": -8.54,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "BABA",
-      "name": "Alibaba Group Holding Limited",
-      "kurs": 90.17,
-      "cur": "USD",
-      "wert": 8.23,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "NKE",
-      "name": "NIKE, Inc.",
-      "kurs": 37.13,
-      "cur": "USD",
-      "wert": 8.17,
-      "stichtag": "2026-11-27"
-    },
-    {
-      "sym": "BALD-B.ST",
-      "name": "Fastighets AB Balder (publ)",
-      "kurs": 54.88,
-      "cur": "SEK",
-      "wert": 8.12,
-      "stichtag": "2026-11-27"
+      "wert": 13.24,
+      "stichtag": "2026-11-30"
     }
   ]
 }
