@@ -1,202 +1,202 @@
 {
-  "stand": "2026-12-02",
-  "erzeugt": "2026-12-03T07:02:59.841Z",
+  "stand": "2026-12-04",
+  "erzeugt": "2026-12-04T14:43:29.339Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 89,
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 451.55,
       "cur": "USD",
-      "wert": -9.49,
-      "stichtag": "2026-12-02"
+      "wert": -7.93,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "CAMT",
-      "name": "Camtek Ltd.",
-      "kurs": 104.75,
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 99.88,
       "cur": "USD",
-      "wert": -4.14,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "ASX",
-      "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 33.96,
-      "cur": "USD",
-      "wert": -3.88,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "GPT.AX",
-      "name": "The GPT Group",
-      "kurs": 4.95,
-      "cur": "AUD",
-      "wert": -3.88,
-      "stichtag": "2026-12-03"
-    },
-    {
-      "sym": "TMO",
-      "name": "Thermo Fisher Scientific Inc.",
-      "kurs": 702.5,
-      "cur": "USD",
-      "wert": 3.77,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "GDS",
-      "name": "GDS Holdings Limited",
-      "kurs": 13.15,
-      "cur": "USD",
-      "wert": -3.45,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "TXN",
-      "name": "Texas Instruments Incorporated",
-      "kurs": 284.85,
-      "cur": "USD",
-      "wert": -3.44,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "BAYN.DE",
-      "name": "Bayer Aktiengesellschaft",
-      "kurs": 54.32,
-      "cur": "EUR",
-      "wert": 3.31,
-      "stichtag": "2026-12-01"
-    },
-    {
-      "sym": "INTC",
-      "name": "Intel Corporation",
-      "kurs": 60.5,
-      "cur": "USD",
-      "wert": -3.26,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "ATHM",
-      "name": "Autohome Inc.",
-      "kurs": 22.31,
-      "cur": "USD",
-      "wert": 3.19,
-      "stichtag": "2026-12-02"
+      "wert": -7.25,
+      "stichtag": "2026-12-04"
     },
     {
       "sym": "NVDA",
       "name": "NVIDIA Corporation",
-      "kurs": 151.72,
+      "kurs": 139.85,
       "cur": "USD",
-      "wert": -3.16,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "EPAC",
-      "name": "Enerpac Tool Group Corp.",
-      "kurs": 38.04,
-      "cur": "USD",
-      "wert": -3.06,
-      "stichtag": "2026-12-02"
-    }
-  ],
-  "woche": [
-    {
-      "sym": "ASX",
-      "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 33.96,
-      "cur": "USD",
-      "wert": 15.79,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "AVGO",
-      "name": "Broadcom Inc.",
-      "kurs": 340.36,
-      "cur": "USD",
-      "wert": 13.05,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 89,
-      "cur": "USD",
-      "wert": -12,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "FTNT",
-      "name": "Fortinet, Inc.",
-      "kurs": 147.84,
-      "cur": "USD",
-      "wert": 11.58,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 457.75,
-      "cur": "USD",
-      "wert": 10.76,
-      "stichtag": "2026-12-02"
-    },
-    {
-      "sym": "CAMT",
-      "name": "Camtek Ltd.",
-      "kurs": 104.75,
-      "cur": "USD",
-      "wert": 10.74,
-      "stichtag": "2026-12-02"
+      "wert": -7.12,
+      "stichtag": "2026-12-04"
     },
     {
       "sym": "INTC",
       "name": "Intel Corporation",
-      "kurs": 60.5,
+      "kurs": 59.31,
       "cur": "USD",
-      "wert": 10.4,
-      "stichtag": "2026-12-02"
+      "wert": -5.95,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "TXN",
-      "name": "Texas Instruments Incorporated",
-      "kurs": 284.85,
+      "sym": "AVGO",
+      "name": "Broadcom Inc.",
+      "kurs": 323.87,
       "cur": "USD",
-      "wert": 10.22,
-      "stichtag": "2026-12-02"
+      "wert": -5.87,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "CENX",
-      "name": "Century Aluminum Company",
-      "kurs": 31.97,
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 173.36,
       "cur": "USD",
-      "wert": 10.01,
-      "stichtag": "2026-12-02"
+      "wert": 5.34,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "META",
-      "name": "Meta Platforms, Inc.",
-      "kurs": 646.3,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 99.03,
       "cur": "USD",
-      "wert": 9.58,
-      "stichtag": "2026-12-02"
+      "wert": -5.33,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "BMW.DE",
-      "name": "Bayerische Motoren Werke Aktiengesellschaft",
-      "kurs": 58.18,
-      "cur": "EUR",
-      "wert": 9.24,
-      "stichtag": "2026-12-01"
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 34.43,
+      "cur": "USD",
+      "wert": -3.53,
+      "stichtag": "2026-12-04"
     },
     {
-      "sym": "ATHM",
-      "name": "Autohome Inc.",
-      "kurs": 22.31,
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 363.31,
       "cur": "USD",
-      "wert": 9.1,
-      "stichtag": "2026-12-02"
+      "wert": -3.39,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "MRK",
+      "name": "Merck & Co., Inc.",
+      "kurs": 147.38,
+      "cur": "USD",
+      "wert": 3.24,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "GDS",
+      "name": "GDS Holdings Limited",
+      "kurs": 13.06,
+      "cur": "USD",
+      "wert": -3.22,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "CRM",
+      "name": "Salesforce, Inc.",
+      "kurs": 188.63,
+      "cur": "USD",
+      "wert": 3.14,
+      "stichtag": "2026-12-04"
+    }
+  ],
+  "woche": [
+    {
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 173.36,
+      "cur": "USD",
+      "wert": 24.29,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 87.57,
+      "cur": "USD",
+      "wert": -13.51,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "CSCO",
+      "name": "Cisco Systems, Inc.",
+      "kurs": 108.33,
+      "cur": "USD",
+      "wert": 11.63,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "BNTX",
+      "name": "BioNTech SE",
+      "kurs": 97.88,
+      "cur": "USD",
+      "wert": 10.41,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 34.43,
+      "cur": "USD",
+      "wert": 9.86,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "QCOM",
+      "name": "QUALCOMM Incorporated",
+      "kurs": 164.9,
+      "cur": "USD",
+      "wert": -8.02,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "MSFT",
+      "name": "Microsoft Corporation",
+      "kurs": 455.9,
+      "cur": "USD",
+      "wert": -7.5,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "6666.HK",
+      "name": "Evergrande Property Services Group Limited",
+      "kurs": 1,
+      "cur": "HKD",
+      "wert": -7.37,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 139.85,
+      "cur": "USD",
+      "wert": -7.07,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 99.88,
+      "cur": "USD",
+      "wert": -6.77,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "CM",
+      "name": "Canadian Imperial Bank of Commerce",
+      "kurs": 111.05,
+      "cur": "USD",
+      "wert": 6.74,
+      "stichtag": "2026-12-04"
+    },
+    {
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 451.55,
+      "cur": "USD",
+      "wert": 6.36,
+      "stichtag": "2026-12-04"
     }
   ]
 }
