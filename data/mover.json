@@ -1,103 +1,103 @@
 {
-  "stand": "2026-12-08",
-  "erzeugt": "2026-12-08T18:11:41.468Z",
+  "stand": "2026-12-09",
+  "erzeugt": "2026-12-09T20:45:40.473Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "FTNT",
-      "name": "Fortinet, Inc.",
-      "kurs": 184.54,
-      "cur": "USD",
-      "wert": 9.59,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "CSCO",
-      "name": "Cisco Systems, Inc.",
-      "kurs": 118.28,
-      "cur": "USD",
-      "wert": 6.91,
-      "stichtag": "2026-12-08"
-    },
-    {
       "sym": "DNTH",
       "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 81.09,
+      "kurs": 97.32,
       "cur": "USD",
-      "wert": -4.4,
-      "stichtag": "2026-12-08"
+      "wert": 20.02,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "MSFT",
-      "name": "Microsoft Corporation",
-      "kurs": 472.4,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 86.33,
       "cur": "USD",
-      "wert": 3.02,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "2196.HK",
-      "name": "Shanghai Fosun Pharmaceutical (Group) Co., Ltd.",
-      "kurs": 15.29,
-      "cur": "HKD",
-      "wert": 2.34,
-      "stichtag": "2026-12-07"
-    },
-    {
-      "sym": "META",
-      "name": "Meta Platforms, Inc.",
-      "kurs": 665.08,
-      "cur": "USD",
-      "wert": 2.23,
-      "stichtag": "2026-12-08"
+      "wert": -10.05,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "ADBE",
       "name": "Adobe Inc.",
-      "kurs": 219.45,
+      "kurs": 209.07,
       "cur": "USD",
-      "wert": 2.11,
-      "stichtag": "2026-12-08"
+      "wert": -5.22,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "AMZN",
-      "name": "Amazon.com, Inc.",
-      "kurs": 260.57,
+      "sym": "CRM",
+      "name": "Salesforce, Inc.",
+      "kurs": 175.23,
       "cur": "USD",
-      "wert": 2.08,
-      "stichtag": "2026-12-08"
+      "wert": -4.44,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "BIP-PA",
-      "name": "Brookfield Infrastructure Partners Inc",
-      "kurs": 14.76,
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 176.52,
       "cur": "USD",
-      "wert": -1.93,
-      "stichtag": "2026-12-07"
+      "wert": -4.35,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "MSFT",
+      "name": "Microsoft Corporation",
+      "kurs": 456.79,
+      "cur": "USD",
+      "wert": -4.21,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "GTES",
+      "name": "Gates Industrial Corporation Ltd.",
+      "kurs": 24.4,
+      "cur": "USD",
+      "wert": 3.3,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "GE",
+      "name": "GE Aerospace",
+      "kurs": 344.3,
+      "cur": "USD",
+      "wert": 2.86,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "TMO",
+      "name": "Thermo Fisher Scientific Inc.",
+      "kurs": 695.36,
+      "cur": "USD",
+      "wert": -2.63,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "BNTX",
       "name": "BioNTech SE",
-      "kurs": 95.4,
+      "kurs": 91.93,
       "cur": "USD",
-      "wert": -1.67,
-      "stichtag": "2026-12-08"
+      "wert": -2.53,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "JPM",
-      "name": "JPMorgan Chase & Co.",
-      "kurs": 309.65,
-      "cur": "USD",
-      "wert": -1.63,
-      "stichtag": "2026-12-08"
+      "sym": "AIR.PA",
+      "name": "Airbus SE",
+      "kurs": 201.7,
+      "cur": "EUR",
+      "wert": 2.5,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "UNP",
-      "name": "Union Pacific Corporation",
-      "kurs": 294.47,
-      "cur": "USD",
-      "wert": -1.6,
+      "sym": "6666.HK",
+      "name": "Evergrande Property Services Group Limited",
+      "kurs": 1.04,
+      "cur": "HKD",
+      "wert": 2.45,
       "stichtag": "2026-12-08"
     }
   ],
@@ -105,98 +105,98 @@
     {
       "sym": "FTNT",
       "name": "Fortinet, Inc.",
-      "kurs": 184.54,
+      "kurs": 176.52,
       "cur": "USD",
-      "wert": 26.83,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 81.09,
-      "cur": "USD",
-      "wert": -17.53,
-      "stichtag": "2026-12-08"
+      "wert": 19.4,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "CSCO",
       "name": "Cisco Systems, Inc.",
-      "kurs": 118.28,
+      "kurs": 119.7,
       "cur": "USD",
-      "wert": 16.33,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "NVDA",
-      "name": "NVIDIA Corporation",
-      "kurs": 131.24,
-      "cur": "USD",
-      "wert": -16.23,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "ORCL",
-      "name": "Oracle Corporation",
-      "kurs": 95.53,
-      "cur": "USD",
-      "wert": -12.54,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "INTC",
-      "name": "Intel Corporation",
-      "kurs": 54.79,
-      "cur": "USD",
-      "wert": -12.39,
-      "stichtag": "2026-12-08"
+      "wert": 18,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "CAMT",
       "name": "Camtek Ltd.",
-      "kurs": 96.48,
+      "kurs": 86.33,
       "cur": "USD",
-      "wert": -11.7,
-      "stichtag": "2026-12-08"
+      "wert": -17.58,
+      "stichtag": "2026-12-09"
     },
     {
-      "sym": "CENX",
-      "name": "Century Aluminum Company",
-      "kurs": 29.39,
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 130.51,
       "cur": "USD",
-      "wert": -10.37,
-      "stichtag": "2026-12-08"
+      "wert": -13.98,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 97.32,
+      "cur": "USD",
+      "wert": 9.35,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "TSM",
       "name": "Taiwan Semiconductor Manufacturing Company Limited",
-      "kurs": 340.3,
+      "kurs": 337.27,
       "cur": "USD",
-      "wert": -10.05,
-      "stichtag": "2026-12-08"
+      "wert": -9,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "CRM",
+      "name": "Salesforce, Inc.",
+      "kurs": 175.23,
+      "cur": "USD",
+      "wert": -8.91,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "AVGO",
       "name": "Broadcom Inc.",
-      "kurs": 308.17,
+      "kurs": 311.39,
       "cur": "USD",
-      "wert": -9.86,
-      "stichtag": "2026-12-08"
+      "wert": -8.51,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 98.82,
+      "cur": "USD",
+      "wert": -7.8,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "INTC",
+      "name": "Intel Corporation",
+      "kurs": 55.9,
+      "cur": "USD",
+      "wert": -7.6,
+      "stichtag": "2026-12-09"
+    },
+    {
+      "sym": "HAFN",
+      "name": "Hafnia Limited",
+      "kurs": 9.73,
+      "cur": "USD",
+      "wert": 7.1,
+      "stichtag": "2026-12-09"
     },
     {
       "sym": "AMD",
       "name": "Advanced Micro Devices, Inc.",
-      "kurs": 422.98,
+      "kurs": 427.32,
       "cur": "USD",
-      "wert": -8.78,
-      "stichtag": "2026-12-08"
-    },
-    {
-      "sym": "ASX",
-      "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 32.35,
-      "cur": "USD",
-      "wert": -8.43,
-      "stichtag": "2026-12-08"
+      "wert": -6.65,
+      "stichtag": "2026-12-09"
     }
   ]
 }
