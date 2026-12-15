@@ -1,6 +1,6 @@
 {
   "stand": "2026-12-11",
-  "erzeugt": "2026-12-11T23:19:56.162Z",
+  "erzeugt": "2026-12-15T01:26:17.085Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
@@ -27,6 +27,14 @@
       "cur": "USD",
       "wert": 6.63,
       "stichtag": "2026-12-11"
+    },
+    {
+      "sym": "6666.HK",
+      "name": "Evergrande Property Services Group Limited",
+      "kurs": 0.95,
+      "cur": "HKD",
+      "wert": -6.4,
+      "stichtag": "2026-12-15"
     },
     {
       "sym": "META",
@@ -69,20 +77,12 @@
       "stichtag": "2026-12-11"
     },
     {
-      "sym": "0151.HK",
-      "name": "Want Want China Holdings Limited",
-      "kurs": 2.49,
-      "cur": "HKD",
-      "wert": 4.84,
-      "stichtag": "2026-12-11"
-    },
-    {
-      "sym": "SAP.DE",
-      "name": "SAP SE",
-      "kurs": 186.6,
-      "cur": "EUR",
-      "wert": -3.43,
-      "stichtag": "2026-12-10"
+      "sym": "ABX.TO",
+      "name": "Barrick Mining Corporation",
+      "kurs": 48.62,
+      "cur": "CAD",
+      "wert": -4.05,
+      "stichtag": "2026-12-14"
     },
     {
       "sym": "GE",
@@ -159,6 +159,14 @@
       "stichtag": "2026-12-11"
     },
     {
+      "sym": "6666.HK",
+      "name": "Evergrande Property Services Group Limited",
+      "kurs": 0.95,
+      "cur": "HKD",
+      "wert": -9.09,
+      "stichtag": "2026-12-15"
+    },
+    {
       "sym": "CDW",
       "name": "CDW Corporation",
       "kurs": 167.82,
@@ -180,14 +188,6 @@
       "kurs": 31.2,
       "cur": "USD",
       "wert": -8.69,
-      "stichtag": "2026-12-11"
-    },
-    {
-      "sym": "0151.HK",
-      "name": "Want Want China Holdings Limited",
-      "kurs": 2.49,
-      "cur": "HKD",
-      "wert": 8.5,
       "stichtag": "2026-12-11"
     },
     {
