@@ -1,103 +1,103 @@
 {
   "stand": "2026-12-16",
-  "erzeugt": "2026-12-16T17:06:29.816Z",
+  "erzeugt": "2026-12-17T12:54:47.632Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "ASX",
-      "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 30.61,
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 454.45,
       "cur": "USD",
-      "wert": 6.25,
+      "wert": 9.3,
       "stichtag": "2026-12-16"
     },
     {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 440.19,
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 31.12,
       "cur": "USD",
-      "wert": 5.87,
+      "wert": 8.02,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "QCOM",
       "name": "QUALCOMM Incorporated",
-      "kurs": 154.16,
+      "kurs": 157.21,
       "cur": "USD",
-      "wert": 5.6,
+      "wert": 7.69,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "TXN",
       "name": "Texas Instruments Incorporated",
-      "kurs": 271.73,
+      "kurs": 273.26,
       "cur": "USD",
-      "wert": 4.9,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "GDS",
-      "name": "GDS Holdings Limited",
-      "kurs": 13.06,
-      "cur": "USD",
-      "wert": 4.56,
+      "wert": 5.49,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "TMO",
       "name": "Thermo Fisher Scientific Inc.",
-      "kurs": 688.22,
+      "kurs": 698.45,
       "cur": "USD",
-      "wert": 3.86,
+      "wert": 5.4,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "TSM",
       "name": "Taiwan Semiconductor Manufacturing Company Limited",
-      "kurs": 329.48,
+      "kurs": 333.4,
       "cur": "USD",
-      "wert": 3.8,
+      "wert": 5.04,
       "stichtag": "2026-12-16"
     },
     {
-      "sym": "CRM",
-      "name": "Salesforce, Inc.",
-      "kurs": 155.51,
-      "cur": "USD",
-      "wert": -3.47,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "6666.HK",
-      "name": "Evergrande Property Services Group Limited",
-      "kurs": 0.98,
-      "cur": "HKD",
-      "wert": -3.45,
-      "stichtag": "2026-12-15"
-    },
-    {
-      "sym": "MC.PA",
-      "name": "LVMH Moët Hennessy - Louis Vuitton, Société Européenne",
-      "kurs": 357.7,
+      "sym": "ASML.AS",
+      "name": "ASML Holding N.V.",
+      "kurs": 1285.2,
       "cur": "EUR",
-      "wert": -3.43,
-      "stichtag": "2026-12-16"
+      "wert": 4.83,
+      "stichtag": "2026-12-17"
     },
     {
       "sym": "HAFN",
       "name": "Hafnia Limited",
-      "kurs": 9,
+      "kurs": 9.14,
       "cur": "USD",
-      "wert": 3.21,
+      "wert": 4.82,
       "stichtag": "2026-12-16"
     },
     {
-      "sym": "PFE",
-      "name": "Pfizer Inc.",
-      "kurs": 25.76,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 86.65,
       "cur": "USD",
-      "wert": -3.12,
+      "wert": 4.55,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "INTC",
+      "name": "Intel Corporation",
+      "kurs": 53.65,
+      "cur": "USD",
+      "wert": 4.54,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 103.37,
+      "cur": "USD",
+      "wert": 4.35,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "GDS",
+      "name": "GDS Holdings Limited",
+      "kurs": 13.03,
+      "cur": "USD",
+      "wert": 4.32,
       "stichtag": "2026-12-16"
     }
   ],
@@ -105,98 +105,98 @@
     {
       "sym": "CENX",
       "name": "Century Aluminum Company",
-      "kurs": 25.65,
+      "kurs": 25.78,
       "cur": "USD",
-      "wert": -15.26,
+      "wert": -14.83,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "AVGO",
       "name": "Broadcom Inc.",
-      "kurs": 358.14,
+      "kurs": 360.68,
       "cur": "USD",
-      "wert": 13.2,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "EPAC",
-      "name": "Enerpac Tool Group Corp.",
-      "kurs": 33.33,
-      "cur": "USD",
-      "wert": -11.46,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "CRM",
-      "name": "Salesforce, Inc.",
-      "kurs": 155.51,
-      "cur": "USD",
-      "wert": -11.02,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "XOM",
-      "name": "ExxonMobil Holdings Corporation",
-      "kurs": 146.37,
-      "cur": "USD",
-      "wert": -10.37,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "BNTX",
-      "name": "BioNTech SE",
-      "kurs": 82.64,
-      "cur": "USD",
-      "wert": -10.12,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "DB",
-      "name": "Deutsche Bank Aktiengesellschaft",
-      "kurs": 30.19,
-      "cur": "USD",
-      "wert": -10.04,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "CVX",
-      "name": "Chevron Corporation",
-      "kurs": 191.63,
-      "cur": "USD",
-      "wert": -9.77,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "NVDA",
-      "name": "NVIDIA Corporation",
-      "kurs": 119.86,
-      "cur": "USD",
-      "wert": -9.76,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "MC.PA",
-      "name": "LVMH Moët Hennessy - Louis Vuitton, Société Européenne",
-      "kurs": 357.7,
-      "cur": "EUR",
-      "wert": -9.64,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "GTES",
-      "name": "Gates Industrial Corporation Ltd.",
-      "kurs": 22.18,
-      "cur": "USD",
-      "wert": -9.47,
+      "wert": 14.01,
       "stichtag": "2026-12-16"
     },
     {
       "sym": "ORCL",
       "name": "Oracle Corporation",
-      "kurs": 108.69,
+      "kurs": 112.42,
       "cur": "USD",
-      "wert": 9.4,
+      "wert": 13.16,
       "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "EPAC",
+      "name": "Enerpac Tool Group Corp.",
+      "kurs": 33.02,
+      "cur": "USD",
+      "wert": -12.3,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "CRM",
+      "name": "Salesforce, Inc.",
+      "kurs": 156.77,
+      "cur": "USD",
+      "wert": -10.3,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "PFE",
+      "name": "Pfizer Inc.",
+      "kurs": 25.5,
+      "cur": "USD",
+      "wert": -10.12,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "XOM",
+      "name": "ExxonMobil Holdings Corporation",
+      "kurs": 146.9,
+      "cur": "USD",
+      "wert": -10.05,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "BNTX",
+      "name": "BioNTech SE",
+      "kurs": 83.18,
+      "cur": "USD",
+      "wert": -9.53,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "GTES",
+      "name": "Gates Industrial Corporation Ltd.",
+      "kurs": 22.19,
+      "cur": "USD",
+      "wert": -9.43,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "DB",
+      "name": "Deutsche Bank Aktiengesellschaft",
+      "kurs": 30.42,
+      "cur": "USD",
+      "wert": -9.36,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "CVX",
+      "name": "Chevron Corporation",
+      "kurs": 192.81,
+      "cur": "USD",
+      "wert": -9.21,
+      "stichtag": "2026-12-16"
+    },
+    {
+      "sym": "ASML.AS",
+      "name": "ASML Holding N.V.",
+      "kurs": 1285.2,
+      "cur": "EUR",
+      "wert": 8.46,
+      "stichtag": "2026-12-17"
     }
   ]
 }
