@@ -1,201 +1,201 @@
 {
-  "stand": "2026-12-16",
-  "erzeugt": "2026-12-17T12:54:47.632Z",
+  "stand": "2026-12-17",
+  "erzeugt": "2026-12-18T12:34:44.313Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 454.45,
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 137.77,
       "cur": "USD",
-      "wert": 9.3,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "ASX",
-      "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 31.12,
-      "cur": "USD",
-      "wert": 8.02,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "QCOM",
-      "name": "QUALCOMM Incorporated",
-      "kurs": 157.21,
-      "cur": "USD",
-      "wert": 7.69,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "TXN",
-      "name": "Texas Instruments Incorporated",
-      "kurs": 273.26,
-      "cur": "USD",
-      "wert": 5.49,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "TMO",
-      "name": "Thermo Fisher Scientific Inc.",
-      "kurs": 698.45,
-      "cur": "USD",
-      "wert": 5.4,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "TSM",
-      "name": "Taiwan Semiconductor Manufacturing Company Limited",
-      "kurs": 333.4,
-      "cur": "USD",
-      "wert": 5.04,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "ASML.AS",
-      "name": "ASML Holding N.V.",
-      "kurs": 1285.2,
-      "cur": "EUR",
-      "wert": 4.83,
+      "wert": 11.75,
       "stichtag": "2026-12-17"
     },
     {
-      "sym": "HAFN",
-      "name": "Hafnia Limited",
-      "kurs": 9.14,
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 507.18,
       "cur": "USD",
-      "wert": 4.82,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "CAMT",
-      "name": "Camtek Ltd.",
-      "kurs": 86.65,
-      "cur": "USD",
-      "wert": 4.55,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "INTC",
-      "name": "Intel Corporation",
-      "kurs": 53.65,
-      "cur": "USD",
-      "wert": 4.54,
-      "stichtag": "2026-12-16"
-    },
-    {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 103.37,
-      "cur": "USD",
-      "wert": 4.35,
-      "stichtag": "2026-12-16"
+      "wert": 11.6,
+      "stichtag": "2026-12-17"
     },
     {
       "sym": "GDS",
       "name": "GDS Holdings Limited",
-      "kurs": 13.03,
+      "kurs": 14.4,
       "cur": "USD",
-      "wert": 4.32,
-      "stichtag": "2026-12-16"
-    }
-  ],
-  "woche": [
+      "wert": 10.51,
+      "stichtag": "2026-12-17"
+    },
     {
-      "sym": "CENX",
-      "name": "Century Aluminum Company",
-      "kurs": 25.78,
+      "sym": "INTC",
+      "name": "Intel Corporation",
+      "kurs": 58.59,
       "cur": "USD",
-      "wert": -14.83,
-      "stichtag": "2026-12-16"
+      "wert": 9.21,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 33.84,
+      "cur": "USD",
+      "wert": 8.74,
+      "stichtag": "2026-12-17"
     },
     {
       "sym": "AVGO",
       "name": "Broadcom Inc.",
-      "kurs": 360.68,
+      "kurs": 389.05,
       "cur": "USD",
-      "wert": 14.01,
-      "stichtag": "2026-12-16"
+      "wert": 7.87,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 93.07,
+      "cur": "USD",
+      "wert": 7.41,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 357.07,
+      "cur": "USD",
+      "wert": 7.1,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "QCOM",
+      "name": "QUALCOMM Incorporated",
+      "kurs": 168.01,
+      "cur": "USD",
+      "wert": 6.87,
+      "stichtag": "2026-12-17"
     },
     {
       "sym": "ORCL",
       "name": "Oracle Corporation",
-      "kurs": 112.42,
+      "kurs": 120.01,
       "cur": "USD",
-      "wert": 13.16,
-      "stichtag": "2026-12-16"
+      "wert": 6.75,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "EPAC",
-      "name": "Enerpac Tool Group Corp.",
-      "kurs": 33.02,
+      "sym": "TXN",
+      "name": "Texas Instruments Incorporated",
+      "kurs": 290.88,
       "cur": "USD",
-      "wert": -12.3,
-      "stichtag": "2026-12-16"
+      "wert": 6.45,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "CRM",
-      "name": "Salesforce, Inc.",
-      "kurs": 156.77,
+      "sym": "GOOGL",
+      "name": "Alphabet Inc.",
+      "kurs": 279.92,
       "cur": "USD",
-      "wert": -10.3,
-      "stichtag": "2026-12-16"
+      "wert": 5.23,
+      "stichtag": "2026-12-17"
+    }
+  ],
+  "woche": [
+    {
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 507.18,
+      "cur": "USD",
+      "wert": 24.48,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "PFE",
-      "name": "Pfizer Inc.",
-      "kurs": 25.5,
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 120.01,
       "cur": "USD",
-      "wert": -10.12,
-      "stichtag": "2026-12-16"
+      "wert": 24.03,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "XOM",
-      "name": "ExxonMobil Holdings Corporation",
-      "kurs": 146.9,
+      "sym": "AVGO",
+      "name": "Broadcom Inc.",
+      "kurs": 389.05,
       "cur": "USD",
-      "wert": -10.05,
-      "stichtag": "2026-12-16"
+      "wert": 20.58,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "BNTX",
-      "name": "BioNTech SE",
-      "kurs": 83.18,
+      "sym": "GDS",
+      "name": "GDS Holdings Limited",
+      "kurs": 14.4,
       "cur": "USD",
-      "wert": -9.53,
-      "stichtag": "2026-12-16"
+      "wert": 15.11,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "GTES",
-      "name": "Gates Industrial Corporation Ltd.",
-      "kurs": 22.19,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 93.07,
       "cur": "USD",
-      "wert": -9.43,
-      "stichtag": "2026-12-16"
+      "wert": 11.73,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "DB",
-      "name": "Deutsche Bank Aktiengesellschaft",
-      "kurs": 30.42,
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 105.11,
       "cur": "USD",
-      "wert": -9.36,
-      "stichtag": "2026-12-16"
+      "wert": 11.29,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "CVX",
-      "name": "Chevron Corporation",
-      "kurs": 192.81,
+      "sym": "QCOM",
+      "name": "QUALCOMM Incorporated",
+      "kurs": 168.01,
       "cur": "USD",
-      "wert": -9.21,
-      "stichtag": "2026-12-16"
+      "wert": 10.56,
+      "stichtag": "2026-12-17"
     },
     {
-      "sym": "ASML.AS",
-      "name": "ASML Holding N.V.",
-      "kurs": 1285.2,
-      "cur": "EUR",
-      "wert": 8.46,
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 357.07,
+      "cur": "USD",
+      "wert": 10.12,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "INTC",
+      "name": "Intel Corporation",
+      "kurs": 58.59,
+      "cur": "USD",
+      "wert": 9.97,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 137.77,
+      "cur": "USD",
+      "wert": 9.72,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "HWM",
+      "name": "Howmet Aerospace Inc.",
+      "kurs": 240.92,
+      "cur": "USD",
+      "wert": 8.52,
+      "stichtag": "2026-12-17"
+    },
+    {
+      "sym": "META",
+      "name": "Meta Platforms, Inc.",
+      "kurs": 703.8,
+      "cur": "USD",
+      "wert": 8.39,
       "stichtag": "2026-12-17"
     }
   ]
