@@ -1,6 +1,6 @@
 {
   "stand": "2026-12-21",
-  "erzeugt": "2026-12-22T13:53:47.617Z",
+  "erzeugt": "2026-12-23T13:38:34.037Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
@@ -13,14 +13,6 @@
       "stichtag": "2026-12-21"
     },
     {
-      "sym": "6666.HK",
-      "name": "Evergrande Property Services Group Limited",
-      "kurs": 0.99,
-      "cur": "HKD",
-      "wert": -4.37,
-      "stichtag": "2026-12-22"
-    },
-    {
       "sym": "CENX",
       "name": "Century Aluminum Company",
       "kurs": 27.97,
@@ -29,36 +21,12 @@
       "stichtag": "2026-12-21"
     },
     {
-      "sym": "7203.T",
-      "name": "Toyota Motor Corporation",
-      "kurs": 3573,
-      "cur": "JPY",
-      "wert": 3.87,
-      "stichtag": "2026-12-22"
-    },
-    {
-      "sym": "CE.MI",
-      "name": "Credito Emiliano S.p.A.",
-      "kurs": 21.08,
-      "cur": "EUR",
-      "wert": 3.74,
-      "stichtag": "2026-12-22"
-    },
-    {
       "sym": "CW",
       "name": "Curtiss-Wright Corporation",
       "kurs": 509.75,
       "cur": "USD",
       "wert": 3.42,
       "stichtag": "2026-12-21"
-    },
-    {
-      "sym": "ASML.AS",
-      "name": "ASML Holding N.V.",
-      "kurs": 1251.2,
-      "cur": "EUR",
-      "wert": -3.41,
-      "stichtag": "2026-12-22"
     },
     {
       "sym": "CAMT",
@@ -75,6 +43,14 @@
       "cur": "USD",
       "wert": 3.15,
       "stichtag": "2026-12-21"
+    },
+    {
+      "sym": "1199.HK",
+      "name": "COSCO SHIPPING Ports Limited",
+      "kurs": 6.93,
+      "cur": "HKD",
+      "wert": 3.05,
+      "stichtag": "2026-12-23"
     },
     {
       "sym": "GE",
@@ -98,6 +74,30 @@
       "kurs": 290.16,
       "cur": "USD",
       "wert": 2.72,
+      "stichtag": "2026-12-21"
+    },
+    {
+      "sym": "HWM",
+      "name": "Howmet Aerospace Inc.",
+      "kurs": 246.51,
+      "cur": "USD",
+      "wert": 2.55,
+      "stichtag": "2026-12-21"
+    },
+    {
+      "sym": "DB",
+      "name": "Deutsche Bank Aktiengesellschaft",
+      "kurs": 31.95,
+      "cur": "USD",
+      "wert": 2.47,
+      "stichtag": "2026-12-21"
+    },
+    {
+      "sym": "HAFN",
+      "name": "Hafnia Limited",
+      "kurs": 8.54,
+      "cur": "USD",
+      "wert": 2.4,
       "stichtag": "2026-12-21"
     }
   ],
