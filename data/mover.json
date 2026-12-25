@@ -1,32 +1,24 @@
 {
-  "stand": "2026-12-23",
-  "erzeugt": "2026-12-24T13:44:10.882Z",
+  "stand": "2026-12-24",
+  "erzeugt": "2026-12-25T13:37:10.740Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
+      "sym": "ATHM",
+      "name": "Autohome Inc.",
+      "kurs": 23.82,
+      "cur": "USD",
+      "wert": 3.39,
+      "stichtag": "2026-12-24"
+    },
+    {
       "sym": "GDS",
       "name": "GDS Holdings Limited",
-      "kurs": 13.84,
+      "kurs": 13.46,
       "cur": "USD",
-      "wert": 5.09,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "NVDA",
-      "name": "NVIDIA Corporation",
-      "kurs": 140.81,
-      "cur": "USD",
-      "wert": 4.36,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "AVGO",
-      "name": "Broadcom Inc.",
-      "kurs": 399.65,
-      "cur": "USD",
-      "wert": 2.75,
-      "stichtag": "2026-12-23"
+      "wert": -2.75,
+      "stichtag": "2026-12-24"
     },
     {
       "sym": "ERIBR.HE",
@@ -34,22 +26,6 @@
       "kurs": 10.01,
       "cur": "EUR",
       "wert": 2.74,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 487.62,
-      "cur": "USD",
-      "wert": 2.52,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "GE",
-      "name": "GE Aerospace",
-      "kurs": 356.07,
-      "cur": "USD",
-      "wert": 2.35,
       "stichtag": "2026-12-23"
     },
     {
@@ -61,28 +37,12 @@
       "stichtag": "2026-12-23"
     },
     {
-      "sym": "DNTH",
-      "name": "Dianthus Therapeutics, Inc.",
-      "kurs": 102.22,
+      "sym": "ADBE",
+      "name": "Adobe Inc.",
+      "kurs": 209.3,
       "cur": "USD",
-      "wert": 2.22,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "CAT",
-      "name": "Caterpillar Inc.",
-      "kurs": 586.4,
-      "cur": "USD",
-      "wert": 2.1,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "INTC",
-      "name": "Intel Corporation",
-      "kurs": 58,
-      "cur": "USD",
-      "wert": 1.99,
-      "stichtag": "2026-12-23"
+      "wert": 2.07,
+      "stichtag": "2026-12-24"
     },
     {
       "sym": "MBG.DE",
@@ -93,62 +53,70 @@
       "stichtag": "2026-12-23"
     },
     {
-      "sym": "EPAC",
-      "name": "Enerpac Tool Group Corp.",
-      "kurs": 34.11,
+      "sym": "HMC",
+      "name": "Honda Motor Co., Ltd.",
+      "kurs": 35.36,
       "cur": "USD",
-      "wert": 1.85,
-      "stichtag": "2026-12-23"
+      "wert": -1.89,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 120.04,
+      "cur": "USD",
+      "wert": 1.88,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "CRM",
+      "name": "Salesforce, Inc.",
+      "kurs": 156.67,
+      "cur": "USD",
+      "wert": 1.87,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "MA",
+      "name": "Mastercard Incorporated",
+      "kurs": 685.49,
+      "cur": "USD",
+      "wert": 1.8,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 30.89,
+      "cur": "USD",
+      "wert": -1.78,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "CDW",
+      "name": "CDW Corporation",
+      "kurs": 188.06,
+      "cur": "USD",
+      "wert": 1.73,
+      "stichtag": "2026-12-24"
     }
   ],
   "woche": [
     {
       "sym": "FTNT",
       "name": "Fortinet, Inc.",
-      "kurs": 199.41,
+      "kurs": 202.14,
       "cur": "USD",
-      "wert": 14.52,
-      "stichtag": "2026-12-23"
+      "wert": 12.63,
+      "stichtag": "2026-12-24"
     },
     {
-      "sym": "NVDA",
-      "name": "NVIDIA Corporation",
-      "kurs": 140.81,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 81.35,
       "cur": "USD",
-      "wert": 14.22,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "GE",
-      "name": "GE Aerospace",
-      "kurs": 356.07,
-      "cur": "USD",
-      "wert": 11.2,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "AVGO",
-      "name": "Broadcom Inc.",
-      "kurs": 399.65,
-      "cur": "USD",
-      "wert": 10.8,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "AMZN",
-      "name": "Amazon.com, Inc.",
-      "kurs": 273.24,
-      "cur": "USD",
-      "wert": 9.17,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "CSCO",
-      "name": "Cisco Systems, Inc.",
-      "kurs": 131.09,
-      "cur": "USD",
-      "wert": 9.11,
-      "stichtag": "2026-12-23"
+      "wert": -12.59,
+      "stichtag": "2026-12-24"
     },
     {
       "sym": "ERIBR.HE",
@@ -159,36 +127,12 @@
       "stichtag": "2026-12-23"
     },
     {
-      "sym": "MSFT",
-      "name": "Microsoft Corporation",
-      "kurs": 460.21,
+      "sym": "ASX",
+      "name": "ASE Technology Holding Co., Ltd.",
+      "kurs": 30.89,
       "cur": "USD",
-      "wert": 8.98,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "GOOGL",
-      "name": "Alphabet Inc.",
-      "kurs": 289.42,
-      "cur": "USD",
-      "wert": 8.8,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "HMC",
-      "name": "Honda Motor Co., Ltd.",
-      "kurs": 36.04,
-      "cur": "USD",
-      "wert": 8.78,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "CSQ",
-      "name": "Calamos Strategic Total Return Fund",
-      "kurs": 18.91,
-      "cur": "USD",
-      "wert": 8.74,
-      "stichtag": "2026-12-23"
+      "wert": -8.72,
+      "stichtag": "2026-12-24"
     },
     {
       "sym": "MBG.DE",
@@ -197,6 +141,62 @@
       "cur": "EUR",
       "wert": 8.66,
       "stichtag": "2026-12-23"
+    },
+    {
+      "sym": "GE",
+      "name": "GE Aerospace",
+      "kurs": 360.12,
+      "cur": "USD",
+      "wert": 8.52,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "DTE.DE",
+      "name": "Deutsche Telekom AG",
+      "kurs": 29.17,
+      "cur": "EUR",
+      "wert": 8.32,
+      "stichtag": "2026-12-23"
+    },
+    {
+      "sym": "CE.MI",
+      "name": "Credito Emiliano S.p.A.",
+      "kurs": 21.06,
+      "cur": "EUR",
+      "wert": 7.94,
+      "stichtag": "2026-12-23"
+    },
+    {
+      "sym": "HAFN",
+      "name": "Hafnia Limited",
+      "kurs": 8.77,
+      "cur": "USD",
+      "wert": -7.68,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "SIE.DE",
+      "name": "Siemens Aktiengesellschaft",
+      "kurs": 263.55,
+      "cur": "EUR",
+      "wert": 7.33,
+      "stichtag": "2026-12-23"
+    },
+    {
+      "sym": "ALV.DE",
+      "name": "Allianz SE",
+      "kurs": 482.6,
+      "cur": "EUR",
+      "wert": 7.22,
+      "stichtag": "2026-12-23"
+    },
+    {
+      "sym": "1199.HK",
+      "name": "COSCO SHIPPING Ports Limited",
+      "kurs": 6.95,
+      "cur": "HKD",
+      "wert": 7.16,
+      "stichtag": "2026-12-24"
     }
   ]
 }
