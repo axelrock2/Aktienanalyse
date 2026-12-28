@@ -1,194 +1,154 @@
 {
-  "stand": "2026-12-24",
-  "erzeugt": "2026-12-25T13:37:10.740Z",
+  "stand": "2026-12-28",
+  "erzeugt": "2026-12-28T16:26:51.047Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "ATHM",
-      "name": "Autohome Inc.",
-      "kurs": 23.82,
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 116.06,
       "cur": "USD",
-      "wert": 3.39,
-      "stichtag": "2026-12-24"
+      "wert": -3.32,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "BABA",
+      "name": "Alibaba Group Holding Limited",
+      "kurs": 83.24,
+      "cur": "USD",
+      "wert": -2.4,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 469.67,
+      "cur": "USD",
+      "wert": -2.38,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "QCOM",
+      "name": "QUALCOMM Incorporated",
+      "kurs": 161.56,
+      "cur": "USD",
+      "wert": -2,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "GDS",
       "name": "GDS Holdings Limited",
-      "kurs": 13.46,
+      "kurs": 13.21,
       "cur": "USD",
-      "wert": -2.75,
-      "stichtag": "2026-12-24"
+      "wert": -1.83,
+      "stichtag": "2026-12-28"
     },
     {
-      "sym": "ERIBR.HE",
-      "name": "Telefonaktiebolaget LM Ericsson (publ)",
-      "kurs": 10.01,
-      "cur": "EUR",
-      "wert": 2.74,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "BMW.DE",
-      "name": "Bayerische Motoren Werke Aktiengesellschaft",
-      "kurs": 62.7,
-      "cur": "EUR",
-      "wert": 2.28,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "ADBE",
-      "name": "Adobe Inc.",
-      "kurs": 209.3,
+      "sym": "ATHM",
+      "name": "Autohome Inc.",
+      "kurs": 23.41,
       "cur": "USD",
-      "wert": 2.07,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "MBG.DE",
-      "name": "Mercedes-Benz Group AG",
-      "kurs": 39.78,
-      "cur": "EUR",
-      "wert": 1.96,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "HMC",
-      "name": "Honda Motor Co., Ltd.",
-      "kurs": 35.36,
-      "cur": "USD",
-      "wert": -1.89,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "ORCL",
-      "name": "Oracle Corporation",
-      "kurs": 120.04,
-      "cur": "USD",
-      "wert": 1.88,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "CRM",
-      "name": "Salesforce, Inc.",
-      "kurs": 156.67,
-      "cur": "USD",
-      "wert": 1.87,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "MA",
-      "name": "Mastercard Incorporated",
-      "kurs": 685.49,
-      "cur": "USD",
-      "wert": 1.8,
-      "stichtag": "2026-12-24"
+      "wert": -1.72,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "ASX",
       "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 30.89,
+      "kurs": 30.36,
       "cur": "USD",
-      "wert": -1.78,
-      "stichtag": "2026-12-24"
+      "wert": -1.7,
+      "stichtag": "2026-12-28"
     },
     {
-      "sym": "CDW",
-      "name": "CDW Corporation",
-      "kurs": 188.06,
+      "sym": "GOOGL",
+      "name": "Alphabet Inc.",
+      "kurs": 288.3,
       "cur": "USD",
-      "wert": 1.73,
-      "stichtag": "2026-12-24"
+      "wert": -1.57,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "kurs": 342.74,
+      "cur": "USD",
+      "wert": -1.54,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "NVDA",
+      "name": "NVIDIA Corporation",
+      "kurs": 139.67,
+      "cur": "USD",
+      "wert": -1.52,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "META",
+      "name": "Meta Platforms, Inc.",
+      "kurs": 725.73,
+      "cur": "USD",
+      "wert": -1.51,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "ASML.AS",
+      "name": "ASML Holding N.V.",
+      "kurs": 1289.6,
+      "cur": "EUR",
+      "wert": 1.4,
+      "stichtag": "2026-12-28"
     }
   ],
   "woche": [
     {
-      "sym": "FTNT",
-      "name": "Fortinet, Inc.",
-      "kurs": 202.14,
-      "cur": "USD",
-      "wert": 12.63,
-      "stichtag": "2026-12-24"
-    },
-    {
       "sym": "CAMT",
       "name": "Camtek Ltd.",
-      "kurs": 81.35,
+      "kurs": 80.49,
       "cur": "USD",
-      "wert": -12.59,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "ERIBR.HE",
-      "name": "Telefonaktiebolaget LM Ericsson (publ)",
-      "kurs": 10.01,
-      "cur": "EUR",
-      "wert": 9.08,
-      "stichtag": "2026-12-23"
+      "wert": -12.99,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "ASX",
       "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 30.89,
+      "kurs": 30.36,
       "cur": "USD",
-      "wert": -8.72,
-      "stichtag": "2026-12-24"
+      "wert": -9.25,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "MBG.DE",
       "name": "Mercedes-Benz Group AG",
-      "kurs": 39.78,
+      "kurs": 39.51,
       "cur": "EUR",
-      "wert": 8.66,
-      "stichtag": "2026-12-23"
+      "wert": 8.51,
+      "stichtag": "2026-12-28"
     },
     {
-      "sym": "GE",
-      "name": "GE Aerospace",
-      "kurs": 360.12,
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 469.67,
       "cur": "USD",
-      "wert": 8.52,
-      "stichtag": "2026-12-24"
+      "wert": -8.42,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "DTE.DE",
       "name": "Deutsche Telekom AG",
-      "kurs": 29.17,
+      "kurs": 29.38,
       "cur": "EUR",
-      "wert": 8.32,
-      "stichtag": "2026-12-23"
+      "wert": 7.38,
+      "stichtag": "2026-12-28"
     },
     {
-      "sym": "CE.MI",
-      "name": "Credito Emiliano S.p.A.",
-      "kurs": 21.06,
+      "sym": "ERIBR.HE",
+      "name": "Telefonaktiebolaget LM Ericsson (publ)",
+      "kurs": 10.02,
       "cur": "EUR",
-      "wert": 7.94,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "HAFN",
-      "name": "Hafnia Limited",
-      "kurs": 8.77,
-      "cur": "USD",
-      "wert": -7.68,
-      "stichtag": "2026-12-24"
-    },
-    {
-      "sym": "SIE.DE",
-      "name": "Siemens Aktiengesellschaft",
-      "kurs": 263.55,
-      "cur": "EUR",
-      "wert": 7.33,
-      "stichtag": "2026-12-23"
-    },
-    {
-      "sym": "ALV.DE",
-      "name": "Allianz SE",
-      "kurs": 482.6,
-      "cur": "EUR",
-      "wert": 7.22,
-      "stichtag": "2026-12-23"
+      "wert": 7.36,
+      "stichtag": "2026-12-28"
     },
     {
       "sym": "1199.HK",
@@ -197,6 +157,46 @@
       "cur": "HKD",
       "wert": 7.16,
       "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "SHEL.L",
+      "name": "Shell plc",
+      "kurs": 3836,
+      "cur": "GBp",
+      "wert": 7,
+      "stichtag": "2026-12-24"
+    },
+    {
+      "sym": "ALV.DE",
+      "name": "Allianz SE",
+      "kurs": 485.2,
+      "cur": "EUR",
+      "wert": 6.87,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "7203.T",
+      "name": "Toyota Motor Corporation",
+      "kurs": 3540,
+      "cur": "JPY",
+      "wert": 6.82,
+      "stichtag": "2026-12-25"
+    },
+    {
+      "sym": "CE.MI",
+      "name": "Credito Emiliano S.p.A.",
+      "kurs": 21.18,
+      "cur": "EUR",
+      "wert": 6.75,
+      "stichtag": "2026-12-28"
+    },
+    {
+      "sym": "BMW.DE",
+      "name": "Bayerische Motoren Werke Aktiengesellschaft",
+      "kurs": 62.12,
+      "cur": "EUR",
+      "wert": 6.63,
+      "stichtag": "2026-12-28"
     }
   ]
 }
