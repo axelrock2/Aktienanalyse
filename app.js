@@ -1886,7 +1886,7 @@ async function initDB() {
     const res = await fetch("data/tickers.json", { cache: "force-cache" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     DB.rows = await res.json();
-    DB.norm = DB.rows.map(r => (r[0] + " " + r[1]).toLowerCase());
+    DB.norm = DB.rows.map(r => suchNorm(r[0] + " " + r[1]));
     DB.ready = true;
     /* Der Chancenraum steht oft schon, bevor die Namen da sind - dann traegt er
        nur Symbole. Einmal nachziehen. */
@@ -1916,26 +1916,41 @@ function symPrio(sym, country) {
   if (country && SUF_HOME[suf] === country) p -= 0.5;  // Heimatbörsen-Bonus
   return p;
 }
+/* Akzente weg: "nestle" findet "Nestlé", "munchener" findet "Münchener". */
+const suchNorm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/* "Siemens Aktiengesellschaft" ist gemeint, nicht "Siemens Energy AG". */
+const RECHTSFORM = new Set("aktiengesellschaft ag se kgaa gmbh inc incorporated corp corporation co company plc ltd limited sa s a nv n v spa p ab asa oyj group holding holdings the".split(" "));
+const GROESSE = { XL: 0, L: 1, M: 2, ETF: 1 };
+/* Reihenfolge: genaues Symbol, dann Name beginnt mit dem Wort, dann Symbol- oder
+   Wortanfang, dann irgendwo. Innerhalb einer Stufe zaehlen Groesse und Heimatboerse -
+   vorher gewann schon ein Symbol, das zufaellig so anfing: "siemens" zeigte
+   SIEMENS.BO und liess SIE.DE ganz weg. */
 function localSearch(q, limit = 9) {
   if (!DB.ready) return [];
-  const needle = q.toLowerCase().trim();
+  const needle = suchNorm(q).trim().replace(/\s+/g, " ");
   if (!needle) return [];
-  const scored = [];
-  for (let i = 0; i < DB.rows.length && scored.length < 600; i++) {
-    const [sym, name] = DB.rows[i];
-    const ls = sym.toLowerCase(), ln = DB.norm[i];
-    let sc = -1;
+  const teile = needle.split(" "), scored = [];
+  for (let i = 0; i < DB.rows.length; i++) {
+    const ln = DB.norm[i];
+    if (!teile.every(t => ln.includes(t))) continue;
+    const [sym, name, land, , , art] = DB.rows[i];
+    const ls = sym.toLowerCase(), n = ln.slice(ls.length + 1);
+    let sc;
     if (ls === needle) sc = 0;
-    else if (ls.startsWith(needle)) sc = 1;
-    else if (name.toLowerCase().startsWith(needle)) sc = 2;
+    else if (n.startsWith(needle) && !/[a-z0-9]/.test(n[needle.length] || " ")) sc = n.slice(needle.length).split(/[^a-z0-9]+/).every(w => !w || RECHTSFORM.has(w)) ? 0.5 : 1;
+    else if (ls.startsWith(needle) || n.startsWith(needle)) sc = 2;
+    else if (ln.includes(" " + needle)) sc = 3;
     else if (ln.includes(needle)) sc = 4;
-    if (sc >= 0) scored.push({ i, sc, p: symPrio(sym, DB.rows[i][2]) });
+    else sc = 5;
+    /* ETF: "Land" ist dort der Anbieter; Xetra vor anderen Boersen, Kernprodukte zuerst. */
+    const p = symPrio(sym, land) - (art === "ETF" ? (/\.DE$/.test(sym) ? 0.5 : 0) + (/ core /.test(ln) ? 0.4 : 0) : 0);
+    scored.push({ i, sc, p: p * 2 + (GROESSE[art] ?? 2), l: name.length });
   }
-  scored.sort((a, b) => a.sc - b.sc || a.p - b.p || a.i - b.i);
+  scored.sort((a, b) => a.sc - b.sc || a.p - b.p || a.l - b.l || a.i - b.i);
   const out = [], perName = new Map();
   for (const x of scored) {
     const r = DB.rows[x.i];
-    const nkey = r[1].toLowerCase();
+    const nkey = r[1].toLowerCase() + "|" + r[2];
     const cnt = perName.get(nkey) || 0;
     if (cnt >= 2) continue;              // max. 2 Listings je Unternehmen
     perName.set(nkey, cnt + 1);
@@ -2055,7 +2070,7 @@ function cardZone(a) {
 
 function cardSkeleton(f) {
   return `<button class="rm" title="Aus Favoriten entfernen" aria-label="Entfernen">✕</button>
-    <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(f.e) : ""}</div>
+    <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(dtBoerse(f.e)) : ""}</div>
     <div class="c-priceline"><span class="c-price skel">0000,00</span><span class="c-chg skel">+0,0 %</span></div>
     <div class="c-scores">
       <div class="scr"><span>Timing</span><div class="bar"><i style="width:0"></i></div><b class="skel">00</b></div>
@@ -2076,7 +2091,7 @@ async function fillCard(card, f) {
     mkPruefe(f, a, cur);
     await fxEnsure(cur);
     card.innerHTML = `<button class="rm" title="Aus Favoriten entfernen" aria-label="Entfernen">✕</button>
-      <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(f.e) : ""}</div>
+      <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(dtBoerse(f.e)) : ""}</div>
       <div class="c-priceline"><span class="c-price">${money(a.price, cur)}</span>
         <span class="c-chg ${chgCls(a.dayChg)}">${fmtPct(a.dayChg)}</span></div>
       <div class="c-scores">
@@ -2172,7 +2187,7 @@ function suggRow(r) {
   row.innerHTML = `<div class="sg-main">
       <div class="sg-name">${esc(r.n)}</div>
       <div class="sg-meta"><span class="sg-sym">${esc(r.s)}</span>
-        ${r.etf ? `<span class="tag tag-etf">ETF</span>` : ""}${r.art ? `<span class="tag tag-etf">${esc(r.art)}</span>` : ""}${r.e ? `<span class="tag">${esc(r.e)}</span>` : ""}${r.c ? `<span class="tag">${esc(r.c)}</span>` : ""}${r.sec && r.sec !== "ETF" ? `<span class="tag">${esc(r.sec)}</span>` : ""}</div></div>
+        ${r.etf ? `<span class="tag tag-etf">ETF</span>` : ""}${r.art ? `<span class="tag tag-etf">${esc(r.art)}</span>` : ""}${r.e ? `<span class="tag">${esc(dtBoerse(r.e))}</span>` : ""}${r.c ? `<span class="tag">${esc(dt(r.c))}</span>` : ""}${r.sec && r.sec !== "ETF" ? `<span class="tag">${esc(dt(r.sec))}</span>` : ""}</div></div>
     <button class="sg-add${on ? " on" : ""}" title="${on ? "In Favoriten" : "Zu Favoriten hinzufügen"}" aria-label="Favorit umschalten">${on ? "✓" : "+"}</button>`;
   row.querySelector(".sg-add").addEventListener("click", ev => {
     ev.stopPropagation();
@@ -2205,7 +2220,7 @@ async function openDetail(item) {
   panel.innerHTML = `<div class="p-in">
     <div class="p-top"><button class="p-close" aria-label="Schließen">✕</button>
       <div class="p-title"><h2>${esc(item.n)}</h2>
-        <div class="p-sub"><span class="sg-sym">${esc(item.s)}</span>${item.e ? `<span class="tag">${esc(item.e)}</span>` : ""}${item.c ? `<span class="tag">${esc(item.c)}</span>` : ""}</div></div></div>
+        <div class="p-sub"><span class="sg-sym">${esc(item.s)}</span>${item.e ? `<span class="tag">${esc(dtBoerse(item.e))}</span>` : ""}${item.c ? `<span class="tag">${esc(dt(item.c))}</span>` : ""}</div></div></div>
     <p style="margin-top:26px;color:var(--muted)"><span class="spin"></span>&nbsp; Kursdaten und Kennzahlen werden geladen …</p></div>`;
   panel.querySelector(".p-close").onclick = closeDetail;
   try {
@@ -2245,7 +2260,7 @@ function renderDetail(item, chart, fund, a) {
       <button class="p-close" aria-label="Schließen">✕</button>
       <div class="p-title"><h2>${esc(item.n)}</h2>
         <div class="p-sub"><span class="sg-sym">${esc(item.s)}</span>
-          ${item.e ? `<span class="tag">${esc(item.e)}</span>` : ""}${item.c ? `<span class="tag">${esc(item.c)}</span>` : ""}
+          ${item.e ? `<span class="tag">${esc(dtBoerse(item.e))}</span>` : ""}${item.c ? `<span class="tag">${esc(dt(item.c))}</span>` : ""}
           <span class="tag">${esc(cur || "?")}</span>${istAktie(chart) ? "" : `<span class="tag tag-etf">${esc(RD_ART[chart.meta.instrumentType] || chart.meta.instrumentType)}</span>`}</div></div>
       <button class="p-fav${fav ? " on" : ""}">${fav ? "✓ Favorit" : "+ Favorit"}</button>
     </div>
@@ -2392,7 +2407,7 @@ function renderDetail(item, chart, fund, a) {
 
 /* Sprungleiste. Die Abschnitte liest sie aus den Ueberschriften. */
 const NAV_KURZ = { "Einstiegs- & Ausstiegszonen": "Zonen", "Bewertung in zwei Dimensionen": "Scores", "Analyse-Cockpit": "Risiko & Faktoren",
-  "Elliot Wellen bestimmen": "Elliott", "So liest du diese Seite": null };
+  "Elliott-Wellen bestimmen": "Elliott", "So liest du diese Seite": null };
 function detailNav() {
   const nav = panel.querySelector(".p-nav"), ziele = [];
   panel.querySelectorAll(".p-in h3").forEach(h => {
@@ -2793,7 +2808,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
 
     <!-- 4 Branche -->
     <section class="ds-sec"><h2>4 · Branchenanalyse ${dsBadge("partial")}</h2>
-      <div class="ds-grid2">${dsRow("Sektor",esc(item.sec||chStamm(item.s).sec||"–"))}</div>
+      <div class="ds-grid2">${dsRow("Sektor",esc(dt(item.sec||chStamm(item.s).sec)||"–"))}</div>
       <p class="dshint">TAM/SAM/SOM, Porter's Five Forces und Wettbewerbsposition erfordern qualitative Recherche – Sektorzuordnung als Startpunkt.</p>
     </section>
 

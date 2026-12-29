@@ -391,7 +391,7 @@ das Cockpit jetzt damit statt mit dem US-Zins — der Hinweis aus Phase 1
 erscheint nur noch für Währungen, für die weiterhin keine Reihe vorliegt.
 
 
-**Elliott-Wellen.** Ein eigener Abschnitt in der Detailansicht („Elliot Wellen
+**Elliott-Wellen.** Ein eigener Abschnitt in der Detailansicht („Elliott-Wellen
 bestimmen"). Die Analyse läuft **ausschließlich auf Klick** – nie beim Laden,
 nie beim Tickerwechsel. Beim Wechsel wird ein vorhandenes Ergebnis verworfen und
 der Abschnitt zurückgesetzt.

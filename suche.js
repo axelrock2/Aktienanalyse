@@ -235,8 +235,8 @@ async function suSuche(frage, anbieter, meld) {
     roh = suFinde(idx, { ...plan, laender: [], groessen: [] }, 40);
     if (roh.length) hinweis = "Mit Land und Größe gab es keinen Treffer. Gezeigt wird ohne diese Filter.";
   }
-  const zeile = (z, grund) => ({ s: z[0], n: z[1], c: z[2], e: "", sec: z[4] === "ETF" ? "ETF" : z[3], etf: z[4] === "ETF", art: SU_KLASSEN[z[4]] + (z[2] ? ", " + z[2] : ""), grund });
-  if (!modell || !roh.length) return { plan, hinweis, treffer: roh.slice(0, 15).map(([i]) => zeile(idx.zeilen[i], idx.zeilen[i][3])) };
+  const zeile = (z, grund) => ({ s: z[0], n: z[1], c: z[2], e: "", sec: z[4] === "ETF" ? "ETF" : z[3], etf: z[4] === "ETF", art: SU_KLASSEN[z[4]] + (z[2] ? ", " + dt(z[2]) : ""), grund });
+  if (!modell || !roh.length) return { plan, hinweis, treffer: roh.slice(0, 15).map(([i]) => zeile(idx.zeilen[i], dt(idx.zeilen[i][3]))) };
   meld("Die besten Treffer werden geprüft …");
   const n = anbieter === "qwen" ? 24 : 40, kand = roh.slice(0, n).map(([i]) => idx.zeilen[i]);
   const text = `Anfrage: ${frage}\nDeutung: ${plan.deutung}\n\nEinträge:\n` + kand.map((z, i) => `${i + 1}. ${z[1]} | ${SU_KLASSEN[z[4]]} | ${z[2]} | ${z[3]} | ${z[5].slice(0, 220)}`).join("\n");
@@ -246,7 +246,7 @@ async function suSuche(frage, anbieter, meld) {
       .slice(0, 15).map(t => zeile(kand[t.nr - 1], String(t.grund || "").slice(0, 240)));
     return { plan, hinweis, geprueft: true, treffer };
   } catch (e) {
-    return { plan, hinweis: "Die Prüfung der Treffer ist ausgefallen. Die Liste ist ungeprüft.", treffer: kand.slice(0, 15).map(z => zeile(z, z[3])) };
+    return { plan, hinweis: "Die Prüfung der Treffer ist ausgefallen. Die Liste ist ungeprüft.", treffer: kand.slice(0, 15).map(z => zeile(z, dt(z[3]))) };
   }
 }
 

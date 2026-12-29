@@ -117,6 +117,15 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("ein Titel: +10 % auf 110 sind 10", Math.abs(M.depotStats([{ value: 110, costConv: 50, tag: .1 }]).tag - 10) < 1e-9);
     pruef("ohne Tageswerte keine Null vorgetaeuscht", M.depotStats([{ value: 1, costConv: 1, tag: null }]).tag === null); }
 
+  console.log("Schnellsuche");
+  { M.DB.rows = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "tickers.json"), "utf8"));
+    M.DB.norm = M.DB.rows.map(r => M.suchNorm(r[0] + " " + r[1])); M.DB.ready = true;
+    for (const [q, soll] of [["siemens", "SIE.DE"], ["apple", "AAPL"], ["nestlé", "NESN.SW"], ["allianz", "ALV.DE"], ["toyota", "7203.T"], ["sap", "SAP"], ["msci world core", "EUNL.DE"], ["volkswagen", "VOW3.DE"]]) {
+      const l = M.localSearch(q).map(r => r.s); pruef(`"${q}" zeigt ${soll} unter den ersten drei (${l.slice(0, 3).join(", ")})`, l.slice(0, 3).includes(soll)); }
+    const t = Date.now(); for (const q of ["a", "de", "bank of", "siemens"]) M.localSearch(q); pruef(`schnell genug (${Date.now() - t} ms fuer vier)`, Date.now() - t < 1500);
+    pruef("Laender und Branchen deutsch, Unbekanntes bleibt", M.dt("Germany") === "Deutschland" && M.dt("Water Utilities") === "Wasserversorger" && M.dt("Xtrackers") === "Xtrackers");
+    for (const q of ["lvmh", "shell", "msci world", "deutsche bank", "munchener", "ishares world", "bmw"]) console.log("       ", q, "->", M.localSearch(q, 5).map(r => r.s).join(" ")); }
+
   console.log("Themensuche");
   const idx = M.suBaue([["A", "Alpha Cooling", "Germany", "Machinery", "M", "liquid cooling data center"], ["B", "Beta Bank", "Germany", "Banks", "L", "deposits loans"],
     ["C", "Gamma Inc.", "China", "Machinery", "M", "liquid cooling racks"], ["D", "Cooling ETF", "", "Tech", "ETF", "data center"], ["A2", "Alpha Cooling AG", "Germany", "Machinery", "M", "liquid"]]);

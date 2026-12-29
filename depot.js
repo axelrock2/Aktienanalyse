@@ -319,8 +319,8 @@ function depotSeries(positions, charts, bench, rateOf) {
 
 /* ---------- Gruppierung ---------- */
 function depotGroups(rows, mode) {
-  const key = r => mode === "sector" ? (r.sec || "Ohne Angabe")
-              : mode === "country" ? (r.country || "Ohne Angabe")
+  const key = r => mode === "sector" ? (dt(r.sec) || "Ohne Angabe")
+              : mode === "country" ? (dt(r.country) || "Ohne Angabe")
               : mode === "currency" ? (fxBase(r.cur) || "?")
               : r.n;
   const map = new Map();
@@ -604,7 +604,7 @@ function dpRow(r) {
     else zone = `<span class="dp-z">${fmtPct(z.t1 / r.price - 1)} bis Ziel</span>`;
   }
   return `<tr data-sym="${esc(r.sym)}">
-    <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(r.sec) : ""}</span></td>
+    <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(dt(r.sec)) : ""}</span></td>
     <td class="r">${fmtNum(r.shares, null, r.shares % 1 ? 3 : 0)}<span class="dp-orig">zu ${
       r.avgConv != null ? `${fmtNum(r.avgConv, null, 2)} ${esc(depotCur())}` : `${fmtNum(r.avg, null, 2)} ${esc(r.cur)}`}</span></td>
     <td class="r">${r.priceConv != null ? `${fmtNum(r.priceConv, null, 2)}<small>${esc(depotCur())}</small>` : dpCell(null, r.price, r.cur)}<span class="dp-orig ${chgCls(r.tag)}">${fmtPct(r.tag)}</span></td>
@@ -1198,7 +1198,7 @@ function dpPaintSugg(rows, pick) {
   if (!sugg) return;
   if (!rows.length) { sugg.classList.remove("open"); sugg.innerHTML = ""; return; }
   sugg.innerHTML = rows.map((r, i) => `<div class="dp-sg" data-i="${i}">
-      <span>${esc(r.n)}</span><i>${esc(r.s)}${r.e ? " · " + esc(r.e) : ""}</i></div>`).join("");
+      <span>${esc(r.n)}</span><i>${esc(r.s)}${r.e ? " · " + esc(dtBoerse(r.e)) : ""}</i></div>`).join("");
   sugg.classList.add("open");
   sugg.querySelectorAll(".dp-sg").forEach(node => { node.onclick = () => pick(rows[+node.dataset.i]); });
 }
