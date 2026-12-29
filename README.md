@@ -26,7 +26,7 @@ gehostet kostenlos über GitHub Pages, ohne Server und ohne Konto.
 - **ETFs** in der Suche (rund 3.300 handelbare Fonds, u. a. MSCI China, Core MSCI World, S&P 500), erkennbar am ETF-Kennzeichen
 - **Euro-Kursanzeige** im Depot: Kurse direkt in der Anzeigewährung, Originalkurs als Zusatz
 
-- **Bilanz-Scores im Dossier** (Piotroski, Altman-Z, DCF-Näherung) aus SEC EDGAR, optional Alpha Vantage – via täglicher GitHub Action, schlüsselfrei
+- **Bilanz-Scores im Dossier** (Piotroski, Altman-Z, DCF) aus SEC EDGAR, optional Alpha Vantage – via täglicher GitHub Action, schlüsselfrei
 - **Fundamentaldaten** (KGV, PEG, Margen, ROE, Verschuldung, Beta, Analystenkursziel) täglich serverseitig geholt und als `data/fundamentals.json` ausgeliefert – im Browser ohne Netzwerkweg sofort verfügbar
 
 - **Bewertungsmodell als .xlsx** je Titel (DCF, WACC, Multiplikatoren, Sensitivität) mit echten Formeln, öffnet in Numbers
@@ -560,3 +560,24 @@ US-Hinterlegungsschein in USD. Wer `SAP.DE` in Euro ansieht, bekommt deshalb
 kein Kursziel angezeigt – lieber keine Zahl als eine aus der falschen Währung.
 Verhältniszahlen wie KGV oder ROE sind davon nicht betroffen und gelten für
 beide Notierungen.
+
+## Rechenregeln
+
+Nach einer Prüfung aller Formeln im Dezember 2026 gilt durchgehend:
+
+- **Tagesveränderung** gegen den Schluss des Vortags. Vorher stand dort der Kurs
+  vom Beginn des abgerufenen Zeitraums (Apple: +34,5 % statt −0,55 %).
+- **Renditen einschließlich Ausschüttungen**, bei der Aktie wie beim Vergleichsindex
+  (ETF statt Kursindex). Chart, Zonen und Kursziele nutzen den gehandelten Kurs.
+- **Eine Währung je Rechnung.** Bilanz und Börsenwert über den Faktor `fx` in
+  `fundamentals.json`; Faktorregression in Dollar; Depot und Welt-Index in der
+  Anzeigewährung. Fehlt der Wechselkurs, fehlt das Ergebnis.
+- **Ein Geschäftsjahr je Vergleich.** Posten, die ein Unternehmen nicht mehr meldet,
+  werden verworfen und unter `veraltet` genannt.
+- **Zuordnung über den Firmennamen**, nicht durch Abschneiden des Börsenkürzels:
+  `MRK.DE` ist die Merck KGaA, nicht Merck & Co.
+- **Altman**: Z (1968) nur für Industrie, sonst Z″ (1995), für Finanzwerte keiner.
+- **DCF**: freier Cashflow nach Investitionen, WACC aus aktuellem Zins und Beta.
+  Kein Wert bei Banken, fehlendem Zins oder unplausiblem Ergebnis.
+
+Prüfen: `node scripts/formel_pruefung.js` (ohne Netz) und `node scripts/cockpit_pruefung.js`.

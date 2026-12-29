@@ -28,10 +28,10 @@ const CACHE = path.join(os.tmpdir(), "ak-cockpit-kurse");
 
 /** Titel quer ueber Boersen, Branchen und Schwankungsbreiten. */
 const PROBEN = [
-  ["AAPL", "^GSPC"], ["KO", "^GSPC"], ["NVDA", "^GSPC"], ["JPM", "^GSPC"],
-  ["XOM", "^GSPC"], ["TSLA", "^GSPC"], ["PLTR", "^GSPC"], ["MSTR", "^GSPC"],
-  ["SAP.DE", "^GDAXI"], ["BMW.DE", "^GDAXI"], ["ASML.AS", "^STOXX"],
-  ["7203.T", "^N225"], ["0700.HK", "^HSI"],
+  ["AAPL", "SPY"], ["KO", "SPY"], ["NVDA", "SPY"], ["JPM", "SPY"],
+  ["XOM", "SPY"], ["TSLA", "SPY"], ["PLTR", "SPY"], ["MSTR", "SPY"],
+  ["SAP.DE", "EXS1.DE"], ["BMW.DE", "EXS1.DE"], ["ASML.AS", "EXSA.DE"],
+  ["7203.T", "1321.T"], ["0700.HK", "2800.HK"],
 ];
 
 /* ---------------------------------------------------------------------
@@ -54,7 +54,7 @@ function ladeModul() {
   const schnitt = quelle.indexOf(marke);
   vm.runInContext((schnitt > 0 ? quelle.slice(0, schnitt) : quelle)
     + "\nglobalThis.__ex = { cpRisiko, cpCapm, cpMomentum, cpVerhalten, cpVola,"
-    + " cpDrawdown, cpSchiefe, cpRegression, cpPaare, cpMonatsende, cpCape, cpOls, cpFaktorRegression, cpProfil, cpRang, cpRegionWahl, cpPortfolio, cpQuerRang, cpScore, cpScoreAusTeilen, AK_CONFIG };", ctx);
+    + " cpDrawdown, cpSchiefe, cpRegression, cpPaare, cpMonatsende, cpCape, cpKurse, marktwertBilanz, cpOls, cpFaktorRegression, cpProfil, cpRang, cpRegionWahl, cpPortfolio, cpQuerRang, cpScore, cpScoreAusTeilen, AK_CONFIG };", ctx);
   return ctx.__ex;
 }
 
@@ -72,11 +72,13 @@ async function hole(sym) {
   const r = j.chart && j.chart.result && j.chart.result[0];
   if (!r || !r.timestamp) throw new Error("keine Kursdaten");
   const q = r.indicators.quote[0] || {};
-  const o = { meta: r.meta || {}, t: [], c: [], h: [], l: [] };
+  const adj = ((r.indicators.adjclose || [])[0] || {}).adjclose || [];
+  const o = { meta: r.meta || {}, t: [], c: [], a: [], h: [], l: [] };
   r.timestamp.forEach((ts, i) => {
     const c = q.close ? q.close[i] : null;
     if (c == null || !isFinite(c) || c <= 0) return;
     o.t.push(ts * 1000); o.c.push(c);
+    o.a.push(adj[i] != null && isFinite(adj[i]) ? adj[i] : c);
     o.h.push(q.high && isFinite(q.high[i]) ? q.high[i] : c);
     o.l.push(q.low && isFinite(q.low[i]) ? q.low[i] : c);
   });
@@ -85,12 +87,23 @@ async function hole(sym) {
 
 async function reihe(sym) {
   fs.mkdirSync(CACHE, { recursive: true });
-  const datei = path.join(CACHE, sym.replace(/[^A-Za-z0-9.^_-]/g, "_") + ".json");
+  const datei = path.join(CACHE, "v2_" + sym.replace(/[^A-Za-z0-9.^_-]/g, "_") + ".json");
   if (fs.existsSync(datei)) return JSON.parse(fs.readFileSync(datei, "utf8"));
   const d = await hole(sym);
   fs.writeFileSync(datei, JSON.stringify(d));
   await schlaf(200);
   return d;
+}
+
+/* Dieselbe Umrechnung wie inWaehrung() in app.js. */
+async function inDollar(ch) {
+  const w = ch.meta.currency;
+  if (w === "USD") return ch;
+  const fx = await reihe(w + "=X"), tag = t => new Date(t).toISOString().slice(0, 10);
+  const m = new Map(fx.t.map((t, i) => [tag(t), fx.c[i]]));
+  let l = fx.c[0];
+  const f = ch.t.map(t => (l = m.get(tag(t)) ?? l));
+  return { ...ch, meta: { currency: "USD" }, a: ch.a.map((x, i) => x / f[i]), c: ch.c.map((x, i) => x / f[i]) };
 }
 
 /* ---------------------------------------------------------------------
@@ -118,7 +131,7 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
     try { ch = await reihe(sym); be = await reihe(bsym); }
     catch (e) { console.error(`  ${sym}: ${e.message}`); continue; }
     const r = M.cpRisiko(ch, be);
-    const cm = M.cpCapm(ch, be, rf, r.volaKurz);
+    const cm = M.cpCapm(ch, be, rf);
     const mo = M.cpMomentum(ch, be);
     const ve = M.cpVerhalten(ch);
     zeilen.push({ sym, bsym, r, cm, mo, ve });
@@ -194,7 +207,7 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
     } else {
       console.log("Titel      Jahre  vollst.  Verlustj.  Gewinn real Ø    CAPE   laufendes KGV");
       for (const [sym, e] of mitCape) {
-        const mw = e.markt && e.markt.marketCap;
+        const mw = M.marktwertBilanz(e);
         const kgv = e.markt && e.markt.trailingPE;
         const c = M.cpCape(e.cape, mw, kgv);
         const mrd = (e.cape.gewinnRealMittel / 1e9).toFixed(2) + " Mrd";
@@ -206,12 +219,12 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
       }
       sagePruefung("CAPE positiv, wo berechenbar",
         mitCape.every(([, e]) => {
-          const c = M.cpCape(e.cape, e.markt && e.markt.marketCap, null);
+          const c = M.cpCape(e.cape, M.marktwertBilanz(e), null);
           return c == null || c.wert > 0;
         }));
       sagePruefung("CAPE unter 500 (sonst steckt ein Einheitenfehler darin)",
         mitCape.every(([, e]) => {
-          const c = M.cpCape(e.cape, e.markt && e.markt.marketCap, null);
+          const c = M.cpCape(e.cape, M.marktwertBilanz(e), null);
           return c == null || c.wert < 500;
         }));
       sagePruefung("inflationsbereinigte Gewinne weichen von den nominalen ab",
@@ -245,7 +258,7 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
     console.log("\nTitel      Reg  Alpha p.a.   t(α)    MKT    SMB    HML    MOM   R²adj    n");
     const laeufe = [];
     for (const [sym] of PROBEN) {
-      let ch; try { ch = await reihe(sym); } catch (e) { continue; }
+      let ch; try { ch = await inDollar(await reihe(sym)); } catch (e) { continue; }
       const region = M.cpRegionWahl(sym);
       const r = M.cpFaktorRegression(ch, F, region);
       if (r.grund) { console.log(`${sym.padEnd(11)}${String(region).padEnd(5)}${r.grund}`); continue; }

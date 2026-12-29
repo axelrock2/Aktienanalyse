@@ -173,7 +173,7 @@ def main():
         if not b:
             print("  [%d/%d] %-10s ausserhalb" % (i, len(symbole), sym))
         else:
-            st = stamm.get(sym) or stamm.get(sym.split(".")[0]) or ("", "", "")
+            st = stamm.get(sym) or ("", "", "")
             klarname = eigene_namen.get(sym) or st[0] or sym
             treffer.append({
                 "sym": sym,
