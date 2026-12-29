@@ -162,6 +162,7 @@ const suEinst = {
 };
 
 async function suMitFrist(url, opt, ms) {
+  if (window.akNativ && url.startsWith(SU_OLLAMA)) return nativHole(url, opt);
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { return await fetch(url, { ...opt, signal: c.signal }); } finally { clearTimeout(t); }
 }
@@ -254,6 +255,7 @@ const SU_QWEN_HILFE = `<b>Qwen auf diesem Mac verbinden</b><ol>
   <li>Im Terminal eingeben: <code>launchctl setenv OLLAMA_ORIGINS https://axelrock2.github.io</code></li>
   <li>Ollama beenden und neu starten.</li><li>Diese Seite in Chrome öffnen und den Zugriff auf das lokale Netzwerk erlauben. Safari blockiert die Verbindung.</li></ol>
   Der Befehl gilt bis zum nächsten Neustart des Macs.`;
+const SU_QWEN_APP = `Ollama läuft gerade nicht. Öffne es aus dem Ordner „Programme“ und klicke danach noch einmal auf „Qwen (dieser Mac)“.`;
 
 function initSuche() {
   const box = $("#suchebody");
@@ -269,7 +271,7 @@ function initSuche() {
     if (a === "qwen") {
       z.innerHTML = `<p class="su-hinweis">Verbindung wird geprüft …</p>`;
       suQwenModell().then(m => { z.innerHTML = `<p class="su-hinweis">Verbunden mit ${esc(m)}. Kostenlos, die Anfrage bleibt auf deinem Mac. Dauert etwa eine Minute.</p>`; })
-        .catch(e => { z.innerHTML = `<div class="su-hinweis">${e.message === "QWEN" ? SU_QWEN_HILFE : esc(e.message)}</div>`; });
+        .catch(e => { z.innerHTML = `<div class="su-hinweis">${e.message === "QWEN" ? (window.akNativ ? SU_QWEN_APP : SU_QWEN_HILFE) : esc(e.message)}</div>`; });
     }
     if (a === "claude") {
       const da = !!suEinst.lies("key");
@@ -316,6 +318,7 @@ async function suLos() {
   erg.insertAdjacentHTML("beforeend", `<p class="cp-fuss">▲ spricht dafür · ● neutral · ▼ spricht dagegen, je Methode. ${e.geprueft ? "Die Begründungen stammen vom Sprachmodell und können falsch sein. " : ""}Das Verzeichnis umfasst rund 33.000 Aktien, ETFs und Fonds, aber nicht alle. Keine Anlageberatung.</p>`);
 }
 function sucheStarten(frage) {
+  zeigeAnsicht("entdecken");
   const b = $("#suchebody"); if (b.style.display === "none") $("#suchetoggle").click();
   $("#su-q").value = frage;
   $("#suchebox").scrollIntoView({ block: "start" });
