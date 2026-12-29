@@ -19,12 +19,12 @@ exports.seite = (netz = false) => {
     navigator: {}, location: { hash: "", search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ["config.js", "app.js", "cockpit.js", "rundum.js", "nischen.js", "suche.js"]) vm.runInContext(lies(f), ctx, { filename: f });
+  for (const f of ["config.js", "app.js", "cockpit.js", "rundum.js", "nischen.js", "suche.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
   if (netz) vm.runInContext(`fetchDurch = async (url, { alsText, validate } = {}) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
       const d = alsText ? await r.text() : await r.json();
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
   return vm.runInContext(`({ analyse, computeScores, dcfAbstand, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
-    leseBilanz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
+    leseBilanz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
 };

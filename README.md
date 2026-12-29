@@ -608,3 +608,19 @@ Nach einer Prüfung aller Formeln im Dezember 2026 gilt durchgehend:
   Kein Wert bei Banken, fehlendem Zins oder unplausiblem Ergebnis.
 
 Prüfen: `node scripts/formel_pruefung.js` (ohne Netz) und `node scripts/cockpit_pruefung.js`.
+
+## Mac-App
+
+`mac/bauen.sh` baut „Aktien-Cockpit.app“ und legt sie in `~/Applications` ab. Nötig sind nur die
+Command Line Tools (`xcode-select --install`) und ein Mac mit Apple-Chip ab macOS 14.
+
+- Die App zeigt die veröffentlichte Seite. Änderungen an der Website erscheinen darin von selbst;
+  neu bauen muss man nur, wenn sich etwas in `mac/` ändert.
+- Kurse holt sie direkt bei Yahoo, ohne Zwischenweg, und erneuert sie jede Minute, solange das
+  Fenster sichtbar ist. Yahoo-Kurse sind je nach Börse rund 15 Minuten verzögert.
+- Mit Ollama auf demselben Mac spricht sie ohne weitere Einrichtung.
+- Die Brücke dafür (`window.akNativ`) nimmt nur Aufrufe der eigenen Seite an und lässt nur Yahoo
+  sowie zwei Ollama-Befehle (Modelle auflisten, fragen) zu.
+- Favoriten und Depot liegen getrennt vom Browser. „Daten sichern“ und „Daten einlesen“ in der
+  Seitenleiste übertragen beides.
+- Zum Testen gegen einen lokalen Stand: `COCKPIT_URL=http://127.0.0.1:8765/` vor dem Programmaufruf.

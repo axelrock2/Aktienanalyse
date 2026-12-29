@@ -127,9 +127,25 @@ function jsonAusText(txt) {
   return JSON.parse(i === 0 ? txt : txt.slice(i));
 }
 
+/* Bruecke zur Mac-App (mac/main.swift). Sie laesst nur Yahoo und das lokale Ollama zu. */
+async function nativHole(url, { method = "GET", body = null } = {}) {
+  const a = await window.akNativ(url, method, body);
+  return new Response(a.text, { status: a.status });
+}
+
 async function fetchDurch(url, { alsText = false, validate, timeout = 12000 } = {}) {
   const start = +(sessionStorage.getItem("ak.proxy") || 0);
   let lastErr = null;
+  /* In der Mac-App ohne Zwischenweg: schneller und ohne dessen Abruflimit. */
+  if (window.akNativ && !alsText && /^https:\/\/query[12]\.finance\.yahoo\.com\//.test(url)) {
+    try {
+      const res = await nativHole(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (validate && !validate(data)) throw new Error("Unerwartetes Format");
+      return data;
+    } catch (e) { lastErr = e; }
+  }
   for (let i = 0; i < PROXIES.length; i++) {
     const idx = (start + i) % PROXIES.length;
     const weg = PROXIES[idx];
@@ -782,8 +798,10 @@ function analyse(chart, fund, bench) {
    Ueberschrift, Quelle, Zeitpunkt und Link - keine Artikeltexte.
 --------------------------------------------------------------------------- */
 /* ---------- Aktualisieren, Frische-Anzeige, Auto-Takt --------------------- */
-const AUTO_STEPS = [0, 5, 15, 30];   // Minuten; 0 = aus
-const Refresh = { busy: false, autoMin: 0, timer: null, lastRun: Date.now() };
+/* Minuten; 0 = aus. Der Minutentakt nur in der Mac-App: Sie fragt Yahoo direkt,
+   der freie Zwischenweg im Browser haelt so viele Abrufe nicht aus. */
+const AUTO_STEPS = window.akNativ ? [0, 1, 5, 15, 30] : [0, 5, 15, 30];
+const Refresh = { busy: false, autoMin: 0, timer: null, lastRun: Date.now(), depot: 0, daten: Date.now() };
 
 function freshText() {
   const box = $("#freshness");
@@ -804,20 +822,32 @@ async function doRefresh(full) {
   if (btn) { btn.classList.add("busy"); btn.disabled = true; }
   try {
     if (full) Cache.clear();                       // alles, inkl. Kennzahlen
-    else { Cache.clear("chart."); Cache.clear("fx."); }
+    else { Cache.clear("chart2."); Cache.clear("fx."); }
     analysisCache.clear();
-    benchProm = null;
+    benchProm.clear();
+    rdFertig.clear();
     if (full) FX.rates = {};
     Fresh.reset();
     freshText();
-    renderFavs();
+    renderFavs(!full);
     /* Die Kursbewegungen mitnehmen: Sie koennen seit dem Seitenaufbau neu
        gebaut worden sein. Nur neu zu zeichnen brachte nichts - die Daten
        lagen ja schon im Speicher. */
     Mover.daten = null;
     try { await Mover.load(); } catch (e) {}
     renderMover();
-    if (typeof renderDepot === "function") renderDepot();
+    /* Das Depot rechnet lange Reihen und zeichnet mehrere Diagramme neu -
+       hoechstens alle fuenf Minuten. */
+    if (typeof renderDepot === "function" && (full || Date.now() - Refresh.depot > 290000)) {
+      Refresh.depot = Date.now(); renderDepot();
+    }
+    /* Was nur einmal am Tag entsteht, reicht alle halbe Stunde. */
+    if (full || Date.now() - Refresh.daten > 1800000) {
+      Refresh.daten = Date.now();
+      Chancen.prom = null; await Chancen.load(); renderChancen();
+      Fundamentals.prom = null; Fundamentals.load();
+      ladeNischen();
+    }
     await loadNews();
     Refresh.lastRun = Date.now();
   } finally {
@@ -847,7 +877,7 @@ function autoArm() {
 }
 
 function initRefresh() {
-  try { Refresh.autoMin = parseInt(localStorage.getItem("ak.auto") || "0", 10) || 0; } catch (e) {}
+  try { Refresh.autoMin = parseInt(localStorage.getItem("ak.auto") || (window.akNativ ? "1" : "0"), 10) || 0; } catch (e) {}
   autoLabel(); autoArm();
   const btn = $("#refreshbtn");
   if (btn) btn.onclick = () => doRefresh(true);
@@ -1338,7 +1368,7 @@ function initInfo() {
      nahe     - bis 8 Prozent darueber
      umfeld   - bis 20 Prozent darueber; weiter entfernt kommt nichts hinein   */
 const Chancen = {
-  daten: null, prom: null, lage: "alle", sortier: "punkte",
+  daten: null, prom: null, lage: "alle", sortier: "punkte", alle: false,
   load() {
     if (!this.prom) {
       this.prom = fetch("data/chancen.json?v=" + Date.now())
@@ -1405,7 +1435,7 @@ function renderChancen() {
   const sortChips = [["punkte", "Bewertung"], ["naehe", "Nähe zur Basis"], ["crv", "Chance/Risiko"]]
     .map(([k, l]) => `<button class="ch-sort${Chancen.sortier === k ? " on" : ""}" data-sort="${k}">${l}</button>`).join("");
 
-  const zeilen = gefiltert.map(t => {
+  const KURZ = 12, zeilen = gefiltert.slice(0, Chancen.alle ? undefined : KURZ).map(t => {
     const gemerkt = Favs.has(t.sym);
     const w = t.waehrung || "";
     return `<div class="ch-row" data-sym="${esc(t.sym)}">
@@ -1432,6 +1462,7 @@ function renderChancen() {
     <div class="nb-chips">${chips}</div>
     <div class="ch-sortzeile"><span>Sortieren:</span>${sortChips}</div>
     <div class="ch-list">${zeilen || '<div class="ch-leer">Kein Titel in dieser Lage.</div>'}</div>
+    ${gefiltert.length > KURZ && !Chancen.alle ? `<button class="nb-more" data-mehr>Alle ${gefiltert.length} Titel zeigen</button>` : ""}
     <p class="ch-fuss"><b>Chance und Risiko werden beide ab der Mitte der Einstiegszone gemessen</b> – also ab dem Kurs, zu dem man kaufen würde, nicht ab dem heutigen. Nur so ist ihr
       Verhältnis (C/R) nachvollziehbar. Aufgenommen wird nur, wessen Chance mindestens so groß ist
       wie sein Risiko. Der Stop liegt 1,5 Tagesspannen unter der Zonenbasis, und als Ziel zählt nur
@@ -1440,6 +1471,8 @@ function renderChancen() {
       bis zu einen Tag alt. Kein Kaufsignal: ein Titel steht hier, weil er zurückgekommen ist,
       nicht weil er steigen wird.</p>`;
 
+  const mehr = body.querySelector("[data-mehr]");
+  if (mehr) mehr.onclick = () => { Chancen.alle = true; renderChancen(); };
   body.querySelectorAll("[data-lage]").forEach(b => {
     b.onclick = () => { Chancen.lage = b.dataset.lage; renderChancen(); };
   });
@@ -1928,9 +1961,18 @@ const Queue = (() => {
 
 /* ---------- Dashboard ---------- */
 const analysisCache = new Map();
-function renderFavs() {
+/* still: vorhandene Karten behalten und nur ihre Werte erneuern. Sonst blitzte
+   bei jedem Takt die ganze Uebersicht als leeres Geruest auf. */
+function renderFavs(still) {
   if (News.loaded) renderNews();
   const area = $("#favarea"), favs = Favs.list();
+  if (still === true && favs.length) {
+    const karten = [...area.querySelectorAll(".card")];
+    if (karten.length === favs.length && karten.every((k, i) => k.dataset.sym === favs[i].s)) {
+      karten.forEach((k, i) => Queue.push(() => fillCard(k, favs[i])));
+      return;
+    }
+  }
   $("#favcount").textContent = favs.length ? favs.length + (favs.length === 1 ? " Titel" : " Titel") : "";
   area.innerHTML = "";
   if (!favs.length) {
@@ -2909,6 +2951,7 @@ async function openDossier(item){
    Funktionen aus depot.js sicher zur Verfügung stehen. */
 document.addEventListener("DOMContentLoaded", () => {
   Cache.prune();
+  initAnsicht();
   initInfo();
   initDB();
   initFx();

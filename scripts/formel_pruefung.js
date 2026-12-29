@@ -96,6 +96,10 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const f = M.rdFonds(lang, lang);
   pruef("Fonds gleich Weltindex: Abweichung 0, Gleichlauf 1", nah(f.abweichung, 0) && nah(f.korr, 1) && f.r5 === null);
 
+  console.log("Aktualisieren");
+  let laeuft = true; try { await M.doRefresh(false); await M.doRefresh(true); } catch (e) { laeuft = false; console.log("       " + e.message); }
+  pruef("beide Arten laufen durch (im Dezember 2026 brach der Knopf mit einem Fehler ab)", laeuft);
+
   console.log("Themensuche");
   const idx = M.suBaue([["A", "Alpha Cooling", "Germany", "Machinery", "M", "liquid cooling data center"], ["B", "Beta Bank", "Germany", "Banks", "L", "deposits loans"],
     ["C", "Gamma Inc.", "China", "Machinery", "M", "liquid cooling racks"], ["D", "Cooling ETF", "", "Tech", "ETF", "data center"], ["A2", "Alpha Cooling AG", "Germany", "Machinery", "M", "liquid"]]);

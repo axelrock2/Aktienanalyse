@@ -25,8 +25,12 @@ async function initNischen() {
   const box = $("#nischenbody");
   if (!box) return;
   klappbar(box, $("#nischentoggle"), "ak.nischen.open");
+  await ladeNischen();
+}
+async function ladeNischen() {
   const hole = f => fetch(f, { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)));
   const [d, m] = await Promise.all([hole("data/nischen.json").catch(() => null), hole("data/nischen_markt.json").catch(() => null)]);
+  if (!d && Nischen.d) return;                  // alter Stand ist besser als keiner
   if (!d) { $("#nischenmeta").textContent = "gerade nicht verfügbar"; return; }
   Nischen.d = d; Nischen.markt = (m && m.titel) || {};
   const alt = (Date.now() - Date.parse(d.stand)) / 86400000;

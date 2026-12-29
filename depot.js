@@ -1207,7 +1207,7 @@ function dpPaintSugg(rows, pick) {
 /* ---------- Sicherung ---------- */
 function dpExport() {
   const payload = { app: "aktien-cockpit-depot", version: 2,
-                    exported: new Date().toISOString(), positions: Depot.list() };
+                    exported: new Date().toISOString(), positions: Depot.list(), favoriten: Favs.list() };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1226,7 +1226,11 @@ function dpImport() {
     fr.onload = () => {
       try {
         const d = JSON.parse(fr.result);
+        const favs = (Array.isArray(d.favoriten) ? d.favoriten : []).filter(f => f && typeof f.s === "string" && !Favs.has(f.s));
+        for (const f of favs) Favs.add({ s: f.s, n: String(f.n || f.s), c: String(f.c || ""), e: String(f.e || ""), sec: String(f.sec || ""), etf: !!f.etf });
         let arr = Array.isArray(d) ? d : (d.positions || d.tx);
+        /* Sicherung ohne Depot: Die Favoriten sind dann schon alles. */
+        if (Array.isArray(d.favoriten) && Array.isArray(arr) && !arr.length) return;
         if (!Array.isArray(arr)) throw new Error("Format");
 
         /* Ältere Sicherungen enthalten Transaktionen – umrechnen */
