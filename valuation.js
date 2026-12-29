@@ -582,11 +582,12 @@ const vxClamp = (v, lo, hi) => v == null ? null : Math.min(hi, Math.max(lo, v));
 /* Kennzahlen aus Kurs, Yahoo-Fundamentaldaten und SEC-Bilanz zusammenstellen.
    Alles in Mio der Notierungswaehrung; fehlende Groessen bleiben null und
    werden im Blatt als auszufuellendes Feld markiert. */
-function vxCollect(item, chart, fund, a) {
+function vxCollect(item, chart, fund, a, zins) {
   const cur = (chart && chart.meta && chart.meta.currency) || "";
   const price = vxNum(a && a.price) ?? vxNum(chart && chart.c[chart.c.length - 1]);
-  const sec = (typeof Fundamentals !== "undefined" && Fundamentals.get)
-    ? (Fundamentals.get(item.s) || {}).sec || null : null;
+  const eintrag = (typeof Fundamentals !== "undefined" && Fundamentals.get)
+    ? Fundamentals.get(item.s) || {} : {};
+  const sec = eintrag.sec || null;
 
   const M = v => v == null ? null : v / 1e6;          // absolut -> Mio
   let marketCapM = M(vxNum(fund && fund.marketCap));
@@ -600,8 +601,11 @@ function vxCollect(item, chart, fund, a) {
      Passt die Waehrung nicht, bleiben die Bilanzposten leer und gelb: ein
      Feld, das sichtbar fehlt, ist besser als eine Zahl in falscher Waehrung. */
   const secWhg = (sec && sec.waehrung) ? String(sec.waehrung).toUpperCase() : null;
-  const secPasst = !secWhg || !cur || secWhg === String(cur).toUpperCase();
-  const S = v => secPasst ? vxNum(v) : null;          // Bilanzposten nur bei gleicher Waehrung
+  /* Kennt die Datei den Wechselkurs Bilanz -> Notierung, wird umgerechnet. */
+  const fx = !secWhg || !cur || secWhg === String(cur).toUpperCase() ? 1
+    : (eintrag.fx > 0 && eintrag.markt && eintrag.markt.kursWaehrung === cur) ? eintrag.fx : null;
+  const secPasst = fx != null;
+  const S = v => secPasst && vxNum(v) != null ? v * fx : null;
   const whgHinweis = secPasst ? "" :
     ` Nicht uebernommen: die Bilanz steht in ${secWhg}, die Notierung in ${cur}.`;
 
@@ -632,8 +636,9 @@ function vxCollect(item, chart, fund, a) {
   let fcf0 = M(vxNum(fund && fund.fcf));
   let fcfSource = "Freier Cashflow aus dem Kennzahlenabruf.";
   if (fcf0 == null) {
-    fcf0 = M(vxNum(sec && sec.cashFlowOps));
-    fcfSource = "SEC EDGAR – OPERATIVER Cashflow (Investitionen noch nicht abgezogen, bitte prüfen).";
+    const cfo = S(sec && sec.cashFlowOps), capex = S(sec && sec.capex);
+    fcf0 = cfo != null && capex != null ? M(cfo - Math.abs(capex)) : null;
+    fcfSource = "SEC EDGAR – operativer Cashflow abzüglich Investitionen.";
   }
   if (fcf0 == null) fcfSource = "Bitte eintragen: operativer Cashflow abzüglich Investitionen.";
 
@@ -709,7 +714,10 @@ function vxCollect(item, chart, fund, a) {
     debtSource: debtM != null ? "SEC EDGAR – langfristige Schulden."
                               : ("Buchwert der zinstragenden Schulden." + whgHinweis),
     beta, betaSource, betaIsDefault,
-    riskFree: 0.025, mrp: 0.055, costDebt: 0.04, taxRate: 0.25,
+    /* Tagesaktueller Zins statt fester 2,5 %: Der lag weit unter der Anleiherendite
+       und hob jeden Modellwert. */
+    riskFree: zins ?? AK_CONFIG.capm.rfFallback, mrp: AK_CONFIG.capm.marktpraemie,
+    costDebt: (zins ?? AK_CONFIG.capm.rfFallback) + AK_CONFIG.dcf.kreditaufschlag, taxRate: VX_STEUERSATZ,
     g1, g1Source: "Startwert aus dem Umsatzwachstum, auf 15 % gedeckelt.",
     g2: Math.max(0.02, g1 / 2), gt: 0.02,
     eps: ps(netIncomeM), revPS: ps(revenueM), fcfPS: ps(fcf0), bvPS: ps(equityM),
@@ -726,7 +734,8 @@ async function vxExport(item, chart, fund, a, btn) {
   try {
     if (btn) { btn.disabled = true; btn.textContent = "Tabelle wird erstellt …"; }
     const Lib = await vxLoadLib();
-    const data = vxCollect(item, chart, fund, a);
+    const zins = await cpRfFuer(chart && chart.meta && chart.meta.currency).catch(() => null);
+    const data = vxCollect(item, chart, fund, a, zins && zins.wert);
     const wb = buildValuationWorkbook(Lib, data);
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

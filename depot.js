@@ -151,7 +151,10 @@ function depotSeries(positions, charts, bench, rateOf) {
   const benchAt = priceAtFactory(bench);
   const px = new Map();
   for (const p of usable) px.set(p.sym, priceAtFactory(charts.get(p.sym)));
+  /* Der alte Einstand (avg) steht in der Waehrung der NOTIERUNG; die Kursreihe
+     kann schon umgerechnet sein. */
   const curOf = p => (charts.get(p.sym).meta.currency || p.cur || "");
+  const einstandCur = p => (charts.get(p.sym).meta.kursWaehrung || curOf(p));
   /* Einstand je Anteil in der Zielwaehrung (rateOf bestimmt das Ziel).
      Euro-basierte Positionen nutzen avgEur, Altbestand den Originalkurs. */
   const costPS = p => {
@@ -159,7 +162,7 @@ function depotSeries(positions, charts, bench, rateOf) {
       const rEur = rateOf("EUR");
       return rEur != null ? p.avgEur * rEur : null;
     }
-    const r = rateOf(curOf(p));
+    const r = rateOf(einstandCur(p));
     return (Number(p.avg) > 0 && r != null) ? Number(p.avg) * r : null;
   };
 
@@ -424,7 +427,7 @@ async function depotBuildRows() {
       try {
         chart = await loadChart(p.sym, spanne);
         charts.set(p.sym, chart);
-        const bench = await loadBenchmark();
+        const bench = await loadBenchmark(chart.meta && chart.meta.currency);
         /* Fundamentaldaten mitgeben. Zuvor stand hier fest null - dadurch blieb
            der Qualitaets-Score im Depot grundsaetzlich leer, auch fuer Titel,
            deren Kennzahlen laengst vorlagen. */
@@ -487,7 +490,17 @@ async function renderDepot() {
   try {
     ({ rows, charts, spanne } = await depotBuildRows());
     /* Vergleichsindex ueber dieselbe Spanne wie die Positionen holen. */
-    const bench = await loadChart("ACWI", spanne || "5y").catch(() => loadBenchmark());
+    /* Alles in die Anzeigewaehrung, Tag fuer Tag. Zuvor lief der Welt-Index in
+       Dollar neben einem Depot in Euro, und die Depotkurve rechnete jeden
+       vergangenen Tag zum HEUTIGEN Wechselkurs um. */
+    const welt = await loadChart("ACWI", spanne || "5y").catch(() => loadBenchmark());
+    const bench = await inWaehrung(welt, depotCur(), spanne || "5y");
+    const umgerechnet = new Map();
+    await Promise.all([...charts].map(async ([sym, ch]) => {
+      const u = await inWaehrung(ch, depotCur(), spanne || "5y").catch(() => null);
+      if (u) umgerechnet.set(sym, u);
+    }));
+    charts = umgerechnet;
     series = depotSeries(Depot.list(), charts, bench, depotRate);
   } catch (e) { /* unten abgefangen */ }
   DepotUI.rows = rows; DepotUI.series = series;

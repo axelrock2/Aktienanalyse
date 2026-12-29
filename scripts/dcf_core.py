@@ -9,9 +9,13 @@ Selbsttest:
     python3 scripts/dcf_core.py
 """
 
-RISIKOFREIER_ZINS = 2.5
+# Nur Rueckfall, wenn der Aufrufer keinen Zins uebergibt. Bis Dezember 2026
+# standen hier 2,5 Prozent - weit unter der tatsaechlichen Anleiherendite. Das
+# drueckte den WACC und hob jeden Modellwert. Die Oberflaeche uebergibt den
+# tagesaktuellen Zins.
+RISIKOFREIER_ZINS = 4.5
 MARKTRISIKOPRAEMIE = 5.5
-FREMDKAPITALKOSTEN = 4.0
+FREMDKAPITALKOSTEN = 6.0
 STEUERSATZ = 25.0
 TERMINAL_WACHSTUM = 2.0
 

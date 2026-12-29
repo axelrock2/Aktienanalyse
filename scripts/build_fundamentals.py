@@ -37,6 +37,7 @@ import market_source
 HERE = os.path.dirname(__file__)
 WATCHLIST = os.path.join(HERE, "fundamentals_watchlist.txt")
 TARGET = os.path.join(HERE, "..", "data", "fundamentals.json")
+TICKERDB = os.path.join(HERE, "..", "data", "tickers.json")
 CIKCACHE = os.path.join(HERE, "..", "data", "cik_map.json")
 
 # Die SEC verlangt laut eigener Richtlinie einen aussagekraeftigen User-Agent mit
@@ -284,6 +285,22 @@ def _periodentage(x):
         return None
 
 
+def geschaeftsjahr(ende):
+    """Geschaeftsjahr zu einem Bilanzstichtag, als Text.
+
+    Nicht einfach die Jahreszahl des Stichtags: Johnson & Johnson schliesst am
+    Sonntag, der dem 31.12. am naechsten liegt - das Geschaeftsjahr 2020 endete
+    am 3.1.2021 und das Jahr 2015 am 3.1.2016. Mit ende[:4] ueberschrieben sich
+    dadurch zwei Jahre, und eines fehlte. Zwei Wochen zurueckgerechnet liegt
+    der Stichtag wieder in dem Jahr, das er beschliesst.
+    """
+    try:
+        d = datetime.date.fromisoformat(ende) - datetime.timedelta(days=14)
+    except ValueError:
+        return ende[:4]
+    return str(d.year)
+
+
 def _jahresfakten(serie):
     """Nur Jahresabschluesse, je Geschaeftsjahr der zuletzt eingereichte Wert.
 
@@ -311,7 +328,7 @@ def _jahresfakten(serie):
         tage = _periodentage(x)
         if tage is not None and not (JAHR_MIN_TAGE <= tage <= JAHR_MAX_TAGE):
             continue                   # Quartal oder Halbjahr - kein Jahreswert
-        jahr = ende[:4]
+        jahr = geschaeftsjahr(ende)
         schluessel = (x.get("filed") or "", ende)
         vorher = proJahr.get(jahr)
         if vorher is None or schluessel > vorher[0]:
@@ -319,7 +336,7 @@ def _jahresfakten(serie):
     return {j: (v[1], v[2]) for j, v in proJahr.items()}
 
 
-def latest_val(facts, tags, unit_hint="USD"):
+def latest_val(facts, tags, unit_hint="USD", mit_stichtag=False):
     """Neuesten Wert ueber ALLE passenden Tags hinweg holen.
 
     unit_hint ist die Berichtswaehrung des Unternehmens (nicht pauschal USD),
@@ -331,7 +348,7 @@ def latest_val(facts, tags, unit_hint="USD"):
             if bester is None or ende > bester[0]:
                 bester = (ende, val)
     if bester:
-        return bester[1]
+        return (bester[1], bester[0]) if mit_stichtag else bester[1]
     # Kein Jahresabschluss vorhanden: neuesten Zwischenwert nehmen
     bester = None
     for einheit, serie in _reihen(facts, tags, unit_hint):
@@ -339,7 +356,9 @@ def latest_val(facts, tags, unit_hint="USD"):
             if x.get("end") and x.get("val") is not None:
                 if bester is None or x["end"] > bester[0]:
                     bester = (x["end"], x["val"])
-    return bester[1] if bester else None
+    if not bester:
+        return None
+    return (bester[1], bester[0]) if mit_stichtag else bester[1]
 
 
 def series_vals(facts, tags, unit_hint="USD", years=6):
@@ -364,25 +383,31 @@ def series_vals(facts, tags, unit_hint="USD", years=6):
 TAGS = {
     "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
                 "SalesRevenueNet", "Revenue"],
-    "netIncome": ["NetIncomeLoss", "ProfitLoss"],
+    "netIncome": ["NetIncomeLoss", "ProfitLossAttributableToOwnersOfParent", "ProfitLoss"],
     "totalAssets": ["Assets"],
     "totalLiabilities": ["Liabilities"],
-    "currentAssets": ["AssetsCurrent"],
-    "currentLiabilities": ["LiabilitiesCurrent"],
+    "currentAssets": ["AssetsCurrent", "CurrentAssets"],
+    "currentLiabilities": ["LiabilitiesCurrent", "CurrentLiabilities"],
     "equity": ["StockholdersEquity", "Equity",
                "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
-    "longTermDebt": ["LongTermDebtNoncurrent", "LongTermDebt"],
+    "longTermDebt": ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations",
+                     "LongTermDebt", "LongtermBorrowings",
+                     "NoncurrentPortionOfNoncurrentBorrowings"],
     "grossProfit": ["GrossProfit"],
     "operatingIncome": ["OperatingIncomeLoss", "ProfitLossFromOperatingActivities"],
     "cashFlowOps": ["NetCashProvidedByUsedInOperatingActivities",
                     "CashFlowsFromUsedInOperatingActivities"],
     "sharesOutstanding": ["CommonStockSharesOutstanding", "CommonStockSharesIssued"],
-    "retainedEarnings": ["RetainedEarningsAccumulatedDeficit"],
-    "ebit": ["OperatingIncomeLoss"],
+    "retainedEarnings": ["RetainedEarningsAccumulatedDeficit", "RetainedEarnings"],
+    "ebit": ["OperatingIncomeLoss", "ProfitLossFromOperatingActivities"],
     "capex": ["PaymentsToAcquirePropertyPlantAndEquipment",
-              "PaymentsToAcquireProductiveAssets"],
+              "PaymentsToAcquireProductiveAssets",
+              "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+              "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwill"
+              "InvestmentPropertyAndOtherNoncurrentAssets"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue",
-             "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+             "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+             "CashAndCashEquivalents"],
     "interestExpense": ["InterestExpense", "InterestAndDebtExpense"],
 }
 
@@ -514,14 +539,31 @@ def from_sec(cik):
     if stamm.get("sic"):
         out["sic"] = stamm.get("sic")
         out["sicText"] = stamm.get("sicDescription")
+    # Alle Posten muessen zum selben Bilanzjahr gehoeren. Stellt ein Unternehmen
+    # die Meldung einer Position ein, bleibt der letzte Wert in der Datenbank
+    # stehen: Bei JPMorgan stand so eine Schuld von 2013 neben der Bilanzsumme
+    # von 2025, bei Chevron eine von 2021. Ein veralteter Posten ist schlimmer
+    # als ein fehlender - er faellt nicht auf. Deshalb wird er verworfen.
+    bilanz = latest_val(facts, TAGS["totalAssets"], waehrung, mit_stichtag=True)
+    bezugsjahr = int(geschaeftsjahr(bilanz[1])) if bilanz else None
+    veraltet = []
     for key, tags in TAGS.items():
-        v = latest_val(facts, tags, unit_hint=waehrung)
-        if v is not None:
-            out[key] = v
-    # Anteile werden in Stueck gemeldet, nicht in Waehrung
-    anteile = latest_val(facts, TAGS["sharesOutstanding"], unit_hint="shares")
-    if anteile is not None:
-        out["sharesOutstanding"] = anteile
+        # Anteile werden in Stueck gemeldet, nicht in Waehrung
+        einheit = "shares" if key == "sharesOutstanding" else waehrung
+        fund = latest_val(facts, tags, unit_hint=einheit, mit_stichtag=True)
+        if fund is None:
+            continue
+        if bezugsjahr and int(geschaeftsjahr(fund[1])) < bezugsjahr:
+            veraltet.append(key)
+            continue
+        out[key] = fund[0]
+    if veraltet:
+        out["veraltet"] = veraltet
+    # Viele Unternehmen weisen die Gesamtverbindlichkeiten nicht als eigene
+    # Zeile aus. Sie folgen aus der Bilanzgleichung.
+    if "totalLiabilities" not in out and out.get("totalAssets") and out.get("equity"):
+        out["totalLiabilities"] = out["totalAssets"] - out["equity"]
+        out["totalLiabilitiesAbgeleitet"] = True
     # Trendreihen fuer Piotroski/Beneish
     # Sechs Jahre reichen fuer Piotroski (Vorjahresvergleich, mit Reserve),
     # aber nicht fuer das zyklusbereinigte KGV: Shiller mittelt ueber zehn
@@ -561,6 +603,67 @@ def from_sec(cik):
         print(f"    zu duenne SEC-Daten ({gewinnjahre} Gewinnjahre) - verworfen")
         return None
     return out if len(out) > 4 else None
+
+
+def wechselkurs(von, nach, vorrat={}):
+    """Wie viel <nach> eine Einheit <von> kostet, oder None.
+
+    Gebraucht wird das fuer Auslandseinreicher: Toyota bilanziert in Yen, der
+    Hinterlegungsschein notiert in Dollar. Ohne Umrechnung wurde ein Marktwert
+    in Dollar durch einen Gewinn in Yen geteilt - das Ergebnis war ein
+    zyklusbereinigtes KGV von 0,08 statt rund 12.
+    """
+    if not von or not nach:
+        return None
+    if von == nach:
+        return 1.0
+    if (von, nach) in vorrat:
+        return vorrat[(von, nach)]
+    ziel = ("https://query1.finance.yahoo.com/v8/finance/chart/%s%s=X"
+            "?range=5d&interval=1d" % (von, nach))
+    kurs = None
+    # Yahoo weist Rechenzentren zeitweise ab; der Textleser verlangt dagegen,
+    # dass sich die Anfrage NICHT als Browser ausgibt.
+    for url, kopf in ((ziel, UA_ERSATZ), ("https://r.jina.ai/" + ziel, {"x-respond-with": "text"})):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=30) as a:
+                txt = _lies(a)
+            d = json.loads(txt[txt.index("{"):])
+            kurs = d["chart"]["result"][0]["meta"]["regularMarketPrice"]
+            if kurs and kurs > 0:
+                break
+        except Exception as e:
+            print(f"    Wechselkurs {von}/{nach}: {e}")
+            kurs = None
+    vorrat[(von, nach)] = kurs
+    return kurs
+
+
+def _namensschluessel(name):
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def notierungen(symbole):
+    """Welche Boersennotierung gehoert zu welchem Titel dieser Datei?
+
+    Die Oberflaeche schnitt frueher einfach das Boersenkuerzel ab. Das ist in
+    zwei Richtungen falsch: MRK.DE ist die Merck KGaA und nicht Merck & Co.
+    (MRK), und Apple heisst in Frankfurt APC.DE und nicht AAPL.DE. Zugeordnet
+    wird deshalb ueber den Firmennamen der Tickerdatenbank.
+    """
+    try:
+        with open(TICKERDB, encoding="utf-8") as fh:
+            zeilen = [z for z in json.load(fh) if z[5] != "ETF"]
+    except Exception as e:
+        print(f"    Tickerdatenbank unlesbar: {e} - keine Zuordnung")
+        return {}
+    name = {z[0]: (_namensschluessel(z[1]), z[2]) for z in zeilen}
+    zu = {}
+    for t in symbole:
+        if t in name and name[t][0]:
+            zu.setdefault(name[t], t)
+    return {z[0]: zu[(_namensschluessel(z[1]), z[2])] for z in zeilen
+            if (_namensschluessel(z[1]), z[2]) in zu and z[0] not in symbole}
 
 
 def from_alphavantage(ticker):
@@ -621,8 +724,12 @@ def dcf_block(sec, av=None, markt=None):
         fcf0 = cfo - abs(capex)
         fcf_quelle = "Operativer Cashflow abzueglich Investitionen."
     else:
-        fcf0 = cfo
-        fcf_quelle = "Nur operativer Cashflow - keine Investitionsdaten."
+        # Ohne Investitionen waere der operative Cashflow die Basis - bei einem
+        # kapitalintensiven Geschaeft leicht das Doppelte des freien.
+        return {"nicht_anwendbar": True,
+                "grund": "Keine Investitionsausgaben gemeldet - ohne sie laesst sich "
+                         "der freie Cashflow nicht bestimmen.",
+                "sic": sec.get("sic"), "branche": sec.get("sicText")}
 
     # Zinsen nach Steuern zurechnen. Der operative Cashflow ist bereits nach
     # Zinsen ausgewiesen; wer ihn mit dem WACC abzinst UND anschliessend die
@@ -697,20 +804,26 @@ def dcf_block(sec, av=None, markt=None):
     # _series liefert {"2025": 4.1e11, "2024": 3.9e11, ...} - ein dict.
     # Frueher stand hier reihe[:2]; auf einem dict ist das ein TypeError und
     # brach den kompletten Lauf ab, sobald SEC-Daten vorlagen.
+    # Drei Jahre statt eines: Ein einzelnes Umsatzjahr traegt Uebernahmen,
+    # Preisspruenge und Konjunktur, und diese Zahl wird fuenf Jahre
+    # fortgeschrieben.
     reihe = (sec.get("_series") or {}).get("revenue") or {}
-    wachstum = None
-    if isinstance(reihe, dict):
-        jahre = sorted(reihe.keys(), reverse=True)[:2]
-        if len(jahre) == 2:
-            neuer, alter = reihe[jahre[0]], reihe[jahre[1]]
-            if neuer and alter:
-                wachstum = neuer / alter - 1
+    wachstum, spanne = None, None
+    if reihe:
+        juengstes = max(reihe, key=int)
+        for n in (3, 2, 1):
+            alt = reihe.get(str(int(juengstes) - n))
+            if alt and alt > 0 and reihe[juengstes] and reihe[juengstes] > 0:
+                wachstum, spanne = (reihe[juengstes] / alt) ** (1 / n) - 1, n
+                break
 
     beta = (av or {}).get("Beta") or (markt or {}).get("beta")
     g1, g2, g_quelle = dcf_core.wachstum_ableiten(wachstum)
+    if spanne:
+        g_quelle += " Mittel ueber %d Jahr%s." % (spanne, "" if spanne == 1 else "e")
 
     felder = {}
-    for wacc in [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0]:
+    for wacc in [w / 2 for w in range(10, 33)]:      # 5 bis 16 Prozent
         res = dcf_core.bewerte(fcf0, wacc, dcf_core.TERMINAL_WACHSTUM, g1, g2,
                                nettoverschuldung_mio=netto, anteile_mio=anteile)
         if res:
@@ -728,8 +841,10 @@ def dcf_block(sec, av=None, markt=None):
     # Diese Pruefung bleibt als Netz fuer Faelle mit unvollstaendiger Bilanz:
     # ein negativer Wert je Anteil ist keine Bewertung, sondern ein Artefakt.
     werte = [v["je_anteil"] for v in felder.values() if v.get("je_anteil") is not None]
-    if not werte or min(werte) <= 0:
+    if not werte or max(werte) <= 0:
         return None
+    felder = {w: v for w, v in felder.items()
+              if v.get("je_anteil") is not None and v["je_anteil"] > 0}
 
     return {
         "basis_fcf_mio": round(fcf0, 1),
@@ -811,6 +926,13 @@ def main():
             ok_av += 1
             time.sleep(13)        # Gratis-Limit (~5/min) einhalten
 
+        # Bilanzwaehrung -> Kurswaehrung. Jede Kennzahl, die Marktwert und
+        # Bilanz verbindet, braucht diesen Faktor.
+        if entry.get("sec") and entry.get("markt"):
+            fx = wechselkurs(entry["sec"].get("waehrung"), entry["markt"].get("kursWaehrung"))
+            if fx:
+                entry["fx"] = fx
+
         # 4) DCF-Matrix - ein Rechenfehler darf nie den ganzen Lauf kosten
         if entry.get("sec"):
             try:
@@ -837,7 +959,8 @@ def main():
 
     target = os.path.abspath(TARGET)
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    payload = {"generated": int(time.time()), "count": len(result), "data": result}
+    payload = {"generated": int(time.time()), "count": len(result),
+               "notierung": notierungen(result), "data": result}
     with open(target, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"\nFertig: {len(result)} Titel "

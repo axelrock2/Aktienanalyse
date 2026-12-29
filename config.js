@@ -49,43 +49,57 @@ const AK_CONFIG = {
         Eine Euro-Reihe kommt mit der Faktoren-Action aus Phase 3. */
     rfSymbol: "^TNX",
     rfWaehrung: "USD",
-    rfFallback: 0.04,
+    rfFallback: 0.045,
     rfName: "10-jährige US-Staatsanleihe",
     /** Grenzen der Einordnung. */
     defensiv: 0.8,
     offensiv: 1.2,
   },
 
+  /* ---------- DCF ----------
+     Zins und Marktpraemie kommen aus capm - dieselben Annahmen fuer dieselbe
+     Groesse. Das Beta wird begrenzt: Ein geschaetztes Beta von 0,2 ergaebe
+     Kapitalkosten knapp ueber dem Anleihezins und einen Fantasiewert. */
+  dcf: { betaMin: 0.5, betaMax: 2, kreditaufschlag: 0.015, steuersatz: 0.25,
+         unplausibelOben: 1.5, unplausibelUnten: -0.8 },
+
   /* ---------- Benchmark je Heimatboerse ----------
      Beta gegen den falschen Index misst vor allem den Wechselkurs und die
      Zeitverschiebung. Ein DAX-Titel gehoert an den DAX. Faellt eine Boerse
-     durch das Raster, bleibt der Welt-Index. */
+     durch das Raster, bleibt der Welt-Index.
+
+     Wo es geht, steht hier ein ETF statt des Index: Kursindizes enthalten keine
+     Dividenden, die Aktienrenditen im Cockpit schon. Der STOXX 600 brachte in
+     fuenf Jahren 41 Prozent ohne und 62 Prozent mit Ausschuettungen - gegen den
+     Kursindex haette jeder Titel ein geschenktes Alpha. Boersen, fuer die kein
+     brauchbarer ETF gefunden wurde, stehen in "nurKurs"; das Cockpit sagt es dazu. */
   benchmark: {
     standard: "ACWI",
     standardName: "MSCI ACWI (Welt)",
     jahre: "5y",
     nachBoerse: {
-      DE: "^GDAXI", F: "^GDAXI", BE: "^GDAXI", MU: "^GDAXI", SG: "^GDAXI",
-      HM: "^GDAXI", DU: "^GDAXI",
-      PA: "^STOXX", AS: "^STOXX", BR: "^STOXX", MI: "^STOXX", MC: "^STOXX",
-      LS: "^STOXX", VI: "^STOXX", HE: "^STOXX", ST: "^STOXX", CO: "^STOXX",
-      OL: "^STOXX", IC: "^STOXX", AT: "^STOXX",
-      L: "^FTSE", SW: "^SSMI",
-      T: "^N225", HK: "^HSI", AX: "^AXJO", TO: "^GSPTSE", NZ: "^NZ50",
-      SS: "000001.SS", SZ: "399001.SZ", KS: "^KS11", TW: "^TWII",
-      NS: "^NSEI", BO: "^BSESN", SA: "^BVSP", MX: "^MXX", JO: "^J203.JO",
+      DE: "EXS1.DE", F: "EXS1.DE", BE: "EXS1.DE", MU: "EXS1.DE", SG: "EXS1.DE",
+      HM: "EXS1.DE", DU: "EXS1.DE",
+      PA: "EXSA.DE", AS: "EXSA.DE", BR: "EXSA.DE", MI: "EXSA.DE", MC: "EXSA.DE",
+      LS: "EXSA.DE", VI: "EXSA.DE", HE: "EXSA.DE", ST: "EXSA.DE", CO: "EXSA.DE",
+      OL: "EXSA.DE", IC: "EXSA.DE", AT: "EXSA.DE",
+      L: "VUKE.L", SW: "CSSMI.SW",
+      T: "1321.T", HK: "2800.HK", AX: "IOZ.AX", TO: "XIC.TO", NZ: "^NZ50",
+      SS: "000001.SS", SZ: "399001.SZ", KS: "069500.KS", TW: "0050.TW",
+      NS: "NIFTYBEES.NS", BO: "NIFTYBEES.NS", SA: "BOVA11.SA", MX: "^MXX", JO: "^J203.JO",
     },
     namen: {
-      "^GDAXI": "DAX", "^STOXX": "STOXX Europe 600", "^FTSE": "FTSE 100",
-      "^SSMI": "SMI", "^N225": "Nikkei 225", "^HSI": "Hang Seng",
-      "^AXJO": "ASX 200", "^GSPTSE": "S&P/TSX", "^NZ50": "NZX 50",
-      "000001.SS": "SSE Composite", "399001.SZ": "SZSE Component",
-      "^KS11": "KOSPI", "^TWII": "TAIEX", "^NSEI": "Nifty 50",
-      "^BSESN": "Sensex", "^BVSP": "Bovespa", "^MXX": "IPC",
-      "^J203.JO": "FTSE/JSE", "^GSPC": "S&P 500", "ACWI": "MSCI ACWI (Welt)",
+      "SPY": "S&P 500", "EXS1.DE": "DAX", "EXSA.DE": "STOXX Europe 600",
+      "VUKE.L": "FTSE 100", "CSSMI.SW": "SMI", "1321.T": "Nikkei 225",
+      "2800.HK": "Hang Seng", "IOZ.AX": "ASX 200", "XIC.TO": "S&P/TSX",
+      "069500.KS": "KOSPI 200", "0050.TW": "Taiwan 50",
+      "NIFTYBEES.NS": "Nifty 50", "BOVA11.SA": "Bovespa",
+      "^NZ50": "NZX 50", "000001.SS": "SSE Composite", "399001.SZ": "SZSE Component",
+      "^MXX": "IPC", "^J203.JO": "FTSE/JSE", "ACWI": "MSCI ACWI (Welt)",
     },
+    nurKurs: ["000001.SS", "399001.SZ", "^MXX", "^J203.JO"],
     /** US-Notierungen ohne Boersenkuerzel. */
-    usa: "^GSPC",
+    usa: "SPY",
   },
 
   /* ---------- Modul 4: Momentum (Jegadeesh & Titman 1993) ---------- */
