@@ -54,6 +54,38 @@ def dcf_ungeeignet(sic):
     return False, None
 
 
+# Ab welchem Rueckstand das letzte Jahr als Ausreisser gilt.
+SCHWACHES_JAHR = 0.80
+
+
+def basis_cashflow(cfo, capex, umsatz):
+    """Freier Cashflow, von dem aus fortgeschrieben wird: (Wert, Anzahl Jahre).
+
+    cfo, capex, umsatz: {Jahr: Betrag}. Normalerweise zaehlt das letzte
+    Geschaeftsjahr. Lag dessen Marge mindestens ein Fuenftel unter dem Schnitt
+    der letzten drei Jahre, gilt die Schnittmarge mal letztem Umsatz.
+
+    Warum nicht immer der Schnitt? Gemessen an 347 Firmenjahren von 2011 bis
+    2023 (scripts/basis_befund.py): Nach einem SCHWACHEN Jahr trifft er die
+    folgenden drei Jahre deutlich besser, nach einem STARKEN deutlich schlechter
+    - hoehere Margen bleiben meist. Nach einem Jahr mit negativem Cashflow
+    erholte sich nur die Haelfte; dort wird nichts geschoent.
+    """
+    jahre = sorted((int(j) for j in cfo if j in capex), reverse=True)
+    if not jahre:
+        return None, 0
+    j0 = jahre[0]
+    frei = {j: cfo[str(j)] - abs(capex[str(j)]) for j in jahre}
+    fenster = [j0, j0 - 1, j0 - 2]
+    if frei[j0] <= 0 or any(j not in frei or not (umsatz.get(str(j)) or 0) > 0 for j in fenster):
+        return frei[j0], 1
+    marge = {j: frei[j] / umsatz[str(j)] for j in fenster}
+    schnitt = sum(marge.values()) / 3
+    if marge[j0] <= SCHWACHES_JAHR * schnitt:
+        return schnitt * umsatz[str(j0)], 3
+    return frei[j0], 1
+
+
 def wachstum_ableiten(umsatzwachstum=None):
     """Phase-1- und Phase-2-Wachstum wie in vxCollect.
 
@@ -62,12 +94,12 @@ def wachstum_ableiten(umsatzwachstum=None):
     """
     if umsatzwachstum is None:
         g1 = WACHSTUM_FALLBACK
-        quelle = "Kein Umsatzwachstum verfuegbar - Fallback %s Prozent." % g1
+        quelle = "Kein Umsatzwachstum verfügbar – Fallback %s Prozent." % g1
     else:
         roh = umsatzwachstum * 100
         g1 = max(0.0, min(WACHSTUM_DECKEL, roh))
         gedeckelt = " (gedeckelt)" if roh > WACHSTUM_DECKEL else ""
-        quelle = "Umsatzwachstum %.1f Prozent%s." % (roh, gedeckelt)
+        quelle = "Umsatzwachstum %s Prozent%s." % (("%.1f" % roh).replace(".", ","), gedeckelt)
     return round(g1, 2), round(max(2.0, g1 / 2), 2), quelle
 
 
@@ -266,6 +298,17 @@ def _selbsttest():
     kette = [sum(rechne_dcf(100, 9, 2, 8, 4, vergangen=v / 10)) for v in range(0, 14)]
     if any(abs(b / a - 1) > 0.02 for a, b in zip(kette, kette[1:])):
         print("  FEHLER: Sprung beim Fortschreiben auf heute")
+        fehler += 1
+    # Basisjahr: normal, schwach, stark, Verlust, Luecke
+    ums = {"2025": 100.0, "2024": 100.0, "2023": 50.0}
+    inv = {"2025": 10.0, "2024": -10.0, "2023": 5.0}
+    for letztes, soll in ((30, (20, 1)), (20, (50 / 3, 3)), (90, (80, 1)), (5, (-5, 1))):
+        ist = basis_cashflow({"2025": letztes, "2024": 30.0, "2023": 15.0}, inv, ums)
+        if abs(ist[0] - soll[0]) > 1e-9 or ist[1] != soll[1]:
+            print("  FEHLER Basisjahr: %s statt %s" % (ist, soll))
+            fehler += 1
+    if basis_cashflow({"2025": 20.0, "2023": 15.0}, inv, ums) != (10.0, 1):
+        print("  FEHLER: Schnitt trotz fehlendem Jahr")
         fehler += 1
     if abs(beta_blume(1) - 1) > 1e-12 or abs(beta_blume(2) - 1.67) > 1e-12:
         print("  FEHLER: Blume-Anpassung")

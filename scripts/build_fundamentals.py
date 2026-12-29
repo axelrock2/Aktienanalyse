@@ -654,6 +654,7 @@ def from_sec(cik):
         "netIncome": series_vals(facts, TAGS["netIncome"], waehrung, JAHRE_LANG),
         "revenue": series_vals(facts, TAGS["revenue"], waehrung, JAHRE_KURZ),
         "cashFlowOps": series_vals(facts, TAGS["cashFlowOps"], waehrung, JAHRE_KURZ),
+        "capex": series_vals(facts, TAGS["capex"], waehrung, JAHRE_KURZ),
         "operatingIncome": series_vals(facts, TAGS["operatingIncome"], waehrung, JAHRE_KURZ),
         "dividenden": series_vals(facts, TAGS["dividenden"], waehrung, JAHRE_KURZ),
         "totalAssets": series_vals(facts, TAGS["totalAssets"], waehrung, JAHRE_KURZ),
@@ -855,6 +856,13 @@ def dcf_block(sec, av=None, markt=None, fx=None):
     if capex is not None:
         fcf0 = cfo - abs(capex)
         fcf_quelle = "Operativer Cashflow abzueglich Investitionen."
+        fcf_letztes, basis_jahre = fcf0, 1
+        r = sec.get("_series") or {}
+        glatt, n = dcf_core.basis_cashflow(r.get("cashFlowOps") or {}, r.get("capex") or {}, r.get("revenue") or {})
+        if n > 1:
+            fcf0, basis_jahre = mio(glatt), n
+            fcf_quelle += (" Das letzte Jahr lag mindestens ein Fuenftel unter dem Schnitt von drei "
+                           "Jahren; gerechnet wird mit der Schnittmarge auf den letzten Umsatz.")
     else:
         # Ohne Investitionen waere der operative Cashflow die Basis - bei einem
         # kapitalintensiven Geschaeft leicht das Doppelte des freien.
@@ -948,7 +956,7 @@ def dcf_block(sec, av=None, markt=None, fx=None):
     beta = (av or {}).get("Beta") or (markt or {}).get("beta")
     g1, g2, g_quelle = dcf_core.wachstum_ableiten(wachstum)
     if spanne:
-        g_quelle += " Mittel ueber %d Jahr%s." % (spanne, "" if spanne == 1 else "e")
+        g_quelle += " Mittel über %d Jahr%s." % (spanne, "" if spanne == 1 else "e")
 
     felder = {}
     for wacc in [w / 2 for w in range(10, 33)]:      # 5 bis 16 Prozent
@@ -977,6 +985,8 @@ def dcf_block(sec, av=None, markt=None, fx=None):
 
     return {
         "basis_fcf_mio": round(fcf0, 1),
+        "basis_jahre": basis_jahre,
+        "basis_anstieg": round(fcf0 / (fcf0 - (mio(glatt) - fcf_letztes)) - 1, 3) if basis_jahre > 1 else 0,
         "fcf_quelle": fcf_quelle,
         "stichtag": sec.get("stichtag"),
         "jahre_seit_stichtag": vergangen,

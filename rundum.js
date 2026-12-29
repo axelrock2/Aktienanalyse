@@ -182,7 +182,7 @@ function rundum(ein) {
     dazu("Bewertung", "FCF-Rendite", fy, v => pz(v, 1), rdUrteil("fcfr", fy), "Freier Cashflow gemessen am Börsenwert. Gut ab 6 %, schwach unter 2 %.");
     const dcf = sc.dcf && !sc.dcf.grund ? sc.dcf.abstand : null;
     dazu("Bewertung", "DCF", dcf, v => (v > 0 ? "+" : "") + pz(v), rdUrteil("dcf", dcf),
-      sc.dcf && sc.dcf.grund ? sc.dcf.grund : "Modellwert gegen Kurs. Hängt stark an Zins und Wachstum.");
+      sc.dcf && sc.dcf.grund ? sc.dcf.grund : "Modellwert gegen Kurs. Hängt stark an Zins und Wachstum." + (sc.dcf ? " " + dcfBasisText(sc.dcf) : ""));
     const cape = cpCape(eintrag && eintrag.cape, mwB, null);
     dazu("Bewertung", "Zyklusbereinigtes KGV", cape && cape.wert, zz, cape ? rdUrteil("cape", cape.wert) : null, "Nach Shiller, Gewinnschnitt bis zu zehn Jahre. Günstig bis 20, teuer ab 40.");
     const ziel = f.targetMean > 0 ? f.targetMean / kurs - 1 : null;

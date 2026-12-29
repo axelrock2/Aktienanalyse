@@ -66,6 +66,7 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const d = M.dcfAbstand(firma, 0.045);
   pruef("Zins 4,5 % + Beta 1 · 5,5 % = WACC 10 %, Modellwert gleich Marktwert", nah(d.wacc, 0.1) && nah(d.abstand, 0, 1e-6));
   pruef("ohne passenden Zins kein Ergebnis, sondern ein Grund", !!M.dcfAbstand(firma, null).grund);
+  pruef("Dreijahresschnitt wird genannt, sonst das letzte Jahr", /Dreijahresschnitt.*25 %/.test(M.dcfBasisText({ basisJahre: 3, basisAnstieg: 0.25 })) && /letzte Geschäftsjahr/.test(M.dcfBasisText(d)));
   pruef("Spanne umschliesst den Wert", d.tief < d.abstand && d.hoch > d.abstand);
 
   console.log("Rendite und Risiko");
