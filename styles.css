@@ -890,3 +890,45 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:11.5px;color
   .cp-sz{grid-template-columns:1fr 70px 40px 32px;gap:2px 8px}
   .cp-sz .cp-note{grid-column:1/-1}
 }
+
+/* ---------- Rundum-Blick, Nischen, Themensuche ---------- */
+.rd-fuer{color:var(--up)}.rd-gegen{color:var(--down)}.rd-neutral{color:var(--warn)}.rd-leer,.rd-na{color:var(--faint)}
+.rd-pk{display:inline-flex;gap:7px;font:600 11.5px var(--mono);white-space:nowrap}.rd-pk i,.rd-m i{font-style:normal}
+.rd-gruppen{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px 22px;margin-top:12px}
+.rd-g h4{display:flex;justify-content:space-between;font:600 12px var(--sans);color:var(--muted);margin:0 0 4px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.rd-m summary{display:grid;grid-template-columns:16px 1fr auto;gap:6px;padding:5px 0;cursor:pointer;font-size:12.5px;list-style:none}
+.rd-m summary::-webkit-details-marker{display:none}
+.rd-m summary:hover span{color:var(--accent)}.rd-m b{font:600 12.5px var(--mono)}
+.rd-m p{margin:0 0 8px 22px;font-size:11.8px;line-height:1.55;color:var(--muted)}
+.rd-ter{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.6}.rd-ter output{display:block}
+.rd-terin{width:74px;margin:0 4px}
+.rd-terin,.su-hinweis input:not([type=checkbox]),.su-hinweis select,.su-form textarea{background:var(--surface);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:5px 8px;font:inherit}
+.rd-tw{overflow-x:auto;margin-top:10px}
+.rd-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.rd-t th{text-align:left;font:500 11px var(--sans);color:var(--faint);padding:6px 10px 6px 0;white-space:nowrap}
+.rd-t td{padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+.rd-t .r{text-align:right;font-family:var(--mono);white-space:nowrap}
+.rd-t td:first-child{min-width:210px}.rd-t td p{margin:3px 0 0;font-size:11.8px;color:var(--muted);line-height:1.5}
+.rd-open{text-align:left;color:var(--ink);font:inherit;padding:0;background:none;border:0;cursor:pointer}
+.rd-open b{display:block;font-weight:600}.rd-open small{color:var(--faint);font-size:11px}.rd-open:hover b{color:var(--accent)}
+.ns-lage{font-size:13px;line-height:1.6;color:var(--muted);margin:0 0 12px}.ns-lage span{color:var(--faint);font-size:11.5px}
+#nischenbody a{color:var(--accent)}
+.ns-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
+.ns-karte{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:11px 13px;cursor:pointer;font:inherit;color:var(--ink)}
+.ns-karte b{display:block;font-size:13px;margin-bottom:4px}.ns-karte span{font-size:11.8px;color:var(--muted);line-height:1.5}
+.ns-karte:hover,.ns-karte.on{border-color:var(--accent)}
+.ns-detail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
+.ns-detail h3{font-size:16px;margin:0 0 6px}.ns-detail>p{max-width:75ch}
+.ns-spalten{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 26px;margin:12px 0}
+.ns-spalten h4{font:600 12px var(--sans);color:var(--accent);margin:0 0 4px}
+.ns-spalten ul{margin:0;padding-left:16px}.ns-spalten li{margin-bottom:6px}.ns-spalten p{margin:0}.ns-spalten small{color:var(--faint)}
+.ns-mehr{margin-top:12px}
+.su-form{display:flex;gap:8px;margin-bottom:10px}.su-form textarea{flex:1;resize:vertical;font-size:14px;padding:9px 12px;min-width:0}
+.su-los{background:var(--accent);color:var(--accent-ink);border:0;border-radius:9px;padding:0 20px;font:600 13px var(--sans);cursor:pointer}
+.su-hinweis{font-size:12px;color:var(--muted);line-height:1.65;margin:0 0 8px}.su-hinweis ol{margin:4px 0;padding-left:18px}
+.su-hinweis code{font:11.5px var(--mono);color:var(--ink);user-select:all;word-break:break-all}
+.su-warn{color:var(--warn)}.su-reihe{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.su-deutung{font-size:13px;line-height:1.6;margin:4px 0}
+.nb-more[hidden]{display:none}
+#suchebox,#nischenbox,#ns-detail{scroll-margin-top:132px}
+@media(max-width:700px){#suchebox,#nischenbox,#ns-detail{scroll-margin-top:205px}.su-form{flex-direction:column}.su-los{padding:10px}}

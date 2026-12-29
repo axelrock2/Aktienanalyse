@@ -33,7 +33,7 @@ gehostet kostenlos über GitHub Pages, ohne Server und ohne Konto.
 
 ## Aufbau
 
-`index.html` (Grundgerüst) · `styles.css` (Aussehen) · `app.js` (Analyse, Suche, Dossier, Nachrichten) · `depot.js` (Depot)
+`index.html` (Grundgerüst) · `styles.css` (Aussehen) · `app.js` (Analyse, Suche, Dossier, Nachrichten) · `depot.js` (Depot) · `rundum.js` (alle Methoden nebeneinander) · `nischen.js` (Nischen) · `suche.js` (Themensuche)
 
 ## Woher die Daten kommen
 
@@ -44,7 +44,8 @@ in Frage kommen – die folgende Aufteilung ist die Antwort darauf.
 |---|---|---|
 | Kurse, Charts, Suche | Yahoo, im Browser über einen Zwischenweg | Yahoo sendet keine CORS-Kopfzeilen. Ein direkter Aufruf aus der Seite wird vom Browser verworfen, ein Zwischenweg ist deshalb Pflicht. |
 | Bilanzdaten (Umsatz, Eigenkapital, Cashflow) | `data.sec.gov`, täglich per GitHub Action | Amtliche XBRL-Daten, schlüsselfrei, auch für 20-F-Einreicher wie SAP oder Toyota. |
-| Marktkennzahlen (KGV, PEG, Beta, Kursziel) | stockanalysis.com, täglich per GitHub Action | Yahoos `quoteSummary` verlangt seit 2024 ein Cookie-und-Crumb-Paar. Über einen CORS-Zwischenweg ist das nicht erfüllbar; der Aufruf endet mit „Invalid Crumb". |
+| Jahresabschlüsse aller übrigen Titel | Yahoo `fundamentals-timeseries`, im Browser | Braucht im Gegensatz zu `quoteSummary` keinen Crumb und deckt Aktien weltweit ab. KGV, KBV und Renditen rechnet die Seite daraus selbst. |
+| Marktkennzahlen der Watchlist (KGV, PEG, Beta, Kursziel) | stockanalysis.com, täglich per GitHub Action | Yahoos `quoteSummary` verlangt seit 2024 ein Cookie-und-Crumb-Paar. Über einen CORS-Zwischenweg ist das nicht erfüllbar; der Aufruf endet mit „Invalid Crumb". |
 
 Gelesen wird die Seite mit **Scrapling** (`requirements.txt`) – und zwar entlang
 der Tabellenstruktur, nicht per Textsuche. Der Unterschied ist nicht kosmetisch:
@@ -560,6 +561,32 @@ US-Hinterlegungsschein in USD. Wer `SAP.DE` in Euro ansieht, bekommt deshalb
 kein Kursziel angezeigt – lieber keine Zahl als eine aus der falschen Währung.
 Verhältniszahlen wie KGV oder ROE sind davon nicht betroffen und gelten für
 beide Notierungen.
+
+## Themensuche, Nischen, Rundum-Blick
+
+**Themensuche.** Ein Sprachmodell übersetzt die Beschreibung in Fachbegriffe und
+Filter, der Browser durchsucht damit `data/suchindex.json` (BM25, rund 33.000
+Aktien, ETFs und Fonds), danach prüft das Modell die besten Treffer. Es wählt nur
+aus dieser Liste und kann keine Titel erfinden. Drei Betriebsarten:
+
+- *Ohne KI*: festes Wörterbuch Deutsch–Englisch.
+- *Qwen*: lokal über Ollama. Einmal `launchctl setenv OLLAMA_ORIGINS https://axelrock2.github.io`,
+  Ollama neu starten, Seite in Chrome öffnen.
+- *Claude*: eigener API-Schlüssel. Er steht nie im Repository, bleibt im Browser und
+  geht nur an `api.anthropic.com`.
+
+**Nischen.** `data/nischen.json` ist von Hand recherchiert: Tatsachen mit Quelle und
+Datum, Absichten ausdrücklich als Deutung, dazu Gegenargumente. Die Datei erneuert
+sich **nicht** von selbst; nach sechs Wochen weist die Seite darauf hin. Nur die
+Kennzahlen (`nischen_markt.json`) entstehen werktags neu.
+
+**Rundum-Blick.** Bis zu 28 Methoden je Titel mit „dafür / neutral / dagegen". Die
+Schwellen (`RD_SCHWELLEN`) sind Faustregeln, keine gemessenen Signale. Eine Gesamtnote
+gibt es absichtlich nicht. Der Börsenwert aus Kurs mal Aktienzahl wird gegen Yahoos
+EV/EBITDA geprüft und verworfen, wenn er nicht passt (Hinterlegungsscheine, mehrere
+Aktiengattungen).
+
+Prüfen: `node scripts/formel_pruefung.js` (ohne Netz) und `node scripts/cockpit_pruefung.js`.
 
 ## Rechenregeln
 

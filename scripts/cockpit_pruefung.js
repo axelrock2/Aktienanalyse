@@ -222,10 +222,13 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
           const c = M.cpCape(e.cape, M.marktwertBilanz(e), null);
           return c == null || c.wert > 0;
         }));
-      sagePruefung("CAPE unter 500 (sonst steckt ein Einheitenfehler darin)",
+      /* Gegen das unabhaengig bezogene KGV, nicht gegen eine feste Grenze: AMD
+         liegt nach zwei Verlustjahren zu Recht ueber 500. Ein Fehler um Tausend
+         oder um einen Wechselkurs verschiebt dagegen nur das CAPE. */
+      sagePruefung("CAPE und KGV liegen hoechstens Faktor 12 auseinander (sonst Einheitenfehler)",
         mitCape.every(([, e]) => {
-          const c = M.cpCape(e.cape, M.marktwertBilanz(e), null);
-          return c == null || c.wert < 500;
+          const kgv = e.markt && e.markt.trailingPE, c = M.cpCape(e.cape, M.marktwertBilanz(e), kgv);
+          return c == null || !(kgv > 0) || Math.abs(Math.log(c.wert / kgv)) < Math.log(12);
         }));
       sagePruefung("inflationsbereinigte Gewinne weichen von den nominalen ab",
         mitCape.some(([, e]) => e.cape.reihe.some(x => x.gewinn !== x.gewinnReal)));

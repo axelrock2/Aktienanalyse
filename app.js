@@ -394,7 +394,7 @@ function computeScores(entry, live) {
   const rev = num(s.revenue), ek = num(s.equity);
   const mktCap = marktwertBilanz(entry);
   const sic = parseInt(s.sic, 10);
-  if (ta > 0 && tl > 0 && wc != null && re != null && ebit != null && !istFinanzwert(s.sic)) {
+  if (ta > 0 && tl > 0 && wc != null && re != null && ebit != null && !(s.finanz || istFinanzwert(s.sic))) {
     const industrie = sic >= 2000 && sic <= 3999;
     const A = wc / ta, B = re / ta, C = ebit / ta;
     let z = null, oben, unten;
@@ -519,7 +519,7 @@ function computeScores(entry, live) {
 
   /* Eine Verwaesserung von bis zu 0,1 Prozent gilt als keine: Die gemeldete
      Aktienzahl schwankt durch Rundung und Stichtag auch ohne Ausgabe. */
-  if (fmax >= 6 && !istFinanzwert(s.sic)) {
+  if (fmax >= 6 && !(s.finanz || istFinanzwert(s.sic))) {
     out.piotroski = f;
     out.piotroskiMax = fmax;
     out.piotroskiListe = liste;
@@ -544,126 +544,8 @@ function computeScores(entry, live) {
   return out;
 }
 
-/* ---------- Marktkennzahlen live, fuer Titel ausserhalb der Watchlist ----------
-   Die taegliche Datei deckt nur die Watchlist ab - fuer alles andere gaebe es
-   sonst keinen Qualitaets-Score, weil Yahoos quoteSummary seit der Crumb-Pflicht
-   ausfaellt. Dieselbe Quelle wie serverseitig, nur ueber den Textleser: der
-   liefert die Seite als "Beschriftung<Tab>Wert" je Zeile, rund 6 KB statt 200 KB
-   HTML, und spart damit das Zerlegen von Markup im Browser. */
-const SA_BOERSEN = {
-  DE:"etr", F:"etr", BE:"etr", MU:"etr", SG:"etr", HM:"etr", DU:"etr",
-  L:"lon", PA:"epa", AS:"ams", BR:"ebr", LS:"els", MI:"bit", MC:"bme",
-  SW:"swx", VI:"vie", ST:"sto", CO:"cph", OL:"osl", HE:"hel", IC:"ice",
-  WA:"wse", PR:"pse", AT:"ath", IS:"ist", TO:"tsx", V:"cve", MX:"bmv",
-  SA:"bvmf", BA:"bcba", SN:"bcs", T:"tyo", HK:"hkg", SS:"sha", SZ:"she",
-  TW:"tpe", KS:"krx", KQ:"krx", SI:"sgx", NS:"nse", BO:"bom", AX:"asx",
-  NZ:"nzx", JO:"jse", TA:"tase",
-};
-const SA_WAEHRUNG = {
-  etr:"EUR", epa:"EUR", ams:"EUR", ebr:"EUR", els:"EUR", bit:"EUR", bme:"EUR",
-  vie:"EUR", hel:"EUR", ath:"EUR", lon:"GBp", swx:"CHF", sto:"SEK", cph:"DKK",
-  osl:"NOK", ice:"ISK", wse:"PLN", pse:"CZK", ist:"TRY", tsx:"CAD", cve:"CAD",
-  bmv:"MXN", bvmf:"BRL", bcba:"ARS", bcs:"CLP", tyo:"JPY", hkg:"HKD",
-  sha:"CNY", she:"CNY", tpe:"TWD", krx:"KRW", sgx:"SGD", nse:"INR",
-  bom:"INR", asx:"AUD", nzx:"NZD", jse:"ZAR", tase:"ILS",
-};
-
-function saAdresse(symbol) {
-  const sym = String(symbol).trim().toUpperCase();
-  if (!sym) return null;
-  if (!sym.includes(".")) return { url: `https://stockanalysis.com/stocks/${sym.toLowerCase()}/`, waehrung: "USD" };
-  const i = sym.lastIndexOf(".");
-  const boerse = SA_BOERSEN[sym.slice(i + 1)];
-  if (!boerse) return null;
-  return { url: `https://stockanalysis.com/quote/${boerse}/${sym.slice(0, i)}/`,
-           waehrung: SA_WAEHRUNG[boerse] || null };
-}
-
-/* "27.62%" -> 0.2762 | "136.68B" -> 1.3668e11 | "1,482.93" -> 1482.93 */
-function saZahl(t) {
-  if (!t) return null;
-  const s = String(t).trim().replace(/^−/, "-");
-  if (!s || ["-","--","n/a","N/A","Upgrade"].includes(s)) return null;
-  /* Das Minus kann vor dem Waehrungszeichen stehen: "-$1.2B". Zuvor passte das
-     Muster dann nicht, und ein Verlust erschien als fehlender Wert. */
-  const m = s.match(/^(-?\s*[$€£¥]?\s*-?[\d,]*\.?\d+)\s*([KMBT])?\s*(%)?/);
-  if (!m) return null;
-  let v = parseFloat(m[1].replace(/[,$€£¥\s]/g, ""));
-  if (!isFinite(v)) return null;
-  if (m[2]) v *= { K:1e3, M:1e6, B:1e9, T:1e12 }[m[2]];
-  if (m[3]) v /= 100;
-  return v;
-}
-
-/* Klartextseite -> { Beschriftung: Wert }. Navigationszeilen haben keinen
-   Tabulator und fallen dabei von selbst heraus. */
-function saPaare(text) {
-  const out = {};
-  for (const zeile of String(text).split("\n")) {
-    const i = zeile.indexOf("\t");
-    if (i <= 0) continue;
-    const k = zeile.slice(0, i).trim(), v = zeile.slice(i + 1).trim();
-    if (k && v && !(k in out)) out[k] = v;
-  }
-  return out;
-}
-
-async function loadMarktLive(symbol) {
-  const ziel = saAdresse(symbol);
-  if (!ziel) return null;
-  /* Beide Seiten gleichzeitig: die Kennzahlen stehen unter "statistics",
-     Kursziel und Analystenurteil nur auf der Uebersicht. */
-  const [statText, uebText] = await Promise.all([
-    fetchDurch(ziel.url + "statistics/", { alsText: true, timeout: 9000 }).catch(() => null),
-    fetchDurch(ziel.url, { alsText: true, timeout: 9000 }).catch(() => null),
-  ]);
-  if (!statText) return null;
-  const st = saPaare(statText);
-  if (Object.keys(st).length < 5) return null;      // Fehlerseite statt Titel
-
-  const out = {
-    opMargin: saZahl(st["Operating Margin"]),
-    profitMargin: saZahl(st["Profit Margin"]),
-    roe: saZahl(st["Return on Equity (ROE)"]),
-    debtToEquity: saZahl(st["Debt / Equity"]) != null ? saZahl(st["Debt / Equity"]) * 100 : null,
-    fcf: saZahl(st["Free Cash Flow"]),
-    trailingPE: saZahl(st["PE Ratio"]),
-    forwardPE: saZahl(st["Forward PE"]),
-    divYield: saZahl(st["Dividend Yield"]),
-    marketCap: saZahl(st["Market Cap"]),
-    peg: saZahl(st["PEG Ratio"]),
-    beta: saZahl(st["Beta (5Y)"]),
-    /* zusaetzlich fuer das Dossier */
-    pbRatio: saZahl(st["PB Ratio"]),
-    psRatio: saZahl(st["PS Ratio"]),
-    evEbitda: saZahl(st["EV / EBITDA"]),
-    evSales: saZahl(st["EV / Sales"]),
-    insiderHold: saZahl(st["Owned by Insiders (%)"]),
-    instHold: saZahl(st["Owned by Institutions (%)"]),
-    /* Anzahl Anteile: fuer das Bewertungsmodell unverzichtbar und der
-       verlaesslichere Wert als der XBRL-Posten, der bei Auslandseinreichern
-       oft nur eine Aktiengattung erfasst. */
-    sharesOut: saZahl(st["Shares Outstanding"]),
-    revGrowth: null, targetMean: null, recommendation: null,
-    quelle: "stockanalysis.com (live)",
-    kursWaehrung: ziel.waehrung,
-  };
-
-  if (uebText) {
-    const ue = saPaare(uebText);
-    out.targetMean = saZahl(ue["Price Target"]);
-    const urteil = (ue["Analysts"] || "").trim();
-    if (["Strong Buy","Buy","Hold","Sell","Strong Sell"].includes(urteil))
-      out.recommendation = urteil.toLowerCase().replace(/\s+/g, "_");
-    /* "466.82B +14.2%" - Betrag und Veraenderung in einer Zelle */
-    const m = String(ue["Revenue (ttm)"] || "").match(/([+-][\d.,]+)\s*%/);
-    if (m) out.revGrowth = parseFloat(m[1].replace(/,/g, "")) / 100;
-  }
-  return Object.values(out).some(v => typeof v === "number" && isFinite(v)) ? out : null;
-}
-
 async function loadFundamentals(symbol, kursWaehrung) {
-  const key = "fund2." + symbol + (kursWaehrung ? "." + kursWaehrung : "");
+  const key = "fund3." + symbol + (kursWaehrung ? "." + kursWaehrung : "");
   const cached = Cache.get(key, 12 * 60 * 60 * 1000);
   if (cached) return cached === "none" ? null : cached;
 
@@ -677,23 +559,20 @@ async function loadFundamentals(symbol, kursWaehrung) {
     if (lokal) { Cache.set(key, lokal); return lokal; }
   } catch (e) { /* Datei fehlt oder ist unlesbar -> Yahoo versuchen */ }
 
-  /* Zweitens live nachladen. Das deckt die Titel ab, die nicht auf der
-     Watchlist stehen - also den weit groesseren Teil der Datenbank. Ohne
-     diesen Schritt bliebe der Qualitaets-Score dort dauerhaft leer, weil
-     der Yahoo-Weg darunter seit der Crumb-Pflicht nicht mehr traegt. */
+  /* Zweitens aus den Jahresabschluessen selbst rechnen (rundum.js). Das deckt
+     alle Titel ausserhalb der Watchlist ab. Bis Dezember 2026 las die Seite hier
+     stockanalysis.com ueber einen Textleser; die Quelle verlangt dort inzwischen
+     eine Bot-Pruefung, und die umgeht dieses Projekt nicht. Kursziel, erwartetes
+     KGV und PEG gibt es deshalb nur noch fuer die Watchlist. */
   try {
-    const live = await loadMarktLive(symbol);
-    if (live) {
-      /* Betragsgroessen nur uebernehmen, wenn die Waehrung zur Notierung
-         passt - dieselbe Regel wie bei den Daten aus der Datei. */
-      if (kursWaehrung && live.kursWaehrung &&
-          String(kursWaehrung).toUpperCase() !== String(live.kursWaehrung).toUpperCase()) {
-        live.targetMean = null; live.marketCap = null; live.fcf = null;
-      }
+    const b = await ladeBilanz(symbol);
+    if (b) {
+      const c = (await loadChart(symbol)).c;
+      const live = rdKennzahlen(b, c[c.length - 1], kursWaehrung, await rdFx(b.waehrung, kursWaehrung));
       Cache.set(key, live);
       return live;
     }
-  } catch (e) { /* weiter zu Yahoo */ }
+  } catch (e) { return null; /* Netzfehler nicht merken */ }
 
   /* Frueher folgte hier ein Rueckfall auf Yahoos quoteSummary. Der ist ersatzlos
      entfallen: Der Baustein verlangt ein Cookie-und-Crumb-Paar, das ein
@@ -2017,14 +1896,16 @@ function localSearch(q, limit = 9) {
   return out;
 }
 async function remoteSearch(q) {
-  const key = "search." + q.toLowerCase();
+  const key = "search2." + q.toLowerCase();
   const cached = Cache.get(key, 60 * 60 * 1000);
   if (cached) return cached;
   const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&listsCount=0`;
   const data = await fetchJson(url, d => d && Array.isArray(d.quotes));
   const out = data.quotes
-    .filter(x => x.symbol && (x.quoteType === "EQUITY" || x.quoteType === "ETF"))
-    .map(x => ({ s: x.symbol, n: x.longname || x.shortname || x.symbol, c: "", e: x.exchDisp || x.exchange || "", sec: x.quoteType === "ETF" ? "ETF" : "", etf: x.quoteType === "ETF", remote: true }));
+    .filter(x => x.symbol && RD_ART[x.quoteType])
+    .map(x => ({ s: x.symbol, n: x.longname || x.shortname || x.symbol, c: "", e: x.exchDisp || x.exchange || "",
+                 sec: x.quoteType === "ETF" ? "ETF" : "", etf: x.quoteType === "ETF",
+                 art: x.quoteType === "EQUITY" || x.quoteType === "ETF" ? "" : RD_ART[x.quoteType], remote: true }));
   Cache.set(key, out);
   return out;
 }
@@ -2223,7 +2104,7 @@ function suggRow(r) {
   row.innerHTML = `<div class="sg-main">
       <div class="sg-name">${esc(r.n)}</div>
       <div class="sg-meta"><span class="sg-sym">${esc(r.s)}</span>
-        ${r.etf ? `<span class="tag tag-etf">ETF</span>` : ""}${r.e ? `<span class="tag">${esc(r.e)}</span>` : ""}${r.c ? `<span class="tag">${esc(r.c)}</span>` : ""}${r.sec && r.sec !== "ETF" ? `<span class="tag">${esc(r.sec)}</span>` : ""}</div></div>
+        ${r.etf ? `<span class="tag tag-etf">ETF</span>` : ""}${r.art ? `<span class="tag tag-etf">${esc(r.art)}</span>` : ""}${r.e ? `<span class="tag">${esc(r.e)}</span>` : ""}${r.c ? `<span class="tag">${esc(r.c)}</span>` : ""}${r.sec && r.sec !== "ETF" ? `<span class="tag">${esc(r.sec)}</span>` : ""}</div></div>
     <button class="sg-add${on ? " on" : ""}" title="${on ? "In Favoriten" : "Zu Favoriten hinzufügen"}" aria-label="Favorit umschalten">${on ? "✓" : "+"}</button>`;
   row.querySelector(".sg-add").addEventListener("click", ev => {
     ev.stopPropagation();
@@ -2242,6 +2123,9 @@ let currentItem = null;
 ovl.addEventListener("click", closeDetail);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && panel.classList.contains("open")) closeDetail(); });
 function closeDetail() { if (typeof elReset === "function") elReset(); panel.classList.remove("open"); ovl.classList.remove("open"); setTimeout(() => { panel.style.display = "none"; }, 220); if (chartObj) { chartObj.destroy(); chartObj = null; } }
+
+/* ETF, Fonds, Index, Waehrung, Krypto, Terminkontrakt haben keine Bilanz. */
+const istAktie = chart => (chart.meta.instrumentType || "EQUITY") === "EQUITY";
 
 async function openDetail(item) {
   currentItem = item;
@@ -2263,7 +2147,7 @@ async function openDetail(item) {
     else {
       chart = await loadChart(item.s);
       const bench = await loadBenchmark(chart.meta.currency);
-      fund = await loadFundamentals(item.s, chart.meta && chart.meta.currency).catch(() => null);
+      fund = istAktie(chart) ? await loadFundamentals(item.s, chart.meta.currency).catch(() => null) : null;
       a = analyse(chart, fund, bench);
       analysisCache.set(item.s, { chart, fund, a, t: Date.now() });
     }
@@ -2292,7 +2176,7 @@ function renderDetail(item, chart, fund, a) {
       <div class="p-title"><h2>${esc(item.n)}</h2>
         <div class="p-sub"><span class="sg-sym">${esc(item.s)}</span>
           ${item.e ? `<span class="tag">${esc(item.e)}</span>` : ""}${item.c ? `<span class="tag">${esc(item.c)}</span>` : ""}
-          <span class="tag">${esc(cur || "?")}</span></div></div>
+          <span class="tag">${esc(cur || "?")}</span>${istAktie(chart) ? "" : `<span class="tag tag-etf">${esc(RD_ART[chart.meta.instrumentType] || chart.meta.instrumentType)}</span>`}</div></div>
       <button class="p-fav${fav ? " on" : ""}">${fav ? "✓ Favorit" : "+ Favorit"}</button>
     </div>
 
@@ -2303,13 +2187,18 @@ function renderDetail(item, chart, fund, a) {
     </div>
     ${fxBanner(cur)}
 
-    <button class="p-dossier">Analyse-Dossier erstellen
+    ${istAktie(chart) ? `<button class="p-dossier">Analyse-Dossier erstellen
       <small>16-Phasen-Bericht: Risikometriken, Faktoren, Konsens &amp; Katalysatoren – mit klarer Kennzeichnung, was berechnet, abgerufen und selbst zu beurteilen ist</small>
     </button>
 
     <button class="p-xlsx">Bewertungsmodell als Tabelle (.xlsx)
       <small>DCF, WACC, Multiplikatoren und Sensitivitätsmatrix mit echten Formeln – Annahmen änderbar, öffnet in Numbers und Excel</small>
-    </button>
+    </button>` : ""}
+
+    <div class="blk" id="rd-blk">
+      <h3>Rundum-Blick</h3>
+      <div id="rd-out"><p class="cp-leer"><span class="spin"></span> Alle Methoden werden gerechnet …</p></div>
+    </div>
 
     <div class="blk">
       <h3>Einstiegs- &amp; Ausstiegszonen</h3>
@@ -2337,7 +2226,7 @@ function renderDetail(item, chart, fund, a) {
         </div>
         <div class="sc-card">
           <div class="sc-head"><h4>Qualität / Bewertung${infoIcon("qualitaet")}</h4><b class="${a.quality == null ? "na" : ""}">${a.quality ?? "n. v."}</b></div>
-          ${a.qcomps ? compRows(a.qcomps) : `<p style="font-size:12.5px;color:var(--muted)">Fundamentaldaten sind für diesen Titel über die freien Datenwege gerade nicht abrufbar. Der Timing-Score bleibt davon unberührt.</p>`}
+          ${a.qcomps ? compRows(a.qcomps) : `<p style="font-size:12.5px;color:var(--muted)">${!istAktie(chart) ? "Dieser Wert gilt nur für Unternehmen. Für dieses Instrument zählen Trend und Risiko im Rundum-Blick." : `Fundamentaldaten sind für diesen Titel über die freien Datenwege gerade nicht abrufbar. Der Timing-Score bleibt davon unberührt.`}</p>`}
         </div>
       </div>
     </div>
@@ -2405,6 +2294,7 @@ function renderDetail(item, chart, fund, a) {
      laedt dafuer eine laengere Kursreihe nach. Bewusst ohne await: Das
      Detailfenster soll stehen, bevor die Zusatzdaten da sind. */
   if (typeof cpVerdrahte === "function") cpVerdrahte(item, chart, fund);
+  rundumZeige(item);
   let curDays = 252, curMode = "candle";
   const draw = () => drawChart(chart, a, curDays, curMode);
   panel.querySelectorAll(".rbtn").forEach(b => b.onclick = () => {
@@ -2646,14 +2536,14 @@ function dsFactors(chart,fund,risk,deep){
    und wird im Dossier als "nicht verfuegbar" gekennzeichnet - so, wie es die
    uebrigen Abschnitte auch handhaben. */
 async function dsLoadDeep(symbol){
-  const key="deep."+symbol;
+  const key="deep2."+symbol;
   const cached=Cache.get(key,6*60*60*1000);
   if(cached)return cached==="none"?null:cached;
 
   let m=null;
   try{
     const e=Fundamentals.get(symbol);
-    m=(e&&e.markt)||await loadMarktLive(symbol);
+    m=(e&&e.markt)||await loadFundamentals(symbol,(await loadChart(symbol)).meta.currency);
   }catch(err){ m=null; }
   if(!m){ Cache.set(key,"none"); return null; }
 
@@ -2668,7 +2558,7 @@ async function dsLoadDeep(symbol){
     instHold:z(m.institutionenAnteil)??z(m.instHold),
     insiderHold:z(m.insiderAnteil)??z(m.insiderHold),
     insiderNet:null, epsFwd:null,
-    quelle:m.source||m.quelle||"stockanalysis.com",
+    quelle:m.source||m.quelle||"–",
   };
   Cache.set(key,out);
   return out;
@@ -3002,7 +2892,7 @@ async function openDossier(item){
     let scores = null;
     try {
       await Fundamentals.load();
-      const raw = Fundamentals.get(item.s);
+      const raw = istAktie(chart) ? await rdBilanzEintrag(item, chart) : null;
       if (raw) scores = computeScores(raw, { rf: cp.rfBilanz(raw) });
     } catch (e) { scores = null; }
     const demo = (typeof IS_PREVIEW !== "undefined") && IS_PREVIEW;
@@ -3026,6 +2916,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initNews();
   initMover();
   initChancen();
+  initNischen();
+  initSuche();
   if (typeof initDepot === "function") initDepot();
   initRefresh();
 });

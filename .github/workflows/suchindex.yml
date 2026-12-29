@@ -1,0 +1,37 @@
+name: Suchindex aktualisieren
+
+on:
+  schedule:
+    - cron: "30 4 1 * *"      # monatlich: Geschaeftsbeschreibungen aendern sich selten,
+                              # und jede Fassung wiegt in der Versionsgeschichte 2 MB
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: suchindex
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Index bauen
+        run: python3 scripts/build_suchindex.py
+
+      - name: Aenderungen committen
+        run: |
+          git config user.name "suchindex-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/suchindex.json
+          git diff --cached --quiet && echo "Keine Aenderungen." && exit 0
+          git commit -m "Suchindex aktualisiert ($(date -u +%F))"
+          git pull --rebase --autostash || true
+          git push

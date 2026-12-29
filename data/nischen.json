@@ -1,0 +1,581 @@
+{
+ "stand": "2026-12-29",
+ "lage": {
+  "text": "Die Prognosen für 2027 liegen bei rund 3 % Weltwachstum. Als größte Risiken nennen sie eine Korrektur des KI-Booms, neue Handelskonflikte und Energie-Engpässe. Die meisten Nischen hier hängen an einem dieser drei Punkte.",
+  "quellen": [
+   [
+    "Munich Re",
+    "https://www.munichre.com/en/insights/economy/economic-outlook-2027.html"
+   ],
+   [
+    "Bloomberg",
+    "https://www.bloomberg.com/news/features/2026-12-13/global-economy-2027-the-economic-cost-of-eight-major-risks"
+   ],
+   [
+    "CFR",
+    "https://www.cfr.org/articles/the-biggest-economic-risks-of-2027"
+   ]
+  ]
+ },
+ "nischen": [
+  {
+   "id": "stromnetz",
+   "titel": "Transformatoren und Netztechnik",
+   "kurz": "Der Netzausbau hängt an Bauteilen mit Lieferzeiten von über zwei Jahren.",
+   "these": "Rechenzentren, Elektrifizierung und alte Netze brauchen gleichzeitig Transformatoren. Neue Werke dauern Jahre. Wer Kapazität hat, kann Preise durchsetzen, solange der Engpass besteht.",
+   "fakten": [
+    {
+     "t": "Leistungstransformatoren: im Schnitt 128 Wochen Lieferzeit, Maschinentransformatoren 144 Wochen (Erhebung von Mitte 2025).",
+     "q": "IndustrialSage, nach Wood Mackenzie",
+     "u": "https://www.industrialsage.com/power-transformer-lead-times-us-grid-shortage/",
+     "d": "2026-05-06"
+    },
+    {
+     "t": "Preise für Leistungstransformatoren seit 2019 um 77 % gestiegen; rund 80 % der großen Geräte in den USA sind importiert.",
+     "q": "IndustrialSage",
+     "u": "https://www.industrialsage.com/power-transformer-lead-times-us-grid-shortage/",
+     "d": "2026-05-06"
+    }
+   ],
+   "absicht": "Staaten behandeln Netze zunehmend als Sicherheitsfrage und wollen Fertigung im eigenen Land. Das stützt Aufträge, kann Exporteure aber über Zölle treffen.",
+   "dagegen": [
+    "Alle großen Hersteller bauen Werke aus. Kommt die Kapazität auf einmal, fallen Preise und Margen.",
+    "Ein Teil der Nachfrage hängt am Bau von Rechenzentren und damit an wenigen Großkunden.",
+    "Der Engpass ist seit Jahren bekannt und steckt in vielen Kursen."
+   ],
+   "titelliste": [
+    {
+     "s": "ENR.DE",
+     "rolle": "Transformatoren, Netztechnik"
+    },
+    {
+     "s": "6501.T",
+     "rolle": "Netzsparte Hitachi Energy"
+    },
+    {
+     "s": "267260.KS",
+     "rolle": "Reiner Transformatorenbauer"
+    },
+    {
+     "s": "GEV",
+     "rolle": "Turbinen und Netztechnik"
+    },
+    {
+     "s": "HUBB",
+     "rolle": "Netzkomponenten"
+    },
+    {
+     "s": "POWL",
+     "rolle": "Schaltanlagen"
+    },
+    {
+     "s": "GRID",
+     "rolle": "ETF auf Netztechnik"
+    }
+   ],
+   "frage": "Hersteller von Transformatoren und Schaltanlagen für Stromnetze"
+  },
+  {
+   "id": "kuehlung",
+   "titel": "Kühlung und Strom für Rechenzentren",
+   "kurz": "KI-Chips erzeugen mehr Wärme, als Luftkühlung abführen kann.",
+   "these": "Dichtere Serverschränke erzwingen Flüssigkühlung und stärkere Stromverteilung. Die Zulieferer verdienen an jedem Neubau, gleich welcher Chip gewinnt.",
+   "fakten": [
+    {
+     "t": "Vertiv: Auftragsbestand 15,0 Mrd. $ (+109 %), 2,9-mal so viele Aufträge wie Umsatz im 4. Quartal 2025.",
+     "q": "Vertiv, Meldung an die SEC",
+     "u": "https://www.sec.gov/Archives/edgar/data/1674101/000167410126000006/exhibit991vrt02112026.htm",
+     "d": "2026-02-11"
+    }
+   ],
+   "absicht": "USA, China und Europa sehen Rechenleistung als Machtfaktor. Das hält Investitionen auch dann hoch, wenn die Erträge der KI noch unsicher sind.",
+   "dagegen": [
+    "Eine Korrektur des KI-Booms zählt in mehreren Ausblicken auf 2027 zu den größten Risiken.",
+    "Aufträge lassen sich strecken oder stornieren. Ein hoher Bestand ist kein sicherer Umsatz.",
+    "Wenige Kunden stehen für einen großen Teil der Nachfrage."
+   ],
+   "titelliste": [
+    {
+     "s": "VRT",
+     "rolle": "Kühlung und Stromversorgung"
+    },
+    {
+     "s": "NVT",
+     "rolle": "Flüssigkühlung, Schaltschränke"
+    },
+    {
+     "s": "SU.PA",
+     "rolle": "Stromverteilung"
+    },
+    {
+     "s": "MTRS.ST",
+     "rolle": "Klimatechnik für Rechenzentren"
+    }
+   ],
+   "frage": "Kühlung und Stromversorgung für Rechenzentren"
+  },
+  {
+   "id": "seltene-erden",
+   "titel": "Seltene Erden außerhalb Chinas",
+   "kurz": "Magnetmetalle sind Chinas Druckmittel im Chipstreit.",
+   "these": "Ohne Neodym, Dysprosium und Terbium laufen weder E-Motoren noch viele Waffensysteme. Jede Drohung mit Ausfuhrsperren macht Minen und Verarbeiter außerhalb Chinas wertvoller.",
+   "fakten": [
+    {
+     "t": "Am 23. Dezember meldete Reuters, Peking erwäge neue, breite Beschränkungen als Antwort auf das US-Chipgesetz.",
+     "q": "Asia Times",
+     "u": "https://asiatimes.com/2026/12/us-china-trade-truce-extension-dispels-fears-of-rare-earth-ban/",
+     "d": "2026-12-25"
+    },
+    {
+     "t": "Einen Tag später verlängerten beide Seiten den Handelsfrieden bis 10. Juli 2027. Die Kursgewinne der US-Förderer verschwanden großteils wieder.",
+     "q": "Asia Times",
+     "u": "https://asiatimes.com/2026/12/us-china-trade-truce-extension-dispels-fears-of-rare-earth-ban/",
+     "d": "2026-12-25"
+    }
+   ],
+   "absicht": "China nutzt die Lizenzen als Verhandlungsmasse, die USA wollen eine eigene Lieferkette. Beide Ziele überdauern einzelne Abkommen.",
+   "dagegen": [
+    "Entspannung trifft die Kurse sofort, wie der 24. Dezember zeigt.",
+    "China kann Preise durch Mehrangebot drücken. Viele Projekte rechnen sich nur mit staatlicher Abnahme.",
+    "Mehrere Unternehmen sind klein und machen Verluste."
+   ],
+   "titelliste": [
+    {
+     "s": "MP",
+     "rolle": "Mine und Magnete, USA"
+    },
+    {
+     "s": "LYC.AX",
+     "rolle": "Förderung und Trennung, Australien"
+    },
+    {
+     "s": "ILU.AX",
+     "rolle": "Raffinerie im Bau, Australien"
+    },
+    {
+     "s": "NEO.TO",
+     "rolle": "Magnete, auch in Estland"
+    },
+    {
+     "s": "USAR",
+     "rolle": "Frühe Phase, USA"
+    },
+    {
+     "s": "REMX",
+     "rolle": "ETF, enthält auch chinesische Werte"
+    }
+   ],
+   "frage": "Förderung und Verarbeitung Seltener Erden außerhalb Chinas"
+  },
+  {
+   "id": "drohnenabwehr",
+   "titel": "Drohnenabwehr",
+   "kurz": "Billige Drohnen erzwingen billige Abwehr.",
+   "these": "Eine Rakete für Hunderttausende gegen eine Drohne für wenige Tausend geht auf Dauer nicht auf. Gefragt sind Störsender, Sensoren und Abfangdrohnen, für Armeen wie für Flughäfen.",
+   "fakten": [
+    {
+     "t": "Die ukrainische Beschaffung hat 2026 mehr als doppelt so viele unbemannte Systeme bestellt wie 2025, fünfmal so viele Abfangdrohnen und dreimal so viele Störsysteme.",
+     "q": "The Defense Post",
+     "u": "https://thedefensepost.com/2026/12/23/ukraine-drone-procurement-2026/",
+     "d": "2026-12-23"
+    }
+   ],
+   "absicht": "Europa baut die Abwehr an seiner Ostflanke aus und will weniger von US-Technik abhängen. Das begünstigt heimische Anbieter, sobald aus Programmen Verträge werden.",
+   "dagegen": [
+    "Die Technik altert in Monaten. Der heutige Marktführer kann morgen überholt sein.",
+    "Bestellungen kommen in Schüben. Einzelne Großaufträge verzerren Quartale.",
+    "Kleine Anbieter sind oft hoch bewertet und schwanken stark."
+   ],
+   "titelliste": [
+    {
+     "s": "DRO.AX",
+     "rolle": "Reiner Anbieter, Störsender"
+    },
+    {
+     "s": "HAG.DE",
+     "rolle": "Radar und Sensorik"
+    },
+    {
+     "s": "HO.PA",
+     "rolle": "Radar, Gesamtsysteme"
+    },
+    {
+     "s": "KOG.OL",
+     "rolle": "Abwehrsysteme"
+    },
+    {
+     "s": "EOS.AX",
+     "rolle": "Kanonen und Laser"
+    },
+    {
+     "s": "KIT.OL",
+     "rolle": "Elektronikfertiger"
+    },
+    {
+     "s": "AVAV",
+     "rolle": "Drohnen und Abwehr, USA"
+    }
+   ],
+   "frage": "Abwehr von Drohnen, Störsender und Radar"
+  },
+  {
+   "id": "ruestung-eu",
+   "titel": "Europäische Rüstung",
+   "kurz": "Das Geld ist zugesagt, die Verträge kommen langsamer.",
+   "these": "Mit den SAFE-Krediten kaufen viele Staaten gleichzeitig ein. Entscheidend ist nicht die Ankündigung, sondern wer liefern kann.",
+   "fakten": [
+    {
+     "t": "SAFE: rund 141 von 150 Mrd. € sind 21 Staaten zugeteilt, ausgezahlt sind 18,3 Mrd. € (Stand 21. Dezember 2026).",
+     "q": "Grosswald",
+     "u": "https://www.grosswald.org/safe-defence-loans-tracker/",
+     "d": "2026-12-21"
+    },
+    {
+     "t": "Eine Bilanz zum Jahresende führt vor allem Zusagen und Kredite auf, eine Summe unterschriebener Verträge fehlt.",
+     "q": "EU Perspectives",
+     "u": "https://euperspectives.eu/2026/12/europes-rearmament-2026/",
+     "d": "2026-12-28"
+    }
+   ],
+   "absicht": "Europa will unabhängiger von den USA werden. Die Kredite sollen deshalb überwiegend in Europa ausgegeben werden.",
+   "dagegen": [
+    "Ein Waffenstillstand kann die Kurse drücken, auch wenn die Aufträge bleiben.",
+    "SAFE sind Kredite. Hoch verschuldete Staaten könnten später kürzen.",
+    "Engpässe bei Personal und Vorprodukten begrenzen das Tempo.",
+    "Manche Anleger schließen Rüstung aus ethischen Gründen aus."
+   ],
+   "titelliste": [
+    {
+     "s": "RHM.DE",
+     "rolle": "Munition, Fahrzeuge"
+    },
+    {
+     "s": "R3NK.DE",
+     "rolle": "Getriebe für Panzer"
+    },
+    {
+     "s": "SAAB-B.ST",
+     "rolle": "Flugzeuge, Radar, U-Boote"
+    },
+    {
+     "s": "TKMS.DE",
+     "rolle": "U-Boote, Schiffe"
+    },
+    {
+     "s": "HO.PA",
+     "rolle": "Elektronik"
+    },
+    {
+     "s": "DFEN.DE",
+     "rolle": "ETF, überwiegend USA und Europa"
+    }
+   ],
+   "frage": "Europäische Rüstungsunternehmen für Munition, Panzer und Schiffe"
+  },
+  {
+   "id": "uran",
+   "titel": "Uran und Brennstoff",
+   "kurz": "Versorger müssen Verträge erneuern, das Angebot wächst langsam.",
+   "these": "Kernkraft gilt wieder als sichere Grundlast. Minen brauchen viele Jahre, und bei der Anreicherung will der Westen weg von Russland.",
+   "fakten": [
+    {
+     "t": "Langfristpreis 96,50 $ je Pfund Ende August 2026, über dem alten Höchststand von 95 $. Spotpreis nahe 90 $.",
+     "q": "Crux Investor, nach UxC und TradeTech",
+     "u": "https://www.cruxinvestor.com/posts/uranium-contract-price-hits-96-50-deeper-supply-deficits-ahead",
+     "d": "2026-09-10"
+    },
+    {
+     "t": "Versorger schlossen 2025 Verträge über rund 116 Mio. Pfund, weniger als sie verbrauchen.",
+     "q": "Crux Investor, nach Cameco",
+     "u": "https://www.cruxinvestor.com/posts/uranium-contract-price-hits-96-50-deeper-supply-deficits-ahead",
+     "d": "2026-09-10"
+    }
+   ],
+   "absicht": "Regierungen verlängern Laufzeiten, um Strom für Industrie und Rechenzentren zu sichern. Kasachstan liegt zwischen russischem und chinesischem Einfluss.",
+   "dagegen": [
+    "Hohe Preise bringen stillgelegte Minen zurück.",
+    "Ein schwerer Reaktorunfall würde die Lage über Nacht ändern.",
+    "Die Kurse der Förderer schwanken stärker als der Uranpreis."
+   ],
+   "titelliste": [
+    {
+     "s": "CCJ",
+     "rolle": "Größter westlicher Förderer"
+    },
+    {
+     "s": "KAP.IL",
+     "rolle": "Größter Förderer der Welt, Kasachstan"
+    },
+    {
+     "s": "NXE",
+     "rolle": "Projekt in Kanada, noch ohne Umsatz"
+    },
+    {
+     "s": "UEC",
+     "rolle": "Förderung in den USA"
+    },
+    {
+     "s": "LEU",
+     "rolle": "Anreicherung"
+    },
+    {
+     "s": "NUKL.DE",
+     "rolle": "ETF auf Uran und Kerntechnik"
+    },
+    {
+     "s": "URNM",
+     "rolle": "ETF auf Uranminen"
+    }
+   ],
+   "frage": "Uranförderung und Anreicherung von Kernbrennstoff"
+  },
+  {
+   "id": "tanker",
+   "titel": "Tanker und die Straße von Hormus",
+   "kurz": "Unsicherheit auf See treibt Frachtraten auf Rekorde.",
+   "these": "Umwege, Wartezeiten und Kriegsprämien verknappen die verfügbaren Schiffe. Reeder verdienen dann ein Vielfaches, allerdings nur, solange die Störung anhält.",
+   "fakten": [
+    {
+     "t": "Große Tanker auf der Route Golf-China: 1,05 Mio. $ am Tag am 4. Dezember, nach 1,41 Mio. $ Mitte Oktober und 112.000 $ vor dem Krieg.",
+     "q": "Alupetra",
+     "u": "https://www.alupetra.com/insights/hormuz-tanker-freight-rates-war-risk-insurance-2026.html",
+     "d": "2026-12-04"
+    },
+    {
+     "t": "Kriegsrisiko-Prämie: 6 bis 10 % des Schiffswerts im Oktober, vor dem Krieg etwa 0,25 %.",
+     "q": "Alupetra",
+     "u": "https://www.alupetra.com/insights/hormuz-tanker-freight-rates-war-risk-insurance-2026.html",
+     "d": "2026-12-04"
+    }
+   ],
+   "absicht": "Der Iran nutzt die Meerenge als Hebel, die USA und die Golfstaaten wollen freie Durchfahrt. Beide Seiten können die Lage schnell drehen.",
+   "dagegen": [
+    "Das ist eine Wette auf eine Krise. Öffnet sich die Meerenge dauerhaft, fallen Raten und Kurse schnell.",
+    "Die Raten sind seit Oktober bereits gesunken.",
+    "Rekordraten gelten nur für Schiffe, die wirklich fahren. Angriffe gefährden Besatzung und Schiff.",
+    "Niedrige KGVs sind hier ein Warnzeichen: Der Gewinn steht am Gipfel des Zyklus."
+   ],
+   "titelliste": [
+    {
+     "s": "FRO",
+     "rolle": "Große Rohöltanker"
+    },
+    {
+     "s": "DHT",
+     "rolle": "Nur große Rohöltanker"
+    },
+    {
+     "s": "INSW",
+     "rolle": "Rohöl und Produkte"
+    },
+    {
+     "s": "HAFN",
+     "rolle": "Produkttanker"
+    },
+    {
+     "s": "STNG",
+     "rolle": "Produkttanker"
+    },
+    {
+     "s": "BWET",
+     "rolle": "ETF auf Frachtraten, extrem schwankend"
+    }
+   ],
+   "frage": "Reedereien mit Rohöltankern und Produkttankern"
+  },
+  {
+   "id": "duenger",
+   "titel": "Stickstoffdünger außerhalb des Golfs",
+   "kurz": "Ein Drittel des Harnstoffhandels hängt an einer Meerenge.",
+   "these": "Produzenten mit billigem Gas außerhalb der Golfregion profitieren, wenn Lieferungen durch Hormus ausfallen.",
+   "fakten": [
+    {
+     "t": "Rund ein Drittel der weltweiten Harnstoffexporte läuft durch die Meerenge. Keiner der vier befragten Analysten erwartet für 2027 fallende Preise.",
+     "q": "DTN",
+     "u": "https://www.dtnpf.com/agriculture/web/ag/crops/article/2026/12/17/strait-hormuz-disruption-affecting-n",
+     "d": "2026-12-17"
+    },
+    {
+     "t": "Der Weltdüngerverband erwartet 1 bis 4 % weniger Verbrauch, weil Landwirte sparen.",
+     "q": "DTN, nach IFA",
+     "u": "https://www.dtnpf.com/agriculture/web/ag/crops/article/2026/12/17/strait-hormuz-disruption-affecting-n",
+     "d": "2026-12-17"
+    }
+   ],
+   "absicht": "Viele Länder sehen Dünger als Teil der Ernährungssicherheit und begrenzen Exporte. Russland arbeitet seit April 2026 wieder mit Quoten.",
+   "dagegen": [
+    "Die Harnstoffpreise sind seit dem Hoch im April gefallen.",
+    "Zu teurer Dünger senkt die Nachfrage.",
+    "Europäische Hersteller zahlen selbst hohe Gaspreise. Kali ist vom Engpass kaum betroffen."
+   ],
+   "titelliste": [
+    {
+     "s": "CF",
+     "rolle": "Stickstoff, US-Gas"
+    },
+    {
+     "s": "NTR",
+     "rolle": "Kali, Stickstoff, Handel"
+    },
+    {
+     "s": "YAR.OL",
+     "rolle": "Stickstoff, Europa"
+    },
+    {
+     "s": "SDF.DE",
+     "rolle": "Kali und Salz"
+    },
+    {
+     "s": "MOO",
+     "rolle": "ETF auf Agrarwirtschaft"
+    }
+   ],
+   "frage": "Hersteller von Stickstoffdünger und Kali"
+  },
+  {
+   "id": "seekabel",
+   "titel": "Seekabel",
+   "kurz": "Ohne Kabel kein Offshore-Wind, kein Stromverbund, kein Internet.",
+   "these": "Nur wenige Firmen können Hochspannungskabel im Meer bauen und verlegen. Schutz und Reparatur kommen als neue Aufgabe hinzu.",
+   "fakten": [
+    {
+     "t": "Die EU gibt 347 Mio. € für strategische Seekabelprojekte und will Reparaturmodule vorhalten.",
+     "q": "heise",
+     "u": "https://www.heise.de/en/news/Sovereignty-EU-invests-347-million-euros-in-security-of-submarine-cables-11167079.html",
+     "d": "2026-02-05"
+    },
+    {
+     "t": "Mindestens acht Schäden in der Ostsee zwischen Oktober 2023 und Januar 2026. Ein Gericht sah in einem Fall Absicht, andere gelten als Unfall oder sind ungeklärt.",
+     "q": "Centrum Balticum",
+     "u": "https://centrumbalticum.org/bsr-policy-briefing-8-2026",
+     "d": "2026-11-10"
+    }
+   ],
+   "absicht": "Europa will Netze verbinden und zugleich unempfindlicher gegen Störungen machen. Wer hinter den Schäden steckt, ist meist nicht belegt.",
+   "dagegen": [
+    "347 Mio. € sind für diese Konzerne wenig. Das Geschäft hängt am Netzausbau, nicht an der Sicherheit.",
+    "Großprojekte verschieben sich oft, einzelne Fehler kosten viel.",
+    "Kupferpreis und Zinsen drücken auf die Marge."
+   ],
+   "titelliste": [
+    {
+     "s": "PRY.MI",
+     "rolle": "Weltmarktführer"
+    },
+    {
+     "s": "NEX.PA",
+     "rolle": "Hochspannung, Seekabel"
+    },
+    {
+     "s": "NKT.CO",
+     "rolle": "Hochspannung"
+    }
+   ],
+   "frage": "Hersteller von Seekabeln und Hochspannungskabeln"
+  },
+  {
+   "id": "wasser",
+   "titel": "PFAS und Trinkwasser",
+   "kurz": "Neue Grenzwerte zwingen Wasserwerke zu neuen Filtern.",
+   "these": "Seit Januar 2026 gelten in der EU verbindliche PFAS-Grenzwerte. Die Aufrüstung ist Pflicht und läuft über Jahre, weitgehend unabhängig von der Konjunktur.",
+   "fakten": [
+    {
+     "t": "Grenzwerte gelten seit 12. Januar 2026. Erwartete Ausgaben bis 2036: 3,6 Mrd. € in zehn Ländern, davon 1,1 Mrd. € in Deutschland.",
+     "q": "Smart Water Magazine, nach Bluefield Research",
+     "u": "https://smartwatermagazine.com/news/bluefield-research/new-eu-pfas-limits-activate-eu36-billion-drinking-water-treatment",
+     "d": "2026-02-06"
+    }
+   ],
+   "absicht": "Gesundheitsschutz ist parteiübergreifend beliebt. Offen ist, ob Hersteller oder Gebührenzahler die Kosten tragen.",
+   "dagegen": [
+    "3,6 Mrd. € über zehn Jahre sind für die großen Konzerne ein kleines Zusatzgeschäft.",
+    "Die Ausgaben kommen laut der Studie mit drei bis fünf Jahren Verzug.",
+    "Wasserwerte sind oft teuer, weil sie als sicher gelten."
+   ],
+   "titelliste": [
+    {
+     "s": "VLTO",
+     "rolle": "Messung und Aufbereitung"
+    },
+    {
+     "s": "XYL",
+     "rolle": "Pumpen, Aufbereitung"
+    },
+    {
+     "s": "VIE.PA",
+     "rolle": "Betreiber, Filtertechnik"
+    },
+    {
+     "s": "6370.T",
+     "rolle": "Wasserchemie"
+    },
+    {
+     "s": "ECL",
+     "rolle": "Wasserchemie"
+    },
+    {
+     "s": "IQQQ.DE",
+     "rolle": "ETF auf Wasser"
+    }
+   ],
+   "frage": "Wasseraufbereitung und Filter gegen PFAS"
+  },
+  {
+   "id": "quantensicher",
+   "titel": "Quantensichere Verschlüsselung",
+   "kurz": "Behörden haben Fristen gesetzt, bevor der Quantencomputer da ist.",
+   "these": "Daten, die heute abgefangen werden, lassen sich später entschlüsseln. Deshalb müssen Behörden und Infrastruktur umstellen, lange bevor es solche Rechner gibt.",
+   "fakten": [
+    {
+     "t": "EU: Übergang bis Ende 2026 beginnen, besonders gefährdete Anwendungen bis Ende 2030 schützen.",
+     "q": "Europäische Kommission",
+     "u": "https://digital-strategy.ec.europa.eu/de/policies/post-quantum-cryptography",
+     "d": "2026-12-29"
+    },
+    {
+     "t": "USA: Neue Systeme für die nationale Sicherheit müssen ab 2027 quantensicher sein.",
+     "q": "The Quantum Insider",
+     "u": "https://thequantuminsider.com/2026/05/08/post-quantum-migration-timelines-government-industry-impact/",
+     "d": "2026-05-08"
+    }
+   ],
+   "absicht": "Staaten wollen Geheimnisse langfristig schützen und eigene Anbieter stärken. Vorgaben schaffen Nachfrage, auch ohne akuten Schaden.",
+   "dagegen": [
+    "Belastbare Zahlen zur Höhe der Ausgaben habe ich nicht gefunden.",
+    "Viele Umstellungen kommen als normales Update, ohne Zusatzumsatz.",
+    "Kleine Quantenwerte leben oft mehr von der Erzählung als vom Geschäft."
+   ],
+   "titelliste": [
+    {
+     "s": "YSN.DE",
+     "rolle": "Behörden-Verschlüsselung, Deutschland"
+    },
+    {
+     "s": "HO.PA",
+     "rolle": "Verschlüsselung, Sicherheitsmodule"
+    },
+    {
+     "s": "IFX.DE",
+     "rolle": "Sicherheitschips"
+    },
+    {
+     "s": "PANW",
+     "rolle": "Netzwerksicherheit"
+    },
+    {
+     "s": "NET",
+     "rolle": "Netzwerkdienst"
+    },
+    {
+     "s": "LAES",
+     "rolle": "Kleiner Chipanbieter, spekulativ"
+    },
+    {
+     "s": "USPY.DE",
+     "rolle": "ETF auf Cybersicherheit"
+    }
+   ],
+   "frage": "Verschlüsselung und Sicherheitschips gegen Quantencomputer"
+  }
+ ]
+}
