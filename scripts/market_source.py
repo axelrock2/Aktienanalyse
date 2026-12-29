@@ -135,16 +135,17 @@ def _zahl(s):
     s = s.strip()
     if s in ("", "-", "--", "n/a", "N/A", "Upgrade"):
         return None
-    m = re.match(r"^\$?\s*(-?[\d,]+\.?\d*)\s*([KMBT])?\s*(%)?", s)
+    # Das Minus kann vor dem Waehrungszeichen stehen: '-$1.2B'
+    m = re.match(r"^(-?)\$?\s*(-?[\d,]+\.?\d*)\s*([KMBT])?\s*(%)?", s)
     if not m:
         return None
     try:
-        v = float(m.group(1).replace(",", ""))
+        v = float((m.group(1) + m.group(2)).replace(",", ""))
     except ValueError:
         return None
-    if m.group(2):
-        v *= MULTI[m.group(2)]
     if m.group(3):
+        v *= MULTI[m.group(3)]
+    if m.group(4):
         v /= 100.0
     return v
 

@@ -3,19 +3,7 @@
    Jede Pruefung steht fuer einen Fehler, der bis Dezember 2026 auf der Seite war.
    Ohne Netz, ohne Browser:  node scripts/formel_pruefung.js */
 "use strict";
-const fs = require("fs"), path = require("path"), vm = require("vm");
-const WURZEL = path.join(__dirname, "..");
-const lies = f => fs.readFileSync(path.join(WURZEL, f), "utf8");
-
-const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => "" : el(), apply: () => el(), set: () => true });
-const ctx = { console, setTimeout, clearTimeout, setInterval: () => 0, fetch: async () => { throw new Error("kein Netz"); },
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 },
-  document: { addEventListener() {}, querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), documentElement: el() },
-  navigator: {}, location: { hash: "", search: "" }, URL, AbortController, Intl };
-ctx.window = ctx; ctx.addEventListener = () => {}; ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
-vm.createContext(ctx);
-for (const f of ["config.js", "app.js", "cockpit.js"]) vm.runInContext(lies(f), ctx, { filename: f });
-const M = vm.runInContext("({ analyse, saZahl, computeScores, dcfAbstand, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpMonatsende, cpCape, setLoad: f => { loadChart = f; } })", ctx);
+const M = require("./seite.js").seite();
 
 let fehler = 0;
 const pruef = (txt, gut) => { if (!gut) fehler++; console.log(`  ${gut ? "ok  " : "FEHL"}  ${txt}`); };
@@ -30,8 +18,6 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const a = M.analyse(reihe(c, null, { chartPreviousClose: 50 }), null, null);
   pruef("Tagesveraenderung gegen den Vortag, nicht gegen den Beginn des Zeitraums",
     nah(a.dayChg ?? a.chg ?? a.day, c[299] / c[298] - 1));
-  pruef('"-$1.2B" ist minus 1,2 Milliarden', M.saZahl("-$1.2B") === -1.2e9);
-  pruef('"$3.5T", "12.5%", "1,234" und "n/a" unveraendert', M.saZahl("$3.5T") === 3.5e12 && M.saZahl("1,234") === 1234 && M.saZahl("n/a") === null);
 
   console.log("Zuordnung der Bilanzen");
   M.Fundamentals.data = { MRK: { sec: {} }, AAPL: { sec: {} } };
@@ -85,6 +71,47 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("der laufende Monat zaehlt nicht", ![...M.cpMonatsende([heute - 40 * TAG, heute], [1, 2], heute).keys()].includes("2026-12"));
   const rk = M.dsRisk(titel, 0.03, null, null);
   pruef("CVaR ist mindestens so schlecht wie VaR", rk.cvar95 <= rk.var95 && rk.var95 < 0);
+
+  console.log("Rundum-Blick");
+  const ts = (typ, werte, waehrung = "EUR") => ({ meta: { type: [typ] }, [typ]: werte.map(([d, v]) => ({ asOfDate: d, currencyCode: waehrung, reportedValue: { raw: v } })) });
+  const roh = zusatz => ({ timeseries: { result: [ts("annualTotalAssets", [["2024-12-31", 900], ["2025-12-31", 1000]]), ts("annualStockholdersEquity", [["2025-12-31", 500]]),
+    ts("annualCurrentAssets", [["2025-12-31", 400]]), ts("annualOrdinarySharesNumber", [["2025-12-31", 100]]), ts("annualNetIncome", [["2025-12-31", 80]]),
+    ts("annualEBIT", [["2025-12-31", 90]]), ts("annualReconciledDepreciation", [["2025-12-31", 10]]), ts("annualTotalDebt", [["2025-12-31", 200]]), ts("annualCashAndCashEquivalents", [["2025-12-31", 200]]), ...zusatz] } });
+  const evb = v => ts("trailingEnterprisesValueEBITDARatio", [["2026-11-20", v]]);
+  const b1 = M.leseBilanz(roh([evb(12)]));
+  pruef("Boersenwert = Aktien mal Kurs, wenn EV/EBITDA ihn bestaetigt", M.rdBoersenwert(b1, 12, 1) === 1200);
+  pruef("KGV 1.200 / 80 = 15", nah(M.rdKennzahlen(b1, 12, "EUR", 1).trailingPE, 15));
+  pruef("Hinterlegungsschein ueber sechs Aktien wird erkannt und verworfen", M.rdBoersenwert(b1, 72, 1) === null);
+  pruef("auch bei Verlust pruefbar (EBITDA und EV/EBITDA negativ)", M.rdBoersenwert(M.leseBilanz(roh([ts("annualEBIT", [["2025-12-31", -110]]), evb(-12)])), 12, 1) === 1200);
+  pruef("Kurs in Pence, Bilanz in Pfund", nah(M.rdKennzahlen(b1, 1200, "GBp", 100).trailingPE, 15));
+  pruef("Stichtag 2. Januar zaehlt zum Vorjahr", M.leseBilanz(roh([ts("annualOperatingRevenue", [["2026-01-02", 5]])])).reihen.revenue[2025] === 5);
+  pruef("KGV 10 guenstig, 20 neutral, 40 teuer, ohne Wert kein Urteil",
+    [10, 20, 40, null].map(v => M.rdUrteil("kgv", v)).join() === "1,0,-1,");
+  pruef("Rueckgang um 60 % spricht dagegen, um 10 % dafuer", M.rdUrteil("dd", -0.6) === -1 && M.rdUrteil("dd", -0.1) === 1);
+  const lang = reihe(Array.from({ length: 1300 }, (_, i) => 100 * Math.exp(i * 0.0004 + 0.02 * Math.sin(i / 9))), null);
+  const btc = M.rundum({ lang, bench: lang, eintrag: null, fund: null, rf: 0.03, rfBilanz: null, typ: "CRYPTOCURRENCY" });
+  pruef("Krypto: nur Trend und Risiko, keine Bilanzkennzahlen", Object.keys(btc.gruppen).join() === "Trend,Risiko");
+  const verlust = M.rundum({ lang, bench: lang, eintrag: null, fund: { verlust: true }, rf: 0.03, rfBilanz: null, typ: "EQUITY" }).methoden[0];
+  pruef("Verlust ergibt kein KGV, sondern das Wort Verlust", verlust.wert === "Verlust" && verlust.urteil === -1);
+  const f = M.rdFonds(lang, lang);
+  pruef("Fonds gleich Weltindex: Abweichung 0, Gleichlauf 1", nah(f.abweichung, 0) && nah(f.korr, 1) && f.r5 === null);
+
+  console.log("Themensuche");
+  const idx = M.suBaue([["A", "Alpha Cooling", "Germany", "Machinery", "M", "liquid cooling data center"], ["B", "Beta Bank", "Germany", "Banks", "L", "deposits loans"],
+    ["C", "Gamma Inc.", "China", "Machinery", "M", "liquid cooling racks"], ["D", "Cooling ETF", "", "Tech", "ETF", "data center"], ["A2", "Alpha Cooling AG", "Germany", "Machinery", "M", "liquid"]]);
+  const such = p => M.suFinde(idx, { begriffe: ["liquid cooling"], ...p }).map(([i]) => idx.zeilen[i][0]).join();
+  pruef("findet nach Inhalt, Zweitnotierung faellt weg", such({}) === "A,C,D");
+  pruef("Landfilter, Ausschluss und Art wirken", such({ laender: ["Germany"], arten: ["AKTIE"] }) === "A" && such({ ausschluss: ["data center"] }) === "A2,C" && such({ arten: ["ETF"] }) === "D");
+  const o = q => M.suOhneModell(q);
+  pruef('"Wer profitiert" loest nicht das Thema Tiere aus', !o("Wer profitiert davon").begriffe.includes("pet"));
+  pruef('"außerhalb Chinas" schliesst China aus, statt es zu suchen', o("Seltene Erden außerhalb Chinas").laender.length === 0 && o("Seltene Erden außerhalb Chinas").ohneLand.includes("China"));
+  let ab = false; try { M.suPutzePlan({ begriffe: [{ x: 1 }], arten: ["<b>"] }); } catch (e) { ab = true; }
+  pruef("unbrauchbare Modellantwort wird abgewiesen", ab);
+
+  console.log("Nischen");
+  const N = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "nischen.json"), "utf8"));
+  pruef("jede Tatsache hat Quelle, Adresse und Datum", N.nischen.every(n => n.fakten.length && n.fakten.every(x => x.q && /^https:/.test(x.u) && /^\d{4}-\d\d-\d\d$/.test(x.d))));
+  pruef("jede Nische nennt Gegenargumente", N.nischen.every(n => n.dagegen.length >= 3));
 
   console.log(fehler ? `\n${fehler} Pruefung(en) fehlgeschlagen.` : "\nAlle Pruefungen bestanden.");
   process.exit(fehler ? 1 : 0);

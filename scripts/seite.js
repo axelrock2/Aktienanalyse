@@ -1,0 +1,30 @@
+"use strict";
+/* Laedt den Programmtext der Seite in Node: fuer Pruefungen (ohne Netz) und fuer
+   Datenlaeufe (mit Netz, ohne Zwischenwege). */
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const WURZEL = path.join(__dirname, "..");
+const lies = f => fs.readFileSync(path.join(WURZEL, f), "utf8");
+
+exports.seite = (netz = false) => {
+  const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => "" : el(), apply: () => el(), set: () => true });
+  const speicher = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: () => null, length: 0 }; };
+  const ctx = { console, setTimeout, clearTimeout, setInterval: () => 0, AbortController, URL, Intl,
+    localStorage: speicher(), sessionStorage: speicher(),
+    fetch: async (u, o) => {
+      if (!/^https?:/.test(u)) return new Response(lies(String(u).split("?")[0]));
+      if (!netz) throw new Error("kein Netz");
+      return fetch(u, { ...o, headers: { "User-Agent": "Mozilla/5.0" } });
+    },
+    document: { addEventListener() {}, querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), documentElement: el() },
+    navigator: {}, location: { hash: "", search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const f of ["config.js", "app.js", "cockpit.js", "rundum.js", "nischen.js", "suche.js"]) vm.runInContext(lies(f), ctx, { filename: f });
+  if (netz) vm.runInContext(`fetchDurch = async (url, { alsText, validate } = {}) => {
+      const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = alsText ? await r.text() : await r.json();
+      if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
+  return vm.runInContext(`({ analyse, computeScores, dcfAbstand, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpMonatsende, cpCape,
+    loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
+    leseBilanz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
+};

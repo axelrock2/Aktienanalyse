@@ -409,6 +409,9 @@ TAGS = {
              "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
              "CashAndCashEquivalents"],
     "interestExpense": ["InterestExpense", "InterestAndDebtExpense"],
+    "dividenden": ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends",
+                   "DividendsPaidClassifiedAsFinancingActivities",
+                   "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"],
 }
 
 
@@ -574,6 +577,8 @@ def from_sec(cik):
         "netIncome": series_vals(facts, TAGS["netIncome"], waehrung, JAHRE_LANG),
         "revenue": series_vals(facts, TAGS["revenue"], waehrung, JAHRE_KURZ),
         "cashFlowOps": series_vals(facts, TAGS["cashFlowOps"], waehrung, JAHRE_KURZ),
+        "operatingIncome": series_vals(facts, TAGS["operatingIncome"], waehrung, JAHRE_KURZ),
+        "dividenden": series_vals(facts, TAGS["dividenden"], waehrung, JAHRE_KURZ),
         "totalAssets": series_vals(facts, TAGS["totalAssets"], waehrung, JAHRE_KURZ),
         "longTermDebt": series_vals(facts, TAGS["longTermDebt"], waehrung, JAHRE_KURZ),
         "grossProfit": series_vals(facts, TAGS["grossProfit"], waehrung, JAHRE_KURZ),
@@ -866,6 +871,23 @@ def dcf_block(sec, av=None, markt=None):
     }
 
 
+# So lange darf ein Wert aus einem frueheren Lauf einspringen.
+BEHALTEN_TAGE = 30
+
+
+def alter_stand():
+    """Der bisherige Dateiinhalt, um Ausfaelle zu ueberbruecken.
+
+    Weist eine Quelle einen Lauf ab, fehlten sonst am naechsten Morgen auf der
+    ganzen Seite Kennzahlen, die gestern noch da waren.
+    """
+    try:
+        with open(TARGET, encoding="utf-8") as fh:
+            return json.load(fh).get("data") or {}
+    except Exception:
+        return {}
+
+
 def main():
     tickers = load_watchlist()
     if not tickers:
@@ -879,6 +901,19 @@ def main():
     # Einmal je Lauf, nicht je Titel: Der Preisindex gilt fuer alle.
     cpi = hole_cpi()
     print(f"Verbraucherpreisindex: {'ok, ' + str(len(cpi)) + ' Jahre' if cpi else 'nicht erreichbar - kein CAPE'}")
+
+    vorher, jetzt = alter_stand(), int(time.time())
+    uebernommen = 0
+
+    def rette(entry, t, teil):
+        """Teil aus dem letzten Lauf uebernehmen, wenn er nicht zu alt ist."""
+        alt = vorher.get(t) or {}
+        stand = (alt.get("stand") or {}).get(teil) or alt.get("updated") or 0
+        if alt.get(teil) is None or jetzt - stand > BEHALTEN_TAGE * 86400:
+            return False
+        entry[teil] = alt[teil]
+        entry.setdefault("stand", {})[teil] = stand
+        return True
 
     for i, t in enumerate(tickers):
         entry = {}
@@ -915,6 +950,12 @@ def main():
             entry["markt"] = markt
             ok_markt += 1
 
+        if "markt" not in entry:
+            uebernommen += rette(entry, t, "markt")
+        if cik and "sec" not in entry and rette(entry, t, "sec"):
+            uebernommen += 1
+            rette(entry, t, "cape")
+
         # 3) Alpha Vantage nur, wenn ein Schluessel hinterlegt ist
         try:
             av = from_alphavantage(t)
@@ -932,6 +973,8 @@ def main():
             fx = wechselkurs(entry["sec"].get("waehrung"), entry["markt"].get("kursWaehrung"))
             if fx:
                 entry["fx"] = fx
+            else:
+                rette(entry, t, "fx")
 
         # 4) DCF-Matrix - ein Rechenfehler darf nie den ganzen Lauf kosten
         if entry.get("sec"):
@@ -953,6 +996,8 @@ def main():
         ])
         print(f"  [{i+1}/{len(tickers)}] {t:6s} {status}")
 
+    if uebernommen:
+        print(f"\n{uebernommen} Teile aus dem letzten Lauf uebernommen (Quelle nicht erreichbar)")
     if not result:
         print("\nKeine Daten geholt - bestehende Datei bleibt unveraendert.")
         return
