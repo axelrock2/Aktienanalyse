@@ -1426,7 +1426,7 @@ function cpPortfolioHtml(positionen, charts) {
     </tr>`).join("");
 
   /* Die Korrelationsmatrix als Farbfeld. Zahlen daneben waeren bei zehn
-     Positionen hundert Zellen - die Farbe traegt die Uebersicht, der
+     Positionen hundert Zellen; ab neun stehen deshalb nur die hohen da. Die Farbe traegt die Uebersicht, der
      Titelzusatz die genaue Zahl. */
   const matrix = p.symbole.length <= 14 ? `
     <div class="cp-matrixwrap">
@@ -1439,7 +1439,7 @@ function cpPortfolioHtml(positionen, charts) {
             ? `rgba(224,106,114,${(stufe * 0.55).toFixed(2)})`
             : `rgba(79,184,172,${(-stufe * 0.55).toFixed(2)})`;
           return `<td style="background:${farbe}" title="${e(p.symbole[i])} zu ${e(p.symbole[j])}: ${cpZ(v)}">${
-            Math.abs(stufe) >= 0.5 ? cpZ(v, 1).replace("0,", ",") : ""}</td>`;
+            v != null && (p.symbole.length <= 8 || Math.abs(stufe) >= 0.5) ? cpZ(v, 1) : ""}</td>`;
         }).join("")}</tr>`).join("")}
       </table>
     </div>` : `<p class="cp-note">Die Matrix wird ab 15 Positionen unleserlich und bleibt
@@ -1470,8 +1470,8 @@ function cpPortfolioHtml(positionen, charts) {
       ${schwer.map(x => `${e(x.sym)} trägt ${cpP(x.anteil, 0)} des Risikos bei ${cpP(x.gewicht, 0)} Gewicht`).join(" · ")}.
       Das ist keine Warnung vor dem Titel, sondern eine Auskunft über das Depot: Was dieser
       Titel tut, bestimmt überdurchschnittlich, was das Depot tut.</p>` : ""}
-    ${traeger.length ? `<p class="cp-note">Am meisten zur Streuung tragen
-      ${traeger.map(x => e(x.sym)).join(", ")} bei – sie laufen am wenigsten mit dem Rest.</p>` : ""}
+    ${traeger.length ? `<p class="cp-note">Am meisten zur Streuung ${traeger.length > 1 ? "tragen" : "trägt"}
+      ${traeger.map(x => e(x.sym)).join(", ")} bei: ${traeger.length > 1 ? "Sie laufen" : "Der Titel läuft"} am wenigsten mit dem Rest.</p>` : ""}
 
     ${matrix}
     <p class="cp-fuss">Kovarianz aus ${p.monate} gemeinsamen Monatsrenditen (${e(p.von)} bis ${e(p.bis)}),

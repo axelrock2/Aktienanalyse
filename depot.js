@@ -343,13 +343,17 @@ function depotGroups(rows, mode) {
 
 /* ---------- Kennzahlen ---------- */
 function depotStats(rows) {
-  let value = 0, cost = 0, unknown = 0;
+  let value = 0, cost = 0, unknown = 0, tag = 0, vortag = 0;
   for (const r of rows) {
+    /* Bewegung des letzten Handelstags. Der Wechselkurs bleibt dabei stehen,
+       weil hier nur ein aktueller Devisenkurs vorliegt. */
+    if (r.value != null && r.tag != null && r.tag > -1) { const v = r.value / (1 + r.tag); vortag += v; tag += r.value - v; }
     if (r.value == null || r.costConv == null) { unknown++; continue; }
     value += r.value; cost += r.costConv;
   }
   const pl = value - cost;
-  return { value, cost, pl, plPct: cost > 0 ? pl / cost : null, unknown, count: rows.length };
+  return { value, cost, pl, plPct: cost > 0 ? pl / cost : null, unknown, count: rows.length,
+           tag: vortag > 0 ? tag : null, tagPct: vortag > 0 ? tag / vortag : null };
 }
 
 /* =====================================================================
@@ -447,6 +451,7 @@ async function depotBuildRows() {
         costConv: avgConv != null ? p.shares * avgConv : null,
         priceConv,
         avgConv,
+        tag: a ? a.dayChg : null,
         /* Rendite: heutiger Kurs gegen Einstand, beide in Anzeigewaehrung –
            enthaelt damit den Waehrungseffekt, wie bei Trade Republic. */
         plPct: (priceConv != null && avgConv > 0) ? priceConv / avgConv - 1 : null,
@@ -511,27 +516,34 @@ async function renderDepot() {
   const cur = depotCur();
   const missing = rows.filter(r => !r.ok || r.value == null);
 
-  /* Nur im exakten Fall aussagekraeftig: dort hat die Vergleichslinie dieselben
-     Zahlungen erhalten. In der Naeherung stuenden hier zwei Zahlen aus
-     verschieden langen Zeitraeumen nebeneinander. */
-  const perf = (series && !series.approx && series.bench.at(-1) > 0)
-    ? `<div class="dp-c"><span>gegenüber Welt-Index${typeof infoIcon === "function" ? infoIcon("vergleichsindex") : ""}</span><b class="${chgCls(series.value.at(-1) - series.bench.at(-1))}">${
-        fmtPct(series.value.at(-1) / series.bench.at(-1) - 1)}</b></div>`
-    : "";
-
   box.innerHTML = `
     <div class="dp-cards">
       <div class="dp-c wide"><span>Depotwert</span><b>${dpMoney(st.value)}</b></div>
+      <div class="dp-c" title="Ohne Wechselkursbewegung"><span>Letzter Handelstag</span>${st.tag == null ? "<b>–</b>"
+        : `<b class="${chgCls(st.tag)}">${st.tag >= 0 ? "+" : ""}${dpMoney(st.tag)}<small>${fmtPct(st.tagPct)}</small></b>`}</div>
+      <div class="dp-c"><span>Buchgewinn</span><b class="${chgCls(st.pl)}">${st.pl >= 0 ? "+" : ""}${dpMoney(st.pl)}<small>${fmtPct(st.plPct)}</small></b></div>
       <div class="dp-c"><span>Einstand</span><b>${dpMoney(st.cost)}</b></div>
-      <div class="dp-c"><span>Buchgewinn</span><b class="${chgCls(st.pl)}">${st.pl >= 0 ? "+" : ""}${dpMoney(st.pl)}</b></div>
-      <div class="dp-c"><span>Rendite</span><b class="${chgCls(st.plPct)}">${fmtPct(st.plPct)}</b></div>
-      ${perf}
     </div>
 
     ${missing.length ? `<div class="dp-note">Für ${missing.length} Position${missing.length > 1 ? "en" : ""}
       (${missing.map(m => esc(m.sym)).join(", ")}) liegen gerade keine Kurse oder Wechselkurse vor –
       sie fehlen in den Summen.</div>` : ""}
 
+    <div class="dp-tablewrap">
+      <table class="dp-table">
+        <thead><tr>
+          <th>Position</th><th class="r">Bestand</th><th class="r">Kurs</th>
+          <th class="r">Wert (${esc(cur)})</th><th class="r">G/V</th><th>Zone</th><th></th>
+        </tr></thead>
+        <tbody>${rows.map(r => dpRow(r)).join("")}</tbody>
+      </table>
+    </div>
+
+    <div class="dp-acts">
+      <button class="dp-btn primary" id="dpadd">+ Position</button>
+      <button class="dp-btn" id="dpexport">Sicherung speichern</button>
+      <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
+    </div>
     <div class="dp-charts">
       <div class="dp-panel">
         <div class="dp-panel-h"><h4>Wertentwicklung <span class="dp-unit">in ${esc(cur)}</span></h4>
@@ -558,21 +570,6 @@ async function renderDepot() {
     ${typeof cpPortfolioHtml === "function" && rows.length > 1
       ? cpPortfolioHtml(rows.filter(r => r.ok && r.value > 0), charts) : ""}
 
-    <div class="dp-tablewrap">
-      <table class="dp-table">
-        <thead><tr>
-          <th>Position</th><th class="r">Anteile</th><th class="r">Ø Einstand</th><th class="r">Kurs</th>
-          <th class="r">Wert (${esc(cur)})</th><th class="r">G/V</th><th>Zone</th><th></th>
-        </tr></thead>
-        <tbody>${rows.map(r => dpRow(r)).join("")}</tbody>
-      </table>
-    </div>
-
-    <div class="dp-acts">
-      <button class="dp-btn primary" id="dpadd">+ Position</button>
-      <button class="dp-btn" id="dpexport">Sicherung speichern</button>
-      <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
-    </div>
     <p class="dp-warn">Nur im Browser gespeichert · Gebühren, Dividenden und Steuern sind nicht
     berücksichtigt, Abweichungen zur Abrechnung deines Brokers sind daher normal · keine Anlageberatung.</p>`;
 
@@ -607,12 +604,13 @@ function dpRow(r) {
     else zone = `<span class="dp-z">${fmtPct(z.t1 / r.price - 1)} bis Ziel</span>`;
   }
   return `<tr data-sym="${esc(r.sym)}">
-    <td><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(r.sec) : ""}</span></td>
-    <td class="r">${fmtNum(r.shares, null, r.shares % 1 ? 3 : 0)}</td>
-    <td class="r">${r.avgEur != null ? `${fmtNum(r.avgConv, null, 2)}<small>${esc(depotCur())}</small>` : dpCell(r.avgConv, r.avg, r.cur)}</td>
-    <td class="r">${dpCell(r.priceConv, r.price, r.cur)}</td>
+    <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(r.sec) : ""}</span></td>
+    <td class="r">${fmtNum(r.shares, null, r.shares % 1 ? 3 : 0)}<span class="dp-orig">zu ${
+      r.avgConv != null ? `${fmtNum(r.avgConv, null, 2)} ${esc(depotCur())}` : `${fmtNum(r.avg, null, 2)} ${esc(r.cur)}`}</span></td>
+    <td class="r">${r.priceConv != null ? `${fmtNum(r.priceConv, null, 2)}<small>${esc(depotCur())}</small>` : dpCell(null, r.price, r.cur)}<span class="dp-orig ${chgCls(r.tag)}">${fmtPct(r.tag)}</span></td>
     <td class="r"><b>${dpMoney(r.value)}</b></td>
-    <td class="r ${chgCls(r.plPct)}">${fmtPct(r.plPct)}</td>
+    <td class="r ${chgCls(r.plPct)}">${fmtPct(r.plPct)}<span class="dp-orig">${
+      r.value != null && r.costConv != null ? (r.value >= r.costConv ? "+" : "") + dpMoney(r.value - r.costConv) : ""}</span></td>
     <td>${zone}</td>
     <td class="r nowrap">
       <button class="dp-mini" data-edit="${esc(r.id)}" title="Bearbeiten">✎</button>
@@ -943,13 +941,13 @@ function dpDrawLine(s) {
           time: { unit: "month", tooltipFormat: "dd.MM.yyyy",
                   displayFormats: { month: "MMM yy", year: "yyyy" } },
           ticks: { color: faint, maxTicksLimit: 6, autoSkip: true,
-                   maxRotation: 0, font: { family: "IBM Plex Mono", size: 10 } },
+                   maxRotation: 0, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
           grid: { display: false },
           border: { color: linie },
         },
         y: {
           ticks: { color: faint, maxTicksLimit: 6, padding: 6,
-                   font: { family: "IBM Plex Mono", size: 10 },
+                   font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 },
                    callback: v => dpAchsenZahl(v) },
           grid: { color: linie, drawTicks: false },
           border: { display: false },
@@ -994,7 +992,7 @@ function dpDrawPie(rows) {
   dpPieChart = new Chart(cv, {
     type: "doughnut",
     data: {
-      labels: g.map(x => x[0]),
+      labels: g.map(x => x[0].length > 18 ? x[0].slice(0, 17).trimEnd() + "…" : x[0]),
       /* Kein Modulo mehr: die Gruppen sind auf die Palettenlaenge begrenzt,
          eine Farbe kann also nicht zweimal vergeben werden. */
       datasets: [{ data: g.map(x => x[1]), backgroundColor: g.map((_, i) => DP_COLORS[i]),
@@ -1004,12 +1002,12 @@ function dpDrawPie(rows) {
       responsive: true, maintainAspectRatio: false, animation: false, cutout: "58%",
       plugins: {
         legend: { position: "right", labels: { color: dpFarbe("--muted", "#93A0B0"),
-                  boxWidth: 11, padding: 8, font: { family: "Inter", size: 11 } } },
+                  boxWidth: 11, padding: 8, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
         tooltip: {
           backgroundColor: dpFarbe("--surface", "#202833"),
           borderColor: dpFarbe("--line", "#313B49"), borderWidth: 1,
           titleColor: dpFarbe("--ink", "#E9EDF3"), bodyColor: dpFarbe("--muted", "#93A0B0"),
-          callbacks: { label: c => `${c.label}: ${dpMoney(c.parsed, 0)} (${(c.parsed / total * 100).toFixed(1).replace(".", ",")} %)` },
+          callbacks: { label: c => `${g[c.dataIndex][0]}: ${dpMoney(c.parsed, 0)} (${(c.parsed / total * 100).toFixed(1).replace(".", ",")} %)` },
         },
       },
     },

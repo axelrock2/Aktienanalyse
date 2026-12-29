@@ -111,6 +111,12 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Zone auch ohne Ziel auf der Karte", M.cardZone({ price: 100, zones: z }).includes("kein Widerstand"));
     pruef("Band ohne Ziel hat keine kaputten Zahlen", !/NaN|Infinity|null/.test(M.buildZoneBand({ price: 100, zones: z }, "EUR"))); }
 
+  console.log("Depot");
+  { const st = M.depotStats([{ value: 110, costConv: 50, tag: .1 }, { value: 90, costConv: 100, tag: -.1 }, { value: 100, costConv: 100, tag: null }]);
+    pruef("Tagesbewegung gegen den Vortageswert, Titel ohne Kurs zaehlt nicht mit", Math.abs(st.tag) < 1e-9 && st.pl === 50);
+    pruef("ein Titel: +10 % auf 110 sind 10", Math.abs(M.depotStats([{ value: 110, costConv: 50, tag: .1 }]).tag - 10) < 1e-9);
+    pruef("ohne Tageswerte keine Null vorgetaeuscht", M.depotStats([{ value: 1, costConv: 1, tag: null }]).tag === null); }
+
   console.log("Themensuche");
   const idx = M.suBaue([["A", "Alpha Cooling", "Germany", "Machinery", "M", "liquid cooling data center"], ["B", "Beta Bank", "Germany", "Banks", "L", "deposits loans"],
     ["C", "Gamma Inc.", "China", "Machinery", "M", "liquid cooling racks"], ["D", "Cooling ETF", "", "Tech", "ETF", "data center"], ["A2", "Alpha Cooling AG", "Germany", "Machinery", "M", "liquid"]]);
