@@ -1050,8 +1050,8 @@ function elReset() {
 
 function elAbschnitt() {
   return `<div class="blk el-blk" id="el-blk">
-    <h3>Elliot Wellen bestimmen</h3>
-    <button class="el-run" id="el-run">Elliot Waves berechnen</button>
+    <h3>Elliott-Wellen bestimmen</h3>
+    <button class="el-run" id="el-run">Elliott-Wellen berechnen</button>
     <div id="el-out"></div>
     <p class="el-hint">Elliott-Wellen sind Auslegung, keine Messung. Gemessen an
       ${EL_BEFUND.titel} Titeln über ${EL_BEFUND.jahre} Jahre unterscheidet sich die Form einer
