@@ -205,11 +205,14 @@ async function loadChart(symbol, range = "2y") {
     out.a.push(adj && adj[i] != null && isFinite(adj[i]) ? adj[i] : c);
     /* Eröffnung: echte, sonst Schluss des Vortags (reale Marktmechanik,
        keine Erfindung). Der erste Tag nimmt seinen eigenen Schluss. */
-    const openReal = q.open && isFinite(q.open[i]) ? q.open[i] : null;
+    /* Number.isFinite, nicht isFinite: isFinite(null) ist true, und eine Luecke im
+       Tagestief wuerde als Kurs 0 zum 52-Wochen-Tief. */
+    const da = feld => q[feld] && Number.isFinite(q[feld][i]) ? q[feld][i] : null;
+    const openReal = da("open");
     out.o.push(openReal != null ? openReal : (out.c.length > 1 ? out.c[out.c.length - 2] : c));
-    out.h.push(q.high && isFinite(q.high[i]) ? q.high[i] : c);
-    out.l.push(q.low  && isFinite(q.low[i])  ? q.low[i]  : c);
-    out.v.push(q.volume && isFinite(q.volume[i]) ? q.volume[i] : 0);
+    out.h.push(da("high") ?? c);
+    out.l.push(da("low") ?? c);
+    out.v.push(da("volume") ?? 0);
   });
   if (out.c.length < 30) throw new Error("Zu wenige Kursdaten");
   Cache.set(key, out);
@@ -340,7 +343,7 @@ function istFinanzwert(sic, sektor) {
 /* Aus SEC-Rohdaten die Dossier-Scores rechnen. Gibt nur zurueck, was die
    Datenlage hergibt; fehlende Bausteine fuehren zu null, nicht zu Schaetzwerten. */
 /* Modellwert gegen Marktwert, mit dem Diskontsatz DIESES Titels.
-     Eigenkapitalkosten = Zins + Beta · Marktpraemie
+     Eigenkapitalkosten = Zins + bereinigtes Beta · Marktpraemie
      WACC = EK-Anteil · EK-Kosten + FK-Anteil · (Zins + Aufschlag) · (1 − Steuer)
    Verglichen werden Gesamtwerte, nicht Werte je Aktie: Ein Hinterlegungsschein
    verbrieft oft mehrere Aktien, und SAP kostet in Frankfurt etwas anderes als in
@@ -351,11 +354,12 @@ function dcfAbstand(e, rf) {
   if (d.nicht_anwendbar) return { grund: d.grund };
   if (!d.je_wacc || !(mw > 0) || !(d.anteile_mio > 0)) return null;
   if (rf === null) return { grund: `Für Bilanzen in ${e.sec.waehrung} fehlt ein passender risikofreier Zins – mit dem Dollarzins gerechnet wäre das Ergebnis irreführend.` };
-  const K = AK_CONFIG.dcf, zins = rf > 0 ? rf : AK_CONFIG.capm.rfFallback;
-  const betaRoh = d.beta;
+  const K = AK_CONFIG.dcf, zins = rf ?? AK_CONFIG.capm.rfFallback;
+  /* Dasselbe bereinigte Beta wie bei den Eigenkapitalkosten im Cockpit. */
+  const betaRoh = d.beta != null ? betaBlume(d.beta) : null;
   const beta = betaRoh != null ? clamp(betaRoh, K.betaMin, K.betaMax) : 1;
   const ek = zins + beta * AK_CONFIG.capm.marktpraemie;
-  const fk = Math.max(0, (e.sec && e.sec.longTermDebt) || 0);
+  const fk = Math.max(0, schuldenBilanz(e).schuld || 0);
   const wacc = (mw * ek + fk * (zins + K.kreditaufschlag) * (1 - K.steuersatz)) / (mw + fk);
   /* Wert zum WACC, linear zwischen den Stuetzstellen der Datei. Ausserhalb des
      Rasters gibt es keinen Wert statt eines geratenen. */
@@ -370,6 +374,9 @@ function dcfAbstand(e, rf) {
   };
   const abstand = w => { const v = bei(w); return v == null ? null : v * d.anteile_mio * 1e6 / mw - 1; };
   const mitte = abstand(wacc);
+  /* Die Datei fuehrt nur positive Werte. Liegt der Satz im gerechneten Raster und
+     fehlt trotzdem ein Wert, zehren die Schulden den Modellwert auf. */
+  if (mitte == null && wacc >= 0.05 && wacc <= 0.16) return { grund: "Nach Abzug der Schulden bleibt im Modell kein positiver Wert. Das spricht für ein untypisches Basisjahr (Investitionswelle), nicht für ein wertloses Unternehmen." };
   if (mitte == null) return { grund: `Der Diskontsatz von ${(wacc * 100).toFixed(1).replace(".", ",")} % liegt außerhalb des gerechneten Bereichs.` };
   /* Ein Modell, das den Markt um mehr als das Anderthalbfache ueber- oder um 80
      Prozent unterbietet, hat fast immer ein untypisches Basisjahr erwischt -
@@ -453,8 +460,8 @@ function computeScores(entry, live) {
      ihre eigenen juengsten Jahre: Bei Amazon verglich Kriterium 8 so die
      Bruttomarge von 2009 mit dem Umsatz von 2025. Fehlt ein Jahr, bleibt das
      Kriterium offen. */
-  const j0 = Math.max(...["netIncome", "totalAssets"].map(k =>
-    Math.max(0, ...Object.keys(ser[k] || {}).map(Number))));
+  /* Das juengste Jahr, das Gewinn UND Bilanzsumme hat. */
+  const j0 = Math.max(0, ...Object.keys(ser.netIncome || {}).filter(j => (ser.totalAssets || {})[j] != null).map(Number));
   out.geschaeftsjahr = j0 || null;
   const jahre = (k) => [0, 1, 2].map(i => num((ser[k] || {})[String(j0 - i)]));
   const [ni0, ni1] = jahre("netIncome");
@@ -502,11 +509,13 @@ function computeScores(entry, live) {
        (cfo0 != null && ni0 != null && ta1 > 0)
          ? fmtQ(ni0 / ta1 * 100, cfo0 / ta1 * 100, 1) : null);
   // Verschuldung, Liquiditaet, Finanzierung
+  /* Bezogen auf die MITTLERE Bilanzsumme des Jahres, wie bei Piotroski. Wer keine
+     Schulden hat, kann keine abbauen - das ist bestanden, nicht verfehlt. */
+  const hebel = (l, e, a) => teile(l, ta2 != null && e != null && a != null ? (e + a) / 2 : e);
+  const hb0 = hebel(ltd0, ta0, ta1), hb1 = hebel(ltd1, ta1, ta2);
   krit(5, "Langfristige Verschuldung gesunken",
-       (teile(ltd0, ta0) == null || teile(ltd1, ta1) == null) ? null
-         : teile(ltd0, ta0) < teile(ltd1, ta1),
-       fmtQ(teile(ltd1, ta1) != null ? teile(ltd1, ta1) * 100 : null,
-            teile(ltd0, ta0) != null ? teile(ltd0, ta0) * 100 : null, 1));
+       (hb0 == null || hb1 == null) ? null : hb0 < hb1 || (hb0 === 0 && hb1 === 0),
+       fmtQ(hb1 != null ? hb1 * 100 : null, hb0 != null ? hb0 * 100 : null, 1));
   krit(6, "Current Ratio gestiegen", (cur0 == null || cur1 == null) ? null : cur0 > cur1,
        fmtQ(cur1, cur0));
   /* Die Aktienzahl meldet die SEC so, wie sie im jeweiligen Jahr war - nach
@@ -639,10 +648,9 @@ function loadBenchmark(waehrung) {
   return benchProm.get(w);
 }
 
-const tagSchluessel = ts => new Date(ts).toISOString().slice(0, 10);
-
 /* Rechnet eine Kursreihe Tag fuer Tag in eine andere Waehrung um. An Tagen ohne
-   Devisenkurs gilt der letzte bekannte. Yahoo nennt unter "EUR=X" die Euro je
+   Devisenkurs gilt der letzte bekannte. Der Tag ist der am Ort der jeweiligen
+   Boerse, siehe boersenTag(). Yahoo nennt unter "EUR=X" die Euro je
    Dollar; jede Umrechnung laeuft deshalb ueber den Dollar. Pence werden zu Pfund.
    meta.kursWaehrung behaelt die urspruengliche Waehrung. */
 async function inWaehrung(reihe, ziel, spanne = "2y") {
@@ -652,9 +660,9 @@ async function inWaehrung(reihe, ziel, spanne = "2y") {
   const jeDollar = async w => {
     if (w === "USD" || von === nach) return () => 1;
     const fx = await loadChart(w + "=X", spanne);
-    const jeTag = new Map(fx.t.map((t, i) => [tagSchluessel(t), fx.c[i]]));
-    let letzter = fx.c[0];
-    return t => (letzter = jeTag.get(tagSchluessel(t)) ?? letzter);
+    const tage = fx.t.map(t => boersenTag(t, zoneVon(fx)));
+    let i = 0;                              // die Reihe laeuft vorwaerts, der Zeiger auch
+    return t => { const tag = boersenTag(t, zoneVon(reihe)); while (i + 1 < tage.length && tage[i + 1] <= tag) i++; return fx.c[i]; };
   };
   const [a, b] = await Promise.all([jeDollar(von), jeDollar(nach)]);
   const mass = fxScale(roh);
@@ -677,7 +685,7 @@ function rsi14(closes) {
     ag = (ag * (n-1) + Math.max(d,0)) / n;
     al = (al * (n-1) + Math.max(-d,0)) / n;
   }
-  if (al === 0) return 100;
+  if (al === 0) return ag === 0 ? 50 : 100;   // ohne jede Bewegung weder ueberkauft noch ueberverkauft
   return 100 - 100 / (1 + ag / al);
 }
 function retOver(closes, days) {
@@ -706,20 +714,22 @@ function analyse(chart, fund, bench) {
   const s50 = sma(c, 50), s200 = sma(c, 200);
   const rsi = rsi14(c.slice(-260));
   const ber = chart.a || c;             // Renditen einschliesslich Ausschuettungen
-  const r63 = retOver(ber, 63), r126 = retOver(ber, 126);
+  const J = kerzenJahr(chart), Q = Math.round(J / 4);
+  const r63 = retOver(ber, Q), r126 = retOver(ber, Math.round(J / 2));
   /* Der Schluss des Vortags aus der Reihe. chartPreviousClose klingt danach,
      ist aber der Kurs VOR dem abgerufenen Zeitraum - bei zwei Jahren also der
      von vor zwei Jahren. Apple stand dadurch mit +34,5 % statt −0,55 % da. */
   const prevClose = c[c.length - 2];
   const dayChg = prevClose ? price / prevClose - 1 : null;
-  const wk = c.slice(-252);
-  const hi52 = Math.max(...wk, ...chart.h.slice(-252));
-  const lo52 = Math.min(...wk, ...chart.l.slice(-252));
+  const wk = c.slice(-J);
+  const hi52 = Math.max(...wk, ...chart.h.slice(-J));
+  const lo52 = Math.min(...wk, ...chart.l.slice(-J));
   const vol20 = sma(chart.v, 20), vol60 = sma(chart.v, 60);
 
   let rel = null;
   if (bench && r63 != null) {
-    const br = retOver(bench.a || bench.c, 63);
+    const z = zoneVon(chart), n = chart.t.length - 1;
+    const br = renditeZwischen(bench, boersenTag(chart.t[n - Q], z), boersenTag(chart.t[n], z));
     if (br != null) rel = r63 - br;
   }
 
@@ -1058,7 +1068,7 @@ const INFO = {
   beta: ["Beta",
     "Wie stark der Kurs auf Marktbewegungen ausschlägt. 1,0 heißt: bewegt sich im Gleichschritt mit dem Markt. 1,5 heißt: schwankt rund 50 % stärker, in beide Richtungen. Unter 1,0 ruhiger als der Markt.\n\nBeta misst Schwankung, nicht Qualität – ein niedriges Beta macht ein schlechtes Unternehmen nicht sicher."],
   sharpe: ["Sharpe Ratio",
-    "Rendite je Einheit Schwankung: Wie viel Ertrag hat das eingegangene Auf und Ab gebracht?\n\nÜber 1,0 gilt als ordentlich, über 2,0 als sehr gut, negativ heißt: die Schwankung hat sich nicht ausgezahlt. Der Haken: Sharpe bestraft Ausschläge nach oben genauso wie nach unten – dafür gibt es Sortino."],
+    "Rendite je Einheit Schwankung: Wie viel Ertrag hat das eingegangene Auf und Ab gebracht? Abgezogen wird, was sicheres Geld im selben Zeitraum gebracht hätte.\n\nÜber 1,0 gilt als ordentlich, über 2,0 als sehr gut, negativ heißt: die Schwankung hat sich nicht ausgezahlt. Der Haken: Sharpe bestraft Ausschläge nach oben genauso wie nach unten – dafür gibt es Sortino."],
   sortino: ["Sortino Ratio",
     "Wie Sharpe, aber es zählen nur die Ausschläge nach unten. Aufwärtsschwankungen stören einen Anleger schließlich nicht.\n\nDeshalb meist höher als Sharpe. Ein großer Abstand zwischen beiden heißt: Die Schwankung entstand überwiegend nach oben."],
   var: ["Value at Risk 95 % (1 Tag)",
@@ -1080,7 +1090,7 @@ const INFO = {
   evebitda: ["EV/EBITDA",
     "Unternehmenswert (Börsenwert plus Nettoschulden) geteilt durch den operativen Gewinn vor Abschreibungen.\n\nFairer als das KGV, weil Schulden mitzählen und Steuer- sowie Abschreibungsunterschiede herausfallen. Deshalb bei Übernahmen die übliche Größe."],
   roe: ["Eigenkapitalrendite (ROE)",
-    "Gewinn im Verhältnis zum eingesetzten Eigenkapital. 20 % heißt: Je 100 € Eigenkapital entstehen 20 € Gewinn im Jahr.\n\nHoch ist gut – aber Vorsicht: Viele Schulden treiben die Kennzahl nach oben, ohne dass das Geschäft besser wird. Immer zusammen mit der Verschuldung lesen."],
+    "Gewinn im Verhältnis zum eingesetzten Eigenkapital, möglichst im Mittel des Jahres. 20 % heißt: Je 100 € Eigenkapital entstehen 20 € Gewinn im Jahr.\n\nHoch ist gut – aber Vorsicht: Viele Schulden treiben die Kennzahl nach oben, ohne dass das Geschäft besser wird. Immer zusammen mit der Verschuldung lesen."],
   opmarge: ["Operative Marge",
     "Wie viel vom Umsatz nach den laufenden Kosten übrig bleibt, vor Zinsen und Steuern. 25 % heißt: 25 Cent je Euro Umsatz.\n\nEin guter Hinweis auf Preissetzungsmacht. Nur innerhalb einer Branche vergleichbar – Handel arbeitet naturgemäß mit dünnen Margen."],
   de: ["Verschuldung (Debt/Equity)",
@@ -1108,7 +1118,7 @@ const INFO = {
   macd: ["MACD",
     "Der Abstand zweier gleitender Durchschnitte plus eine Signallinie. Kreuzt der MACD die Signallinie nach oben, gilt das als Hinweis auf drehendes Momentum.\n\nWie alle gleitenden Verfahren reagiert er verzögert und liefert in Seitwärtsphasen viele Fehlsignale."],
   bollinger: ["Bollinger %B",
-    "Wo der Kurs innerhalb des Bollinger-Bandes steht: 0 heißt am unteren Band, 1 am oberen, 0,5 in der Mitte.\n\nÜber 1 oder unter 0 heißt: außerhalb des Bandes – in Trends durchaus normal, kein Signal für sich."],
+    "Wo der Kurs innerhalb des Bollinger-Bandes steht: 0 heißt am unteren Band, 1 am oberen, 0,5 in der Mitte.\n\nDas Band liegt zwei Standardabweichungen um den 20-Tage-Schnitt. Über 1 oder unter 0 heißt: außerhalb des Bandes – in Trends durchaus normal, kein Signal für sich."],
   korrelation: ["Korrelation zum Welt-Index",
     "Wie im Gleichschritt sich der Titel mit dem Weltmarkt bewegt. 1,0 heißt völlig gleichläufig, 0 kein Zusammenhang, negativ gegenläufig.\n\nEntscheidend für Streuung: Zehn Titel mit Korrelation 0,9 sind kaum breiter aufgestellt als einer."],
   pos52: ["52-Wochen-Position",
@@ -2390,7 +2400,7 @@ function renderDetail(item, chart, fund, a) {
   if (typeof cpVerdrahte === "function") cpVerdrahte(item, chart, fund);
   rundumZeige(item);
   let curDays = 252, curMode = "candle";
-  const draw = () => drawChart(chart, a, curDays, curMode);
+  const draw = () => drawChart(chart, a, Math.round(curDays * kerzenJahr(chart) / 252), curMode);
   panel.querySelectorAll(".rbtn").forEach(b => b.onclick = () => {
     panel.querySelectorAll(".rbtn").forEach(x => x.classList.remove("on"));
     b.classList.add("on"); curDays = +b.dataset.d; draw();
@@ -2574,14 +2584,16 @@ const dsStd=a=>{if(a.length<2)return 0;const m=dsMean(a);return Math.sqrt(a.redu
 function dsEma(arr,n){const k=2/(n+1);let e=arr[0];const out=[e];for(let i=1;i<arr.length;i++){e=arr[i]*k+e*(1-k);out.push(e);}return out;}
 function dsMacd(c){if(c.length<35)return null;const e12=dsEma(c,12),e26=dsEma(c,26);const line=c.map((_,i)=>e12[i]-e26[i]);const sig=dsEma(line,9);return{line:line.at(-1),signal:sig.at(-1),hist:line.at(-1)-sig.at(-1)};}
 function dsAtr(h,l,c,n=14){if(c.length<n+1)return null;const tr=[];for(let i=1;i<c.length;i++)tr.push(Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])));return dsMean(tr.slice(-n));}
-function dsBoll(c,n=20){if(c.length<n)return null;const s=c.slice(-n);const m=dsMean(s),sd=dsStd(s);const w=4*sd||1;return{mid:m,up:m+2*sd,low:m-2*sd,pctB:(c.at(-1)-(m-2*sd))/w};}
+function dsBoll(c,n=20){if(c.length<n)return null;const s=c.slice(-n);const m=dsMean(s);
+  /* Bollinger teilt durch n, nicht durch n - 1: Das Band beschreibt genau diese 20 Tage. */
+  const sd=Math.sqrt(dsMean(s.map(x=>(x-m)**2)));return{mid:m,up:m+2*sd,low:m-2*sd,pctB:sd>0?(c.at(-1)-(m-2*sd))/(4*sd):.5};}
 
 /* Risikomasse auf bereinigten Kursen. Beta und Korrelation kommen NICHT von
    hier, sondern aus dem Cockpit (Monatsrenditen, fuenf Jahre, Heimatindex) -
    hier stand ein zweites Beta aus Tagesrenditen, deren Tage nur nach Anzahl und
    nicht nach Datum zusammengelegt waren. */
 function dsRisk(chart,rf,capm,korr){
-  const kurse=chart.a||chart.c, rets=dsReturns(kurse), A=252;
+  const kurse=chart.a||chart.c, rets=dsReturns(kurse), A=kerzenJahr(chart);
   if(rets.length<60)return null;
   const mu=dsMean(rets)*A, vol=dsStd(rets)*Math.sqrt(A);
   const sharpe=vol>0?(mu-rf)/vol:null;
@@ -2598,14 +2610,14 @@ function dsRisk(chart,rf,capm,korr){
 
 /* ---------- Faktor-Scores (0..100, relativ) ---------- */
 function dsFactors(chart,fund,risk,deep){
-  const c=chart.a||chart.c;
-  const r126=c.length>126?c.at(-1)/c[c.length-127]-1:null;
-  const r252=c.length>252?c.at(-1)/c[c.length-253]-1:null;
+  /* Dieselben Fenster wie im Cockpit: ohne den juengsten Monat. */
+  const c=chart.a||chart.c, d=kerzenJahr(chart)/12;
+  const r126=cpFensterRendite(c,6,1,d), r252=cpFensterRendite(c,12,1,d);
   const f={};
   // Value: je niedriger Bewertung, desto besser
   const valBits=[];
   if(fund){
-    if(fund.forwardPE>0)valBits.push(100-lin(fund.forwardPE,9,45));
+    if(fund.forwardPE>0)valBits.push(100-lin(fund.forwardPE,9,48));
     if(fund.peg>0)valBits.push(100-lin(fund.peg,0.8,3));
     if(fund.priceToSales>0)valBits.push(100-lin(fund.priceToSales,1,10));
   }
@@ -2621,7 +2633,7 @@ function dsFactors(chart,fund,risk,deep){
   if(fund){
     if(fund.roe!=null)qBits.push(lin(fund.roe,0,0.30));
     if(fund.opMargin!=null)qBits.push(lin(fund.opMargin,0,0.30));
-    if(fund.debtToEquity!=null&&!fund.finanz)qBits.push(100-lin(fund.debtToEquity,20,220));
+    if(fund.debtToEquity!=null&&!fund.finanz)qBits.push(100-lin(fund.debtToEquity,20,250));
   }
   f.Quality=qBits.length?Math.round(dsMean(qBits)):null;
   // Momentum
@@ -2630,7 +2642,7 @@ function dsFactors(chart,fund,risk,deep){
   if(r252!=null)mBits.push(lin(r252,-0.35,0.55));
   f.Momentum=mBits.length?Math.round(dsMean(mBits)):null;
   // Growth
-  f.Growth=fund&&fund.revGrowth!=null?Math.round(lin(fund.revGrowth,-0.05,0.30)):null;
+  f.Growth=fund&&fund.revGrowth!=null?Math.round(lin(fund.revGrowth,-0.05,0.25)):null;
   // Profitability
   f.Profitabilität=fund&&fund.profitMargin!=null?Math.round(lin(fund.profitMargin,0,0.25)):null;
   // Low Volatility (niedrige Vola = hoher Score)
@@ -2699,7 +2711,7 @@ function dsInterpret(cond,pos,neg,neutral){return cond==null?(neutral||"–"):co
 /* ---------- Dossier zusammenbauen ---------- */
 function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
   const cur=chart.meta.currency||"";
-  const risk=dsRisk(chart,cp.rf.wert,cp.capm,cp.korr);
+  const risk=dsRisk(chart,cp.rfMittel??cp.rf.wert,cp.capm,cp.korr);
   const fac=dsFactors(chart,fund,risk,deep);
   const price=a.price;
   const fN=(v,d)=>fmtNum(v,null,d);
@@ -2864,7 +2876,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
         ? `<p class="dshint">Berechnet aus Bilanzdaten (${esc(scores.source)}) ${dsBadge("calc")}.
            ${scores.altmanFormel ? "Altman nach " + esc(scores.altmanFormel) + ". " : ""}${scores.altmanKursgetrieben ? "Mehr als die Hälfte des Werts stammt aus dem Börsenwert – der Z-Score misst hier vor allem die hohe Bewertung. " : ""}
            ${scores.piotroskiMax < 9 ? "Piotroski aus " + scores.piotroskiMax + " von 9 Kriterien – die übrigen trägt die Datenlage nicht; sie zählen weder als erfüllt noch als verfehlt. " : ""}
-           Die Rendite bezieht sich auf die Bilanzsumme zu Jahresbeginn, wie bei Piotroski (2000).
+           Die Rendite bezieht sich auf die Bilanzsumme zu Jahresbeginn, die Verschuldung auf die mittlere, wie bei Piotroski (2000).
            Für Banken und Versicherungen ist der F-Score nicht gedacht – ihre Bilanzstruktur macht
            Current Ratio und Kapitalumschlag unvergleichbar.
            Beneish M-Score erfordert weitere Detailposten und bleibt offen ${dsBadge("judge")}.</p>`
@@ -2887,8 +2899,8 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
             ${dsRow("DCF-Modellwert", money2(price * (1 + scores.dcf.abstand)), P(scores.dcf.abstand) + " Abstand")}
             ${dsRow("Spanne bei ±1 Punkt WACC", (scores.dcf.tief == null ? "–" : P(scores.dcf.tief)) + " bis " + (scores.dcf.hoch == null ? "–" : P(scores.dcf.hoch)))}
           </div>
-          <p class="dshint">Freier Cashflow (nach Investitionen) aus ${esc(scores.source)}, Nettoschulden abgezogen.
-           WACC ${Pu(scores.dcf.wacc)} aus ${Pu(scores.dcf.zins)} Zins und Beta ${fN(scores.dcf.beta, 2)}${scores.dcf.betaBegrenzt ? " (begrenzt)" : ""};
+          <p class="dshint">Freier Cashflow (nach Investitionen) aus ${esc(scores.source)}, bewertet zum heutigen Tag; gesamte Schulden abzüglich Barmittel und Wertpapiere abgezogen.
+           WACC ${Pu(scores.dcf.wacc)} aus ${Pu(scores.dcf.zins)} Zins und bereinigtem Beta ${fN(scores.dcf.beta, 2)}${scores.dcf.betaBegrenzt ? " (begrenzt)" : ""};
            Wachstum ${Pu(scores.dcf.g1)} in den Jahren 1–5, ${Pu(scores.dcf.g2)} bis Jahr 10, danach ${Pu(scores.dcf.gt)}.
            ${esc(scores.dcf.wachstumQuelle)} Die Spanne zeigt, wie stark das Ergebnis an einem einzigen Prozentpunkt hängt – es ist eine Modellrechnung, kein Kursziel.</p>`
         : `<p class="dshint">${scores && scores.dcf ? esc(scores.dcf.grund) : "Ein DCF verlangt mehrjährige Cashflow-Daten – für diesen Titel liegen keine vor."} Multiplikatoren dienen dem Vergleich mit Wettbewerbern und der eigenen Historie.</p>`}
@@ -2938,7 +2950,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
         ${dsRow("Value at Risk 95% (1 T)",P(risk.var95))}
         ${dsRow("CVaR 95% (1 T)",P(risk.cvar95))}
       </div>
-      <p class="dshint">Risikomaße aus 2 Jahren Tagesrenditen; Ausschüttungen eingerechnet. Risikofreier Zins ${Pu(risk.rf)} (${esc(cp.rf.quelle)}). Beta und Korrelation aus Monatsrenditen über fünf Jahre gegen ${esc(cp.name)}.</p>`:`<p class="dsna">Zu wenige Kursdaten für Risikoberechnung.</p>`}
+      <p class="dshint">Risikomaße aus 2 Jahren Tagesrenditen; Ausschüttungen eingerechnet. Abgezogen wird, was sicheres Geld in dieser Zeit brachte (${Pu(risk.rf)} p. a.). Beta und Korrelation aus Monatsrenditen über fünf Jahre gegen ${esc(cp.name)}.</p>`:`<p class="dsna">Zu wenige Kursdaten für Risikoberechnung.</p>`}
     </section>
 
     <!-- 13 Szenario -->
@@ -3006,7 +3018,7 @@ async function openDossier(item){
     try {
       await Fundamentals.load();
       const raw = istAktie(chart) ? await rdBilanzEintrag(item, chart) : null;
-      if (raw) scores = computeScores(raw, { rf: cp.rfBilanz(raw) });
+      if (raw) scores = computeScores(raw, { rf: await cpRfBilanz(raw) });
     } catch (e) { scores = null; }
     const demo = (typeof IS_PREVIEW !== "undefined") && IS_PREVIEW;
     panel.innerHTML = `<div class="p-in">${buildDossier(item, chart, fund, a, deep, news, cp, demo, scores)}</div>`;

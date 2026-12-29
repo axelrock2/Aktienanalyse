@@ -20,6 +20,7 @@ const RD_POSTEN = {
   totalAssets: "TotalAssets", totalLiabilities: "TotalLiabilitiesNetMinorityInterest", equity: "StockholdersEquity",
   currentAssets: "CurrentAssets", currentLiabilities: "CurrentLiabilities", longTermDebt: "LongTermDebt",
   totalDebt: "TotalDebt", cash: "CashAndCashEquivalents", retainedEarnings: "RetainedEarnings",
+  liquide: "CashCashEquivalentsAndShortTermInvestments", minderheiten: "MinorityInterest",
   sharesOutstanding: "OrdinarySharesNumber", dividenden: "CashDividendsPaid", abschreibung: "ReconciledDepreciation",
 };
 const RD_TTM = ["revenue", "netIncome", "operatingIncome", "ebit", "fcf"];
@@ -60,7 +61,7 @@ function bilanzAdresse(symbol) {
 }
 
 async function ladeBilanz(symbol) {
-  const key = "bilanz." + symbol, da = Cache.get(key, 24 * 3600 * 1000);
+  const key = "bilanz2." + symbol, da = Cache.get(key, 24 * 3600 * 1000);
   if (da) return da === "none" ? null : da;
   const b = leseBilanz(await fetchJson(bilanzAdresse(symbol), d => d && d.timeseries));
   Cache.set(key, b || "none");
@@ -83,7 +84,7 @@ function rdBoersenwert(b, kurs, fx) {
   if (!(n > 0) || !(kurs > 0) || !(fx > 0)) return null;
   const mw = n * kurs, ebitda = (b.ttm.ebit ?? w("ebit")) + (w("abschreibung") || NaN);
   if (b.evEbitda * ebitda > 0) {                 // gilt auch, wenn beide negativ sind
-    const ev = mw / fx + (w("totalDebt") || 0) - (w("cash") || 0), v = ev / (b.evEbitda * ebitda);
+    const ev = mw / fx + (w("totalDebt") || 0) + (w("minderheiten") || 0) - (w("liquide") ?? w("cash") ?? 0), v = ev / (b.evEbitda * ebitda);
     return v > 0.55 && v < 1.75 ? mw : null;
   }
   if (!rdFinanz(b) && b.evEbitda != null) return null;
@@ -107,10 +108,13 @@ function rdKennzahlen(b, kurs, kursWaehrung, fx) {
   const e = rdEintrag(b, kurs, kursWaehrung, fx), s = e.sec, t = b.ttm;
   const mw = e.markt.marketCap, mwB = mw && fx ? mw / fx : null;
   const teil = (a, c) => (a != null && c > 0) ? a / c : null;
+  /* Der Gewinn entsteht ueber das Jahr, also mit dem mittleren Eigenkapital. */
+  const j = Math.max(...Object.keys(b.reihen.totalAssets).map(Number)), ekAlt = (b.reihen.equity || {})[j - 1];
+  const ekMittel = s.equity > 0 && ekAlt > 0 ? (s.equity + ekAlt) / 2 : s.equity;
   const jahre = Object.keys(b.reihen.revenue || {}).map(Number).sort((a, c) => c - a);
   const um = t.revenue ?? s.revenue, ni = t.netIncome ?? s.netIncome, fcf = t.fcf ?? s.fcf;
   return {
-    opMargin: teil(t.operatingIncome ?? s.operatingIncome, um), profitMargin: teil(ni, um), roe: teil(ni, s.equity),
+    opMargin: teil(t.operatingIncome ?? s.operatingIncome, um), profitMargin: teil(ni, um), roe: teil(ni, ekMittel),
     debtToEquity: s.equity > 0 && s.totalDebt != null ? 100 * s.totalDebt / s.equity : null,
     fcf: fcf != null && fx ? fcf * fx : null, trailingPE: ni > 0 ? teil(mwB, ni) : null, forwardPE: null,
     divYield: s.dividenden != null && mwB ? Math.abs(s.dividenden) / mwB : null,
@@ -146,10 +150,11 @@ function rdUrteil(k, v) {
  * @param ein.eintrag Bilanz (rdEintrag oder fundamentals.json), sonst null
  * @param ein.fund    Kennzahlen, sonst null
  * @param ein.rf      Zins der Kurswaehrung;  ein.rfBilanz: der Bilanzwaehrung, null wenn unbekannt
+ * @param ein.kurz    Geldmarktzins je Monat (cpKurzzins), darf fehlen
  * @param ein.typ     EQUITY, ETF, MUTUALFUND, INDEX, CURRENCY, CRYPTOCURRENCY, FUTURE
  */
 function rundum(ein) {
-  const { lang, bench, eintrag, fund, rf, rfBilanz, typ } = ein;
+  const { lang, bench, eintrag, fund, rf, rfBilanz, typ, kurz } = ein;
   const c = lang.c, kurs = c[c.length - 1], M = [];
   const pz = (v, d = 0) => (v * 100).toFixed(d).replace(".", ",") + " %", zz = (v, d = 1) => v.toFixed(d).replace(".", ",");
   const da = v => v != null && isFinite(v);
@@ -164,11 +169,11 @@ function rundum(ein) {
     const j0 = Math.max(0, ...Object.keys(ser.totalAssets || {}).map(Number));
     const w = (k, i = 0) => (ser[k] || {})[String(j0 - i)];
     const ebit = s.ebit ?? s.operatingIncome;
-    const schuld = s.totalDebt ?? s.longTermDebt, netto = schuld != null ? schuld - (s.cash || 0) : null;
+    const netto = schuldenBilanz(eintrag).netto;
 
     const minus = f.verlust || (f.trailingPE == null && s.netIncome < 0);
     dazu("Bewertung", "KGV", minus ? 0 : f.trailingPE, v => minus ? "Verlust" : zz(v), minus ? -1 : rdUrteil("kgv", f.trailingPE), "Kurs je Euro Jahresgewinn. Günstig bis 15, teuer ab 30.");
-    const eve = !fin && mwB && ebit > 0 && netto != null ? (mwB + netto) / ebit : null;
+    const eve = !fin && mwB && ebit > 0 && netto != null ? (mwB + netto + (s.minderheiten || 0)) / ebit : null;
     dazu("Bewertung", "EV/EBIT", eve, zz, rdUrteil("evebit", eve), "Unternehmenswert samt Schulden je Euro Betriebsgewinn. Letztes Geschäftsjahr. Günstig bis 12, teuer ab 25.");
     const kbv = mwB && s.equity > 0 ? mwB / s.equity : f.pbRatio;
     dazu("Bewertung", "KBV", kbv, zz, rdUrteil("kbv", kbv), "Börsenwert je Euro Eigenkapital. Günstig bis 1,5, teuer ab 5. Bei Software und Marken wenig aussagekräftig.");
@@ -216,7 +221,7 @@ function rundum(ein) {
   dazu("Trend", "Momentum 12-1", m12, v => (v > 0 ? "+" : "") + pz(v), rdUrteil("mom", m12), "Rendite der letzten zwölf Monate ohne den jüngsten.");
   dazu("Trend", "Gegen den Vergleichsindex", mo.relativ, v => (v > 0 ? "+" : "") + pz(v), rdUrteil("rel", mo.relativ), "Dasselbe Fenster, abzüglich des Vergleichsindex.");
 
-  const ri = cpRisiko(lang, bench), cm = cpCapm(lang, bench, rf);
+  const ri = cpRisiko(lang, bench), cm = cpCapm(lang, bench, rf, kurz);
   dazu("Risiko", "Schwankung", ri.volaKurz, v => pz(v), rdUrteil("vola", ri.volaKurz), "Im letzten Jahr, aufs Jahr gerechnet. Ruhig bis 22 %, heftig ab 40 %.");
   const tief = ri.drawdown && ri.drawdown.tiefe;
   dazu("Risiko", "Größter Rückgang", tief, v => pz(v), rdUrteil("dd", tief), `Vom Hoch zum Tief in ${zz((lang.t[lang.t.length - 1] - lang.t[0]) / 31557600000, 0)} Jahren.`);
@@ -242,7 +247,7 @@ function rdFonds(lang, welt) {
     const i = t.findIndex(x => x >= ziel), r = k[ende] / k[i];
     return Math.pow(r, 1 / jahre) - 1;
   };
-  const p = welt ? cpPaare(cpMonatsende(t, k), cpMonatsende(welt.t, cpKurse(welt))) : null;
+  const p = welt ? cpPaare(cpMonate(lang), cpMonate(welt)) : null;
   const diff = p && p.a.length >= 24 ? p.a.map((x, i) => x - p.b[i]) : null;
   const i1 = Math.max(0, ende - 252);
   return { r1: seit(1), r3: seit(3), r5: seit(5), abweichung: diff ? cpStd(diff) * Math.sqrt(12) : null,
@@ -292,10 +297,9 @@ async function rdLade(item) {
     /* Nicht ueber loadFundamentals: das holte die Kurse ein zweites Mal, und die
        freie Quelle laesst nur wenige Abrufe je Minute zu. */
     if (!fund) { const b = await ladeBilanz(item.s).catch(() => null); if (b) fund = rdKennzahlen(b, kurs, w, await rdFx(b.waehrung, w)); }
-    const bw = eintrag && eintrag.sec && eintrag.sec.waehrung;
-    if (bw === "EUR" || bw === "USD") rfBilanz = (await cpRfFuer(bw)).wert;
+    rfBilanz = await cpRfBilanz(eintrag);
   }
-  const erg = rundum({ lang, bench: bench.reihe, eintrag, fund, rf: rf.wert, rfBilanz, typ });
+  const erg = rundum({ lang, bench: bench.reihe, eintrag, fund, rf: rf.wert, rfBilanz, typ, kurz: rf.kurz });
   erg.index = bench.name;
   if (typ === "ETF" || typ === "MUTUALFUND") erg.fonds = rdFonds(lang, bench.reihe);
   return erg;

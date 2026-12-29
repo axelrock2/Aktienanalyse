@@ -16,8 +16,7 @@ const AK_CONFIG = {
   risiko: {
     /** Handelstage je Jahr - der Faktor, mit dem annualisiert wird. */
     handelstage: 252,
-    /** Fenster der Volatilitaet in Handelstagen. */
-    fensterKurz: 252,
+    /** Langes Fenster der Volatilitaet in Handelstagen; das kurze ist ein Jahr. */
     fensterLang: 756,
     /** Ab dieser Korrelation zur Benchmark gilt ein Titel als wenig eigenstaendig. */
     korrelationHoch: 0.75,
@@ -129,7 +128,6 @@ const AK_CONFIG = {
         eingetragene Schwelle "groesster Tagesgewinn ueber 10 Prozent" hat auf
         keinem einzigen Titel ausgeloest - sie waere eine Zeile gewesen, die nie
         etwas tut. */
-    schiefeFenster: 252,
     schiefeSchwelle: 0.8,
     volaSchwelle: 0.35,
     /** Ein Kurssprung ab dieser Groesse in Tagesspannen gilt als auffaellig.

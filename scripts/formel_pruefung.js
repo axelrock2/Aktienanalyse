@@ -52,6 +52,13 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     currentLiabilities: ser(200, 200, 200), sharesOutstanding: ser(10, 10, 10) } } });
   pruef("Bruttogewinn von 2009 wird nicht mit Umsatz von 2025 verglichen (8 statt 9 Kriterien)", pio.piotroskiMax === 8);
 
+  { const mitSchuld = s => M.computeScores({ sec: { ...bilanz, sic: "7372", _series: { netIncome: ser(100, 80, 70), cashFlowOps: ser(150, 100, 90), totalAssets: ser(1000, 500, 900),
+      revenue: ser(900, 800, 700), currentAssets: ser(400, 300, 200), currentLiabilities: ser(200, 200, 200), sharesOutstanding: ser(10, 10, 10), longTermDebt: s } } }).piotroski;
+    const ohne = mitSchuld(undefined);
+    pruef("schuldenfrei gilt als bestanden", mitSchuld(ser(0, 0, 0)) === ohne + 1);
+    /* 100/750 gegen 90/700: auf Jahresende gerechnet (100/1000 gegen 90/500) saehe es wie ein Abbau aus. */
+    pruef("Verschuldung auf die mittlere Bilanzsumme bezogen", mitSchuld(ser(100, 90, 90)) === ohne); }
+
   console.log("DCF");
   const je = {}; for (let w = 10; w <= 32; w++) je[(w / 2).toFixed(1)] = { je_anteil: 1000 / (w / 2) };
   const firma = { sec: { waehrung: "USD", longTermDebt: 0 }, markt: { marketCap: 100e6, kursWaehrung: "USD" },
@@ -65,12 +72,80 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   let s = 7; const w = () => (s = (s * 16807) % 2147483647) / 2147483647 - 0.5;
   const kurs = [100], ber = [80]; for (let i = 1; i < 1500; i++) { const r = w() * 0.02; kurs.push(kurs[i - 1] * (1 + r)); ber.push(ber[i - 1] * (1 + r + 0.0001)); }
   const titel = reihe(kurs, ber), markt = reihe(kurs);
+  for (const x of [titel, markt]) x.t = x.t.map(t => t - 1461 * TAG);      // Kurse aus der Zukunft zaehlen nicht
   const cm = M.cpCapm(titel, markt, 0.03);
+  pruef("Eigenkapitalkosten = Zins + (0,67 · Beta + 0,33) · 5,5 %", nah(cm.ekKosten, 0.03 + (0.67 * cm.beta + 0.33) * 0.055));
   pruef("Ausschuettungen erscheinen als Alpha gegen einen Index ohne sie", cm.alphaJahr > 0.015 && nah(cm.beta, 1, 0.02));
   const heute = Date.UTC(2026, 11, 29);
   pruef("der laufende Monat zaehlt nicht", ![...M.cpMonatsende([heute - 40 * TAG, heute], [1, 2], heute).keys()].includes("2026-12"));
   const rk = M.dsRisk(titel, 0.03, null, null);
   pruef("CVaR ist mindestens so schlecht wie VaR", rk.cvar95 <= rk.var95 && rk.var95 < 0);
+
+  console.log("Kalender, Zinsen und Luecken");
+  pruef("23 Uhr Weltzeit ist in Sydney schon der naechste Tag", M.boersenTag(Date.UTC(2026, 0, 31, 23), "Australia/Sydney") === "2026-02-01" && M.boersenTag(Date.UTC(2026, 0, 31, 23)) === "2026-01-31");
+  { const mt = n => Array.from({ length: n }, (_, i) => Date.UTC(2021, i, 28)), mk = f => { const t = mt(61); const p = [100]; for (let i = 1; i < 61; i++) p.push(p[i - 1] * (1 + f(i))); return { meta: { currency: "USD" }, t, c: p, a: p, h: p, l: p, o: p, v: p }; };
+    const kurz = new Map(mt(61).map((t, i) => [new Date(t).toISOString().slice(0, 7), i < 31 ? 0 : 0.06]));
+    const sicher = mk(i => (i < 31 ? 0 : 0.06) / 12 + (i % 2 ? 0.02 : -0.02)), idx = mk(i => (i < 31 ? 0 : 0.06) / 12 + (i % 2 ? 0.02 : -0.02));
+    const mitHist = M.cpCapm(sicher, idx, 0.06, kurz), ohne = M.cpCapm(sicher, idx, 0.06);
+    pruef("Rendite gleich Geldmarkt plus Rauschen: Sharpe 0 mit dem Zins jedes Monats, negativ mit dem heutigen", Math.abs(mitHist.sharpe) < 1e-9 && ohne.sharpe < -0.2);
+    pruef("am Rand gilt der naechstliegende Zins", M.cpZinsIm(kurz, "2030-01", 9) === 0.06 && M.cpZinsIm(kurz, "2001-01", 9) === 0 && M.cpZinsIm(null, "2001-01", 9) === 9);
+    const A = new Map([["2025-01", 100], ["2025-02", 110], ["2025-04", 121], ["2025-05", 133.1]]);
+    const pp = M.cpPaare(A, A);
+    pruef("fehlt ein Monat, entsteht keine Zweimonatsrendite", pp.a.length === 2 && nah(pp.a[1], 0.1));
+  }
+  pruef("Schwankung ueber drei Jahre nur mit genug Tagen", M.cpVola(kurs.slice(0, 200), 756) === null && M.cpVola(kurs.slice(0, 600), 756) > 0);
+  { const tage = Array.from({ length: 800 }, (_, i) => 100 * 1.001 ** i), k = reihe(tage, null, { instrumentType: "CRYPTOCURRENCY" });
+    pruef("Krypto: zwoelf Monate sind 365 Kerzen, nicht 252", nah(M.cpMomentum(k, null).fenster.find(f => f.monate === 12).rendite, 1.001 ** (365 - Math.round(365 / 12)) - 1, 1e-9));
+    const bm = reihe(tage.filter((_, i) => i % 2 === 0)); bm.t = k.t.filter((_, i) => i % 2 === 0);
+    pruef("Vergleich nach Datum, auch wenn der Index weniger Handelstage hat", Math.abs(M.cpMomentum(k, bm).relativ) < 0.002); }
+  pruef("RSI ohne jede Bewegung ist 50", M.rsi14(Array(40).fill(10)) === 50 || M.rsi14(Array(40).fill(10)).at?.(-1) === 50);
+  { const z = Array.from({ length: 20 }, (_, i) => i + 1), b = M.dsBoll(z);
+    pruef("Bollinger teilt durch n: Band 10,5 ± 2 · 5,766", nah(b.up, 10.5 + 2 * Math.sqrt(33.25))); }
+  pruef("Seoul und Sao Paulo sind Schwellenlaender, Toronto ist Nordamerika", M.cpRegionWahl("005930.KS") === "EM" && M.cpRegionWahl("VALE3.SA") === "EM" && M.cpRegionWahl("RY.TO") === "NA" && M.cpRegionWahl("BHP.AX") === "AP");
+
+  console.log("Schulden");
+  { const e = { fx: 0.5, markt: { totalDebt: 100, netCash: -40 }, sec: { waehrung: "EUR", longTermDebt: 7, cash: 3 } };
+    pruef("Marktangabe hat Vorrang und wird in Bilanzwaehrung gerechnet", M.schuldenBilanz(e).schuld === 200 && M.schuldenBilanz(e).netto === 80);
+    pruef("Mietvertraege zaehlen nicht doppelt", M.schuldenBilanz({ ...e, sec: { ...e.sec, miete: 50 } }).netto === 30);
+    pruef("fehlende Marktangabe ist nicht null Schulden", M.schuldenBilanz({ fx: 1, markt: { totalDebt: null, netCash: null }, sec: { longTermDebt: 7, cash: 3 } }).schuld === 7);
+    pruef("ohne Marktangabe gilt die Bilanz", M.schuldenBilanz({ sec: { longTermDebt: 7, cash: 3 } }).netto === 4); }
+
+  console.log("Depotvergleich");
+  { const n = 400, c0 = Array.from({ length: n }, (_, i) => 100 * 1.0002 ** i), a0 = Array.from({ length: n }, (_, i) => 100 * 1.0004 ** i);
+    const idx = { ...reihe(a0) }, dv = { ...reihe(c0, a0) };          // gleiche Gesamtrendite, einmal ausgeschuettet
+    const s = M.depotSeries([{ sym: "D", shares: 10, avg: c0[50], since: new Date(dv.t[50]).toISOString().slice(0, 10) }], new Map([["D", dv]]), idx, () => 1);
+    pruef("ausgeschuettet oder einbehalten: gleiche Gesamtrendite, gleicher Endwert", Math.abs(s.compare.depotEnd / s.compare.benchEnd - 1) < 1e-9);
+    const zu = M.depotSeries([{ sym: "D", shares: 10, avg: c0[50] * 1.1, since: new Date(dv.t[50]).toISOString().slice(0, 10) }], new Map([["D", dv]]), idx, () => 1);
+    pruef("wer 10 % ueber Kurs kaufte, liegt um 1/1,1 zurueck", nah(zu.compare.depotEnd / zu.compare.benchEnd, 1 / 1.1)); }
+
+  console.log("Excel-Modell");
+  { M.Fundamentals.data = { MCD: { fx: 1, markt: { marketCap: 200e9, kursWaehrung: "USD", totalDebt: 54e9, netCash: -53e9 }, sec: { waehrung: "USD", sharesOutstanding: 1661e6, miete: 14e9, cashFlowOps: 10e9, capex: 3e9 },
+      dcf: { je_wacc: { "9.0": {} }, basis_fcf_mio: 8000, wachstum_phase1: 5, wachstum_phase2: 2.5, beta: 0.5, stichtag: "2025-12-31" } } };
+    const x = M.vxCollect({ s: "MCD", n: "M" }, reihe([280, 285.7]), null, { price: 285.7142857 }, 0.05);
+    pruef("Aktienzahl aus Boersenwert und Kurs, nicht mit zurueckgekauften Aktien", Math.abs(x.shares - 700) < 0.01);
+    pruef("Tabelle rechnet mit den Annahmen der Seite", x.fcf0 === 8000 && x.g1 === 0.05 && x.netDebt === 39000 && x.debtM === 40000 && nah(x.beta, 0.665)); }
+  { /* Mappe ohne Bibliothek bauen und die Formeln selbst ausrechnen. */
+    const blaetter = {};
+    class Blatt { constructor(n) { this.n = n; this.z = {}; return new Proxy(this, { get: (t, k) => k in t ? t[k] : k === "getCell" ? a => (t.z[a] ||= {}) : typeof k === "string" && /^get/.test(k) ? () => ({}) : typeof k === "symbol" ? undefined : () => ({}), set: (t, k, v) => (t[k] = v, true) }); } }
+    class Workbook { addWorksheet(n) { return blaetter[n] = new Blatt(n); } }
+    const wert = (blatt, zelle) => { const v = (blaetter[blatt].z[zelle] || {}).value; return v && v.formula ? rechne(blatt, v.formula) : v ?? 0; };
+    const spalten = "ABCDEFGHIJK";
+    const rechne = (blatt, f) => { const js = f.replace(/\$/g, "")
+        .replace(/(?:([A-Za-zäöü]+)!)?([A-K])(\d+):([A-K])(\d+)/g, (_, b, s1, r1, s2) => spalten.slice(spalten.indexOf(s1), spalten.indexOf(s2) + 1).split("").map(s => `(${b || blatt}!${s}${r1})`).join(","))
+        .replace(/(?:([A-Za-zäöü]+)!)?\b([A-K])(\d+)\b/g, (_, b, s, r) => `W("${b || blatt}","${s}${r}")`)
+        .replace(/\^/g, "**").replace(/<>/g, "!=").replace(/([^<>!=])=([^=])/g, "$1==$2")
+        .replace(/\bIFERROR\(/g, "E(").replace(/\bIF\(/g, "I(").replace(/\bSUM\(/g, "S(").replace(/\bMAX\(/g, "Math.max(").replace(/\bMIN\(/g, "Math.min(");
+      return Function("W", "I", "E", "S", `return ${js}`)(wert, (b, x, y) => b ? x : y, (x, y) => typeof x === "number" && !isFinite(x) ? y : x, (...a) => a.reduce((x, y) => x + y, 0)); };
+    for (const v of [0, 0.75, 1.3]) {
+      M.buildValuationWorkbook({ Workbook }, { sym: "T", name: "T", currency: "USD", price: 50, fcf0: 100, shares: 20, netDebt: 150, marketCapM: 1000, debtM: 250, beta: 1.2,
+        riskFree: 0.04, mrp: 0.055, costDebt: 0.055, taxRate: 0.25, g1: 0.08, g2: 0.04, gt: 0.02, vergangen: v });
+      const w = (1000 * (0.04 + 1.2 * 0.055) + 250 * 0.055 * 0.75) / 1250;
+      let ev = 0, f = 100;                                  // in Tagen aufsummiert, ohne die Formel des Modells
+      for (let j = 1; j <= 10; j++) { f *= j <= 5 ? 1.08 : 1.04; const T = 1000; for (let i = 0; i < T; i++) { const t = j - 1 + (i + .5) / T; if (t > v) ev += f / T / (1 + w) ** (t - v); } }
+      ev += f * 1.02 / (w - 0.02) / (1 + w) ** (9.5 - v);
+      const x = wert("DCF", "B20"), soll = (ev - 150) / 20;
+      pruef(`${v} Jahre nach Stichtag: DCF ${x.toFixed(2)}, Tag fuer Tag gerechnet ${soll.toFixed(2)}, Mittelzelle gleich`, Math.abs(x / soll - 1) < 0.002 && nah(x, wert("Sensitivität", "E8"), 1e-6));
+    } }
 
   console.log("Rundum-Blick");
   const ts = (typ, werte, waehrung = "EUR") => ({ meta: { type: [typ] }, [typ]: werte.map(([d, v]) => ({ asOfDate: d, currencyCode: waehrung, reportedValue: { raw: v } })) });

@@ -11,20 +11,22 @@ Zwei Dinge, die der Browser nicht selbst holen kann:
    der Kursbewegung eines Titels erklaeren bekannte Faktoren - und bleibt
    danach noch etwas uebrig?
 
-2. Ein Zinssatz in Euro. Yahoo fuehrt keine Bundesanleihe; das Cockpit rechnet
-   deshalb bisher auch fuer Euro-Titel mit dem US-Zins und sagt das dazu. Die
-   EZB stellt die Reihe bereit, ebenfalls ohne CORS-Kopf.
+2. Zinsen je Waehrung, von der EZB und der FRED, ebenfalls ohne CORS-Kopf:
+   die Rendite langer Staatsanleihen von heute und der Geldmarktzins Monat fuer
+   Monat. Wozu es beide braucht, steht bei ZINSEN.
 
 Aufruf:
     python3 scripts/build_faktoren.py
 """
 
+import csv
 import io
 import json
 import os
 import time
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIEL = os.path.join(WURZEL, "data", "faktoren.json")
@@ -59,6 +61,20 @@ REGIONEN = {
         "fuenf": "Asia_Pacific_ex_Japan_5_Factors_CSV.zip",
         "momentum": "Asia_Pacific_ex_Japan_MOM_Factor_CSV.zip",
     },
+    # Korea, Taiwan, China, Indien, Brasilien, Suedafrika ... stehen bei French
+    # hier und NICHT unter Asien-Pazifik.
+    "EM": {
+        "name": "Schwellenländer",
+        "quelle": "Kenneth R. French Data Library, Bloomberg",
+        "fuenf": "Emerging_5_Factors_CSV.zip",
+        "momentum": "Emerging_MOM_Factor_CSV.zip",
+    },
+    "NA": {
+        "name": "Nordamerika",
+        "quelle": "Kenneth R. French Data Library, Bloomberg",
+        "fuenf": "North_America_5_Factors_CSV.zip",
+        "momentum": "North_America_Mom_Factor_CSV.zip",
+    },
 }
 
 # So viele Monate werden ausgeliefert. 240 reichen fuer jedes Fenster, das das
@@ -67,16 +83,37 @@ MONATE = 240
 # In den Dateien steht -99.99 fuer "kein Wert".
 FEHLT = -99.0
 
-# Nur der Euro-Zins. Fuer den Dollarraum liefert ^TNX ueber die ohnehin
-# genutzte Kursquelle einen aktuellen Tageswert - eine Monatsreihe der EZB
-# waere dort ein Rueckschritt. Die EZB fuehrt die US-Reihe unter diesem
-# Schluessel ohnehin nicht (geprueft: HTTP 404).
+# Je Waehrung zwei Zinsen fuer zwei Fragen:
+#   lang  Rendite zehnjaehriger Staatsanleihen heute - fuer Kapitalkosten (Ausblick)
+#   kurz  Geldmarktzins Monat fuer Monat - fuer Alpha und Sharpe (Rueckblick).
+#         Mit dem heutigen Zins ueber fuenf Jahre gerechnet, galten auch fuer
+#         Monate nahe der Nullzinsen drei Prozent.
+# Der lange Dollarzins fehlt absichtlich: ^TNX liefert ihn taeglich.
+EZB = "https://data-api.ecb.europa.eu/service/data/%s?format=csvdata&lastNObservations=%d"
+FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s&fq=Monthly&fam=avg"
+KURZ_MONATE = 72
+
+
+def _oecd(land, name):
+    return {"name": "10-jährige Staatsanleihe " + name,
+            "lang": FRED % ("IRLTLT01%sM156N" % land), "kurz": FRED % ("IR3TIB01%sM156N" % land),
+            "quelle": "OECD über FRED"}
+
+
 ZINSEN = {
     "EUR": {
-        "name": "10-jährige Bundesanleihe",
-        "url": "https://data-api.ecb.europa.eu/service/data/IRS/M.DE.L.L40.CI.0000.EUR.N.Z"
-               "?format=csvdata&lastNObservations=1",
+        "name": "10-jährige Bundesanleihe", "quelle": "EZB Data Portal",
+        "lang": EZB % ("IRS/M.DE.L.L40.CI.0000.EUR.N.Z", 1),
+        "kurz": EZB % ("FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA", KURZ_MONATE),
     },
+    "USD": {"name": "10-jährige US-Staatsanleihe", "quelle": "Federal Reserve über FRED",
+            "lang": FRED % "GS10", "kurz": FRED % "TB3MS"},
+    # Die OECD-Reihe fuer den britischen Geldmarkt endet Anfang 2026; SONIA laeuft weiter.
+    "GBP": {**_oecd("GB", "Großbritannien"), "kurz": FRED % "IUDSOIA"},
+    "JPY": _oecd("JP", "Japan"), "CHF": _oecd("CH", "Schweiz"), "CAD": _oecd("CA", "Kanada"),
+    "AUD": _oecd("AU", "Australien"), "NZD": _oecd("NZ", "Neuseeland"),
+    "SEK": _oecd("SE", "Schweden"), "NOK": _oecd("NO", "Norwegen"), "DKK": _oecd("DK", "Dänemark"),
+    "KRW": _oecd("KR", "Südkorea"), "ZAR": _oecd("ZA", "Südafrika"), "PLN": _oecd("PL", "Polen"),
 }
 
 
@@ -193,27 +230,43 @@ def region(schluessel, cfg):
     }
 
 
-def zins(cfg):
-    roh = hole(cfg["url"], versuche=2)
+def zinsreihe(url):
+    """[(JJJJ-MM, Zins als Anteil)] aus einer CSV-Datei der EZB oder der FRED."""
+    roh = hole(url, versuche=2)
     if not roh:
-        return None
-    zeilen = roh.decode("utf-8", "replace").splitlines()
+        return []
+    zeilen = list(csv.reader(io.StringIO(roh.decode("utf-8", "replace"))))
     if len(zeilen) < 2:
-        return None
-    kopf = [c.strip() for c in zeilen[0].split(",")]
-    try:
-        iz, iw = kopf.index("TIME_PERIOD"), kopf.index("OBS_VALUE")
-    except ValueError:
-        return None
-    letzte = [c.strip() for c in zeilen[-1].split(",")]
-    try:
-        wert = float(letzte[iw])
-    except (ValueError, IndexError):
-        return None
-    if not (0 <= wert < 25):
-        return None
-    return {"name": cfg["name"], "wert": round(wert / 100, 5),
-            "stand": letzte[iz], "quelle": "EZB Data Portal"}
+        return []
+    kopf = [c.strip() for c in zeilen[0]]
+    iz, iw = ((kopf.index("TIME_PERIOD"), kopf.index("OBS_VALUE"))
+              if "TIME_PERIOD" in kopf and "OBS_VALUE" in kopf else (0, 1))
+    aus = []
+    for z in zeilen[1:]:
+        try:
+            wert = float(z[iw])
+        except (ValueError, IndexError):
+            continue                       # FRED schreibt fuer Luecken einen Punkt
+        if -5 <= wert < 40:
+            aus.append((z[iz][:7], round(wert / 100, 5)))
+    return aus
+
+
+def alter_monate(monat):
+    h = time.gmtime()
+    return (h.tm_year - int(monat[:4])) * 12 + h.tm_mon - int(monat[5:7])
+
+
+def zins(cfg):
+    lang, kurz = zinsreihe(cfg["lang"]), zinsreihe(cfg["kurz"])[-KURZ_MONATE:]
+    aus = {"name": cfg["name"], "quelle": cfg["quelle"]}
+    # Eine eingestellte Reihe bleibt einfach stehen. Ein Zins von vor zwei Jahren
+    # ist kein heutiger - dann lieber keiner.
+    if lang and alter_monate(lang[-1][0]) <= 6:
+        aus.update(wert=lang[-1][1], stand=lang[-1][0])
+    if len(kurz) >= 36 and alter_monate(kurz[-1][0]) <= 6:
+        aus["kurz"] = {"monate": [m for m, _ in kurz], "werte": [w for _, w in kurz]}
+    return aus if "wert" in aus or "kurz" in aus else None
 
 
 def main():
@@ -226,13 +279,32 @@ def main():
 
     print("\nZinsen holen …")
     zinsen = {}
-    for w, cfg in ZINSEN.items():
-        z = zins(cfg)
+    try:
+        with open(ZIEL, encoding="utf-8") as fh:
+            alt = json.load(fh)
+    except Exception:
+        alt = {}
+    with ThreadPoolExecutor(4) as pool:
+        neu = dict(zip(ZINSEN, pool.map(zins, ZINSEN.values())))
+    for w in ZINSEN:
+        z = neu[w] or {}
+        # Ausfall einer Quelle: den letzten Stand behalten, solange er taugt.
+        a = (alt.get("zinsen") or {}).get(w) or {}
+        if "wert" not in z and "wert" in a and alter_monate(a["stand"]) <= 6:
+            z = {**a, **z}
+        if "kurz" not in z and a.get("kurz") and alter_monate(a["kurz"]["monate"][-1]) <= 6:
+            z = {**a, **z}
         if z:
             zinsen[w] = z
-            print(f"  {w}: {z['wert'] * 100:.2f} % ({z['name']}, Stand {z['stand']})")
+            k = z.get("kurz")
+            print(f"  {w}: lang {z.get('wert', float('nan')) * 100:.2f} % ({z.get('stand', '–')}), "
+                  + (f"Geldmarkt {k['monate'][0]} bis {k['monate'][-1]}, zuletzt {k['werte'][-1] * 100:.2f} %" if k else "kein Geldmarkt"))
         else:
             print(f"  {w}: nicht erreichbar")
+    for k, r in (alt.get("regionen") or {}).items():
+        if k in REGIONEN and k not in regionen:
+            regionen[k] = r
+            print(f"  {k}: letzter Stand {r['bis']} behalten")
 
     if not regionen:
         print("\nKeine Faktordaten - bestehende Datei bleibt unveraendert.")
