@@ -2,7 +2,13 @@ name: Nachrichten aktualisieren
 
 on:
   schedule:
-    - cron: "15 * * * *"    # stuendlich zur 15. Minute (UTC)
+    # GitHub laesst geplante Laeufe unter Last aus: Von stuendlich bestellten kamen im
+    # Dezember 2026 nur drei bis vier am Tag. Mehr Termine geben mehr Gelegenheiten.
+    - cron: "7,22,37,52 * * * *"
+  # Startet ausserdem nach den taeglichen Laeufen mit.
+  workflow_run:
+    workflows: ["Top Mover aktualisieren", "Chancenraum aktualisieren", "Fundamentaldaten aktualisieren"]
+    types: [completed]
   workflow_dispatch: {}      # manueller Start ueber den Actions-Tab
 
 permissions:

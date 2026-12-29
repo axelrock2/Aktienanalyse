@@ -12,7 +12,7 @@ gehostet kostenlos über GitHub Pages, ohne Server und ohne Konto.
 - Chart mit GD 50/200, Kennzahlenübersicht, Ampellogik
 - Robuste Datenladung: mehrere Datenwege mit automatischem Failover, Wiederholversuchen und Zwischenspeicher
 - **Analyse-Dossier** je Titel: 16-Phasen-Bericht mit echten Risikometriken (Sharpe, Sortino, VaR/CVaR, Beta, Max Drawdown), Faktor-Scores, Analystenkonsens, Katalysatoren und Schlagzeilen – jede Sektion transparent als *berechnet*, *abgerufen* oder *selbst zu beurteilen* gekennzeichnet, druckbar als PDF
-- **Newsfeed „Markt & Wirtschaft"**: stündlich per GitHub Action serverseitig aus RSS-Feeds gesammelt (keine CORS-Proxys, unabhängig von der Kursquelle), mit Kategoriefiltern und automatischem Abgleich gegen die eigene Watchlist
+- **Newsfeed „Markt & Wirtschaft"**: mehrmals täglich per GitHub Action serverseitig aus RSS-Feeds gesammelt (keine CORS-Proxys, unabhängig von der Kursquelle), mit Kategoriefiltern und automatischem Abgleich gegen die eigene Watchlist
 - **Depot** auf Positionsbasis (Anteile + Ø-Einstandskurs, mit Live-Vorschau, Plausibilitätswarnung und Bearbeiten-Funktion) mit Wertkurve gegen den Welt-Index (gleiche Zahlungsströme), Ringdiagramm nach Position/Sektor/Land/Währung, Zonenstatus je Position sowie Export und Import als Sicherungsdatei – rein lokal, nie im Repository
 - **Zonenband auf jeder Übersichtskarte**: Stop, Einstiegszone, Kurs und Zielbereich auf einen Blick, plus Abstand zur Zonenbasis und bis Ziel 1 – ohne zusätzlichen Ladevorgang
 - **Aktualisieren-Knopf, Altersanzeige und optionaler Auto-Takt** (5/15/30 Min, nur bei sichtbarem Tab)
@@ -58,7 +58,7 @@ Insider- und Institutionenanteil).
 Bewusst **ohne** das Extra `[fetchers]`: Das zöge curl_cffi und eine komplette
 Browser-Engine nach. Beide Quellen antworten auf gewöhnliche Anfragen, der
 Abruf läuft über die Standardbibliothek – das hält die tägliche Action leicht.
-| Nachrichten | RSS, stündlich per GitHub Action | Unabhängig von der Kursquelle. |
+| Nachrichten | RSS, mehrmals täglich per GitHub Action (GitHub lässt viele Termine aus) | Unabhängig von der Kursquelle. |
 
 **Zwischenwege für Kursdaten.** Die Liste steht in `app.js` unter `PROXIES`, der
 erste erfolgreiche wird für die Sitzung gemerkt. Solche Gratisdienste
