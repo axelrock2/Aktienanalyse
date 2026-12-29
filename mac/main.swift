@@ -6,6 +6,7 @@
 // sprechen. Beides ist auf feste Adressen begrenzt.
 import Cocoa
 import WebKit
+import UserNotifications
 
 let start = URL(string: ProcessInfo.processInfo.environment["COCKPIT_URL"] ?? "https://axelrock2.github.io/Aktienanalyse/")!
 let grund = NSColor(srgbRed: 0x15/255, green: 0x19/255, blue: 0x20/255, alpha: 1)
@@ -63,7 +64,28 @@ final class Bruecke: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+/// Kursmarken als Mitteilung. Die Seite entscheidet, wann; hier wird nur angezeigt.
+final class Melder: NSObject, WKScriptMessageHandlerWithReply {
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler antwort: @escaping (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, eigene(m.frameInfo.request.url), let d = m.body as? [String: String]
+        else { return antwort(nil, "Nicht erlaubt") }
+        let z = UNUserNotificationCenter.current()
+        z.requestAuthorization(options: [.alert, .sound]) { ja, _ in
+            if ja, let titel = d["titel"], let text = d["text"] {
+                let i = UNMutableNotificationContent()
+                i.title = String(titel.prefix(80)); i.body = String(text.prefix(200)); i.sound = .default
+                i.userInfo = ["sym": d["sym"] ?? ""]
+                z.add(UNNotificationRequest(identifier: UUID().uuidString, content: i, trigger: nil))
+            }
+            DispatchQueue.main.async { antwort(ja, nil) }
+        }
+    }
+}
+
+final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UNUserNotificationCenterDelegate {
+    /// Haelt den Takt auch bei verdecktem Fenster; der Mac darf trotzdem schlafen.
+    let wach = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Kursmarken pruefen")
     var fenster: NSWindow!
     var web: WKWebView!
     var neuVersuch: Timer?
@@ -71,8 +93,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func applicationDidFinishLaunching(_ n: Notification) {
         let k = WKWebViewConfiguration()
         k.userContentController.addScriptMessageHandler(Bruecke(), contentWorld: .page, name: "netz")
+        k.userContentController.addScriptMessageHandler(Melder(), contentWorld: .page, name: "melden")
+        k.preferences.inactiveSchedulingPolicy = .none
+        UNUserNotificationCenter.current().delegate = self
         k.userContentController.addUserScript(WKUserScript(source: """
             window.akNativ = (url, method = "GET", body = null) => webkit.messageHandlers.netz.postMessage({ url, method, body });
+            window.akMelden = d => webkit.messageHandlers.melden.postMessage(d);
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: k)
         web.navigationDelegate = self
@@ -106,6 +132,19 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
 
     @objc func lade() { web.load(URLRequest(url: start, cachePolicy: .reloadRevalidatingCacheData)) }
+
+    // MARK: Mitteilungen
+
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
+                                withCompletionHandler f: @escaping (UNNotificationPresentationOptions) -> Void) { f([.banner, .list, .sound]) }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler f: @escaping () -> Void) {
+        let sym = r.notification.request.content.userInfo["sym"] as? String ?? ""
+        DispatchQueue.main.async {
+            self.fenster.makeKeyAndOrderFront(nil); NSApp.activate()
+            self.web.callAsyncJavaScript("window.akOeffne && akOeffne(sym)", arguments: ["sym": sym], in: nil, in: .page)
+            f()
+        }
+    }
 
     // MARK: Menue
 

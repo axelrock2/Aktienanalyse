@@ -621,6 +621,9 @@ Command Line Tools (`xcode-select --install`) und ein Mac mit Apple-Chip ab macO
 - Mit Ollama auf demselben Mac spricht sie ohne weitere Einrichtung.
 - Die Brücke dafür (`window.akNativ`) nimmt nur Aufrufe der eigenen Seite an und lässt nur Yahoo
   sowie zwei Ollama-Befehle (Modelle auflisten, fragen) zu.
-- Favoriten und Depot liegen getrennt vom Browser. „Daten sichern“ und „Daten einlesen“ in der
-  Seitenleiste übertragen beides.
+- Kursmarken (`marken.js`, zu setzen in der Detailansicht) meldet die App als Mitteilung, auch bei
+  verdecktem Fenster; dann prüft sie alle fünf Minuten. Beendet meldet sie nichts, und Ausschläge
+  zwischen zwei Abrufen entgehen ihr. Im Browser erscheint die Marke nur auf der Favoritenkarte.
+- Favoriten, Marken und Depot liegen getrennt vom Browser. „Daten sichern“ und „Daten einlesen“ in der
+  Seitenleiste übertragen alles.
 - Zum Testen gegen einen lokalen Stand: `COCKPIT_URL=http://127.0.0.1:8765/` vor dem Programmaufruf.
