@@ -104,7 +104,7 @@ function fenster(c, monate, aus) {
 /** Annualisierte Schwankung der Tagesrenditen eines Jahres, in Prozent. */
 function vola(c) {
   const teil = c.slice(-253);
-  if (teil.length < 120) return null;
+  if (teil.length < 189) return null;      // drei Viertel eines Jahres, wie cpVola
   const r = [];
   for (let i = 1; i < teil.length; i++) {
     if (teil[i] > 0 && teil[i - 1] > 0) r.push(Math.log(teil[i] / teil[i - 1]));

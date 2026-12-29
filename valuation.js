@@ -324,6 +324,10 @@ function buildValuationWorkbook(ExcelJS, d) {
   put(an, "B15", isNum(d.netDebt) ? d.netDebt : null, { font: BLUE, fill: YELLOW, numFmt: MIO });
   label(an, "C15", d.netDebtSource || "Zinstragende Schulden abzüglich Barmittel. Negativ = Nettoliquidität.");
 
+  label(an, "A16", "Jahre seit dem Bilanzstichtag");
+  put(an, "B16", d.vergangen || 0, { font: BLUE, fill: YELLOW, numFmt: '0.00' });
+  label(an, "C16", d.vergangenSource || "0 = der Cashflow oben umfasst die letzten zwölf Monate. Höchstens 1,5.");
+
   label(an, "A17", "Diskontsatz (WACC)", { font: BOLD });
   formula(an, "B17", "WACC!B17", { font: GREEN, numFmt: PCT });
   label(an, "C17", "Wird im Blatt „WACC“ hergeleitet.");
@@ -399,8 +403,9 @@ function buildValuationWorkbook(ExcelJS, d) {
   label(dcf, "A6", "Freier Cashflow");
   label(dcf, "A7", "Diskontfaktor (Jahresmitte)");
   label(dcf, "A8", "Barwert");
+  label(dcf, "A9", "Noch ausstehender Teil des Jahres");
 
-  const baseYear = new Date().getFullYear();
+  const baseYear = d.baseYear || new Date().getFullYear();
   COL.forEach((c, i) => {
     const n = i + 1;
     label(dcf, c + "3", n, { font: HEAD, fill: HEADFILL, align: "center" });
@@ -412,8 +417,11 @@ function buildValuationWorkbook(ExcelJS, d) {
        am 31.12. Abgezinst wird deshalb ueber 0,5 / 1,5 / 2,5 Jahre. Die frueher
        verwendete Abzinsung zum Jahresende unterschaetzte den Wert je nach
        Zinssatz um 3 bis 4 Prozent. */
-    formula(dcf, c + "7", `1/(1+Annahmen!$B$17)^(${c}$3-0.5)`, { numFmt: '0.000' });
-    formula(dcf, c + "8", `${c}6*${c}7`, { numFmt: MIO });
+    /* Bewertet wird zum heutigen Tag, nicht zum Bilanzstichtag: Der schon
+       verstrichene Teil steckt in den heutigen Schulden, der Rest liegt naeher. */
+    formula(dcf, c + "9", `MAX(0,${c}$3-MAX(${c}$3-1,Annahmen!$B$16))`, { numFmt: '0.00' });
+    formula(dcf, c + "7", `1/(1+Annahmen!$B$17)^(${c}$3-0.5*${c}9-Annahmen!$B$16)`, { numFmt: '0.000' });
+    formula(dcf, c + "8", `${c}6*${c}7*${c}9`, { numFmt: MIO });
   });
 
   section(dcf, "A10", "Bewertungsbrücke");
@@ -536,7 +544,11 @@ function buildValuationWorkbook(ExcelJS, d) {
       const tv = `(1+${g1})^5*(1+${g2})^5*(1+${gt})/((${r_}-${gt})*(1+${r_})^10)`;
       /* (1+r)^0,5 hebt die Summe auf Jahresmitte an - identisch zum Blatt DCF,
          wo jeder Diskontfaktor den Exponenten n-0,5 traegt. */
-      const f = `IF(${r_}<=${gt},"",IFERROR((Annahmen!$B$5*(${s1}+${s2}+${tv})*(1+${r_})^0.5-Annahmen!$B$15)/Annahmen!$B$13,""))`;
+      /* Danach auf heute vorruecken und in den ersten beiden Jahren den schon
+         verstrichenen Teil herausnehmen. */
+      const v = "Annahmen!$B$16";
+      const weg = (n, sp) => `(1+${g1})^${n}*((1+${r_})^(${v}-${n - 0.5})-DCF!$${sp}$9*(1+${r_})^(${v}-${n}+0.5*DCF!$${sp}$9))`;
+      const f = `IF(${r_}<=${gt},"",IFERROR((Annahmen!$B$5*((${s1}+${s2}+${tv})*(1+${r_})^(0.5+${v})-${weg(1, "B")}-${weg(2, "C")})-Annahmen!$B$15)/Annahmen!$B$13,""))`;
       /* Mittelzelle hervorheben: Dort stehen genau die Annahmen des Modells,
          ihr Wert muss dem Ergebnis im Blatt DCF entsprechen. Das ist die
          Sichtpruefung, ob die Tabelle richtig aufgebaut ist. */
@@ -609,23 +621,21 @@ function vxCollect(item, chart, fund, a, zins) {
   const whgHinweis = secPasst ? "" :
     ` Nicht uebernommen: die Bilanz steht in ${secWhg}, die Notierung in ${cur}.`;
 
-  /* Anteilszahl: die Marktangabe hat Vorrang. Der XBRL-Posten stimmt bei
-     US-Einreichern (Apple auf ein Prozent), erfasst bei 20-F-Einreichern aber
-     oft nur eine Aktiengattung - Toyota meldet dort 2,77 Milliarden statt
-     11,84. Jeder Wert je Anteil waere um diesen Faktor verkehrt. */
-  let shares = M(vxNum(fund && fund.sharesOut));
-  let sharesSource = "Anzahl Anteile aus dem Kennzahlenabruf.";
+  /* Anteilszahl: Boersenwert geteilt durch den Kurs DIESER Notierung. Das passt
+     auch bei Hinterlegungsscheinen, die mehrere Aktien verbriefen. Die Zahl der
+     SEC enthaelt bei vielen Konzernen zurueckgekaufte Aktien: Bei McDonald's
+     1.661 statt 706 Millionen, der Wert je Anteil war um mehr als die Haelfte
+     zu klein. Sie gilt nur, wenn es keinen Boersenwert gibt. */
+  if (marketCapM == null) marketCapM = M(S(marktwertBilanz(eintrag)));
+  let shares = marketCapM > 0 && price > 0 ? marketCapM / price : M(vxNum(fund && fund.sharesOut));
+  let sharesSource = marketCapM > 0 && price > 0 ? "Börsenwert geteilt durch Kurs." : "Anzahl Anteile aus dem Kennzahlenabruf.";
   const sharesSec = M(vxNum(sec && sec.sharesOutstanding));
   if (shares == null) {
     shares = sharesSec;
     sharesSource = "SEC EDGAR – ausstehende Aktien.";
   } else if (sharesSec && Math.abs(sharesSec / shares - 1) > 0.1) {
     sharesSource += ` Hinweis: die SEC-Bilanz nennt ${Math.round(sharesSec).toLocaleString("de-DE")} Mio –`
-                  + " bei Auslandseinreichern erfasst der Posten oft nur eine Aktiengattung.";
-  }
-  if (shares == null && marketCapM != null && price) {
-    shares = marketCapM / price;
-    sharesSource = "Näherung aus Marktkapitalisierung geteilt durch Kurs.";
+                  + " der Posten zählt teils zurückgekaufte Aktien mit oder nur eine Gattung.";
   }
   /* Umgekehrter Weg: liegt die Marktkapitalisierung nicht vor, aber Anteile
      und Kurs, laesst sie sich sauber ausrechnen. */
@@ -662,7 +672,8 @@ function vxCollect(item, chart, fund, a, zins) {
      Grossteil der Schuld in kurzfristigen Posten und fehlt in der Bilanzzeile,
      dann waere die Zurechnung einseitig. */
   const zinsM = M(S(sec && sec.interestExpense));
-  const schuldM = M(S(sec && sec.longTermDebt));
+  const sb = schuldenBilanz(eintrag);
+  const schuldM = M(S(sb.schuld));
   if (fcf0 != null && zinsM) {
     const satz = (schuldM && schuldM > 0) ? Math.abs(zinsM) / schuldM : null;
     const stimmig = satz != null && satz <= 0.12;
@@ -676,18 +687,16 @@ function vxCollect(item, chart, fund, a, zins) {
     }
   }
 
-  /* Nettoverschuldung = Schulden abzueglich Barmittel. Die Barmittel standen
-     bereits in den Daten, wurden aber nicht abgezogen - stattdessen bat ein
-     Hinweis den Nutzer darum. Bei Apple sind das 2,46 USD je Anteil, bei
-     Microsoft 2,82, die dem Eigenkapitalwert schlicht fehlten. */
-  const debtM = M(S(sec && sec.longTermDebt));
-  const cashM = M(S(sec && sec.cash));
-  const netDebt = debtM != null ? (debtM - (cashM || 0)) : null;
-  const netDebtSource = debtM == null
-    ? ("Zinstragende Schulden abzüglich Barmittel. Negativ = Nettoliquidität." + whgHinweis)
-    : cashM != null
-      ? "SEC EDGAR – langfristige Schulden abzüglich Barmittel."
-      : "SEC EDGAR – langfristige Schulden. Keine Barmittel ausgewiesen: bitte prüfen.";
+  /* Nettoverschuldung: gesamte Schulden abzueglich Barmittel und Wertpapiere,
+     dazu Anteile fremder Gesellschafter - der Cashflow gehoert auch ihnen. */
+  const debtM = schuldM;
+  const fremdeM = M(S(sec && sec.minderheiten)) || 0;
+  let netDebt = M(S(sb.netto));
+  if (netDebt != null) netDebt += fremdeM;
+  const netDebtSource = (netDebt == null
+    ? "Zinstragende Schulden abzüglich Barmittel. Negativ = Nettoliquidität." + whgHinweis
+    : "Schulden abzüglich Barmittel und Wertpapiere, letzter gemeldeter Stand.")
+    + (netDebt != null && fremdeM ? " Einschließlich der Anteile fremder Gesellschafter." : "");
 
   const revenueM = M(S(sec && sec.revenue));
   const netIncomeM = M(S(sec && sec.netIncome));
@@ -696,11 +705,29 @@ function vxCollect(item, chart, fund, a, zins) {
 
   /* Wachstumsstart aus dem Umsatzwachstum, bewusst gedeckelt – ein DCF mit
      30 % Dauerwachstum waere Unsinn. */
-  const g1 = vxClamp(vxNum(fund && fund.revGrowth), 0, 0.15) ?? 0.05;
+  let g1 = vxClamp(vxNum(fund && fund.revGrowth), 0, 0.15) ?? 0.05, g2 = Math.max(0.02, g1 / 2);
+  let g1Source = "Startwert aus dem Umsatzwachstum, auf 15 % gedeckelt.";
 
-  let beta = vxNum(fund && fund.beta);
+  /* Gibt es das Modell der Seite schon, uebernimmt die Tabelle dessen Annahmen.
+     Zwei Modelle mit verschiedenem Cashflow und Wachstum fuer denselben Titel
+     waeren zwei verschiedene Ergebnisse unter einem Namen. */
+  const modell = eintrag.dcf && eintrag.dcf.je_wacc && secPasst ? eintrag.dcf : null;
+  let vergangen = 0, baseYear = null;
+  if (modell && vxNum(modell.basis_fcf_mio) > 0) {
+    fcf0 = modell.basis_fcf_mio * fx;
+    fcfSource = "Letztes Geschäftsjahr: operativer Cashflow abzüglich Investitionen, Zinsen nach Steuern zugerechnet.";
+    g1 = modell.wachstum_phase1 / 100; g2 = modell.wachstum_phase2 / 100;
+    g1Source = "Umsatzwachstum im Mittel der letzten Jahre, zwischen 0 und 15 %.";
+    if (modell.stichtag) {
+      vergangen = Math.min(1.5, Math.max(0, (Date.now() - Date.parse(modell.stichtag)) / 31557600000));
+      baseYear = +modell.stichtag.slice(0, 4);
+    }
+  }
+
+  const betaRoh = vxNum(modell && modell.beta) ?? vxNum(fund && fund.beta), KB = AK_CONFIG.dcf;
+  let beta = betaRoh == null ? null : vxClamp(betaBlume(betaRoh), KB.betaMin, KB.betaMax);
   const betaSource = beta != null
-    ? "Aus dem Kennzahlenabruf."
+    ? `Gemessen ${betaRoh.toLocaleString("de-DE")}, nach Blume zur 1 gezogen (0,67 · Beta + 0,33).`
     : "Kein Wert vorhanden – Marktdurchschnitt 1,0 angesetzt, bitte prüfen.";
   const betaIsDefault = beta == null;
   if (beta == null) beta = 1.0;
@@ -711,15 +738,15 @@ function vxCollect(item, chart, fund, a, zins) {
     price, fcf0, fcfSource, shares, sharesSource,
     netDebt, netDebtSource, marketCapM, debtM,
     mcSource: "Kurs mal Anzahl Anteile (Kennzahlenabruf).",
-    debtSource: debtM != null ? "SEC EDGAR – langfristige Schulden."
+    debtSource: debtM != null ? "Gesamte zinstragende Schulden, Buchwert."
                               : ("Buchwert der zinstragenden Schulden." + whgHinweis),
     beta, betaSource, betaIsDefault,
     /* Tagesaktueller Zins statt fester 2,5 %: Der lag weit unter der Anleiherendite
        und hob jeden Modellwert. */
     riskFree: zins ?? AK_CONFIG.capm.rfFallback, mrp: AK_CONFIG.capm.marktpraemie,
     costDebt: (zins ?? AK_CONFIG.capm.rfFallback) + AK_CONFIG.dcf.kreditaufschlag, taxRate: VX_STEUERSATZ,
-    g1, g1Source: "Startwert aus dem Umsatzwachstum, auf 15 % gedeckelt.",
-    g2: Math.max(0.02, g1 / 2), gt: 0.02,
+    g1, g1Source, g2, gt: 0.02, vergangen, baseYear,
+    vergangenSource: baseYear ? `Bilanzstichtag ${modell.stichtag.split("-").reverse().join(".")}. Bewertet wird zum heutigen Tag.` : null,
     eps: ps(netIncomeM), revPS: ps(revenueM), fcfPS: ps(fcf0), bvPS: ps(equityM),
     peRef: vxNum(fund && fund.trailingPE) ?? vxNum(fund && fund.forwardPE),
     psRef: (price != null && ps(revenueM)) ? price / ps(revenueM) : null,

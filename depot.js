@@ -109,13 +109,14 @@ async function depotEnsureFx(currencies) {
 }
 
 /* ---------- Kurs zu einem Zeitpunkt ---------- */
-function priceAtFactory(chart) {
+function priceAtFactory(chart, feld = "c") {
+  const reihe = chart && (chart[feld] || chart.c);
   let i = 0;
   return ts => {
     if (!chart || !chart.t.length) return null;
     while (i + 1 < chart.t.length && chart.t[i + 1] <= ts) i++;
     if (chart.t[i] > ts) return null;
-    return chart.c[i];
+    return reihe[i];
   };
 }
 
@@ -131,7 +132,9 @@ function priceAtFactory(chart) {
    A) MIT Datum (für alle Positionen): exakter Verlauf. Jede Position kommt
       an ihrem Kaufdatum hinzu; der Einstandsbetrag fließt zum selben Zeitpunkt
       auch der Vergleichslinie zu. Beide Linien tragen dieselben Beträge zu
-      denselben Zeitpunkten – ein fairer Vergleich über die Zeit.
+      denselben Zeitpunkten – ein fairer Vergleich über die Zeit. Ausschüttungen
+      gelten auf beiden Seiten als wieder angelegt. Ohne das verlöre jede
+      Dividendenaktie gegen den Index und gewänne jeder thesaurierende Fonds.
 
    B) OHNE Datum (Normalfall hier): Näherung. Der Startpunkt ist der von dir
       eingetragene Einstand (Anteile × Ø-Kurs), NICHT der Marktwert vor Jahren.
@@ -148,9 +151,12 @@ function depotSeries(positions, charts, bench, rateOf) {
     ((p.avgEur != null && isFinite(p.avgEur)) || Number(p.avg) > 0));
   if (!usable.length) return null;
 
-  const benchAt = priceAtFactory(bench);
-  const px = new Map();
-  for (const p of usable) px.set(p.sym, priceAtFactory(charts.get(p.sym)));
+  const benchAt = priceAtFactory(bench, "a");
+  const px = new Map(), pxMit = new Map();
+  for (const p of usable) {
+    px.set(p.sym, priceAtFactory(charts.get(p.sym)));
+    pxMit.set(p.sym, priceAtFactory(charts.get(p.sym), "a"));
+  }
   /* Der alte Einstand (avg) steht in der Waehrung der NOTIERUNG; die Kursreihe
      kann schon umgerechnet sein. */
   const curOf = p => (charts.get(p.sym).meta.currency || p.cur || "");
@@ -187,29 +193,28 @@ function depotSeries(positions, charts, bench, rateOf) {
       qty: p.shares, costPerShare: costPS(p),
     })).sort((a, b) => a.ts - b.ts);
 
-    const held = new Map();
-    let ei = 0, units = null, seeded = false;
+    /* Je Kauf: Anteile mal bereinigter Kurs, geeicht auf den echten Kurs am Kauftag. */
+    const lose = [];
+    let ei = 0, units = 0;
     const outT = [], outV = [], outB = [];
+    let offen = 0;
 
     for (const d of grid) {
       let flow = 0;
       while (ei < events.length && events[ei].ts <= d) {
-        const e = events[ei++];
-        held.set(e.sym, (held.get(e.sym) || 0) + e.qty);
-        if (e.costPerShare != null) flow += e.qty * e.costPerShare;
+        const e = events[ei++], c = px.get(e.sym)(d), k = pxMit.get(e.sym)(d), r = rateOf(e.cur);
+        if (!(c > 0) || !(k > 0) || r == null) continue;
+        lose.push({ sym: e.sym, n: e.qty * c / k * r });
+        /* In den Index fliesst, was der Kauf gekostet hat. Lag er vor dem Beginn
+           der Kursreihe, beginnt der Vergleich dort - mit dem damaligen Marktwert. */
+        flow += e.qty * (e.ts >= startTs - 7 * 86400000 && e.costPerShare != null ? e.costPerShare : c * r);
       }
       let value = 0;
-      for (const [sym, sh] of held) {
-        if (Math.abs(sh) < 1e-9) continue;
-        const f = px.get(sym), ch = charts.get(sym);
-        const pr = f ? f(d) : null, r = rateOf(ch ? (ch.meta.currency || "") : "");
-        if (pr == null || r == null) continue;
-        value += sh * pr * r;
-      }
+      for (const l of lose) value += l.n * pxMit.get(l.sym)(d);
       const bp = benchAt(d);
-      if (bp == null || !isFinite(value) || value <= 0) continue;
-      if (!seeded) { units = value / bp; seeded = true; }
-      else if (flow !== 0) units += flow / bp;
+      if (!(bp > 0)) { offen += flow; continue; }
+      units += (flow + offen) / bp; offen = 0;
+      if (!isFinite(value) || value <= 0) continue;
       outT.push(d); outV.push(value); outB.push(units * bp);
     }
     if (outT.length < 3) return null;
@@ -554,7 +559,7 @@ async function renderDepot() {
           : `<div class="dp-note" style="margin:0">Für die Wertkurve fehlen noch ausreichende Kursdaten.</div>`}</div>
         ${series ? `<p class="dp-curvenote">${series.approx
           ? "N\u00e4herung: Die Kurve beginnt bei deinem <b>Einstand</b> und endet beim heutigen Wert. Der Endwert stimmt, der Weg dorthin ist gesch\u00e4tzt \u2013 und die gesamte Entwicklung wird in das gezeigte Fenster gestaucht, auch wenn du l\u00e4nger h\u00e4ltst. Die Steigung ist deshalb kein Ma\u00df f\u00fcr dein Tempo, und die Vergleichslinie ist nur eine Orientierung. F\u00fcr einen belastbaren Verlauf und Vergleich trage bei den Positionen ein \u201egehalten seit\u201c ein."
-          : "Exakter Verlauf ab deinen Kaufdaten. Die Vergleichslinie erh\u00e4lt dieselben Betr\u00e4ge zu denselben Zeitpunkten im Welt-Index."}</p>` : ""}
+          : "Exakter Verlauf ab deinen Kaufdaten. Die Vergleichslinie erh\u00e4lt dieselben Betr\u00e4ge zu denselben Zeitpunkten im Welt-Index. Aussch\u00fcttungen gelten auf beiden Seiten als wieder angelegt; das Ende der Kurve kann deshalb \u00fcber dem Depotwert oben liegen."}</p>` : ""}
         ${series ? (series.compare ? dpCompareBar(series.compare) : dpCompareHinweis()) : ""}
       </div>
       <div class="dp-panel">

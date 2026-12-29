@@ -349,16 +349,41 @@ def latest_val(facts, tags, unit_hint="USD", mit_stichtag=False):
                 bester = (ende, val)
     if bester:
         return (bester[1], bester[0]) if mit_stichtag else bester[1]
-    # Kein Jahresabschluss vorhanden: neuesten Zwischenwert nehmen
+    # Kein Jahresabschluss vorhanden: neuesten Zwischenwert nehmen - aber nur bei
+    # Bestandsgroessen. Umsatz oder Cashflow aus neun Monaten ist kein Jahreswert;
+    # als solcher weitergereicht, laege jede Kennzahl um ein Viertel daneben.
     bester = None
     for einheit, serie in _reihen(facts, tags, unit_hint):
         for x in serie:
+            tage = _periodentage(x)
+            if tage is not None and not (JAHR_MIN_TAGE <= tage <= JAHR_MAX_TAGE):
+                continue
             if x.get("end") and x.get("val") is not None:
                 if bester is None or x["end"] > bester[0]:
                     bester = (x["end"], x["val"])
     if not bester:
         return None
     return (bester[1], bester[0]) if mit_stichtag else bester[1]
+
+
+def mietschuld(facts, waehrung, ab):
+    """Barwert laufender Mietvertraege (nur US-GAAP), juengster Stand oder None.
+
+    Anders als oben zaehlen auch Quartalsberichte: Abgezogen wird der Wert von
+    den Schulden des letzten QUARTALS, und McDonald's nennt ihn nur dort.
+    """
+    def stand(tag):
+        werte = [(x["end"], x.get("filed") or "", x["val"])
+                 for _, serie in _reihen(facts, [tag], waehrung) for x in serie
+                 if x.get("end") and x.get("val") is not None and x["end"] >= (ab or "")]
+        return max(werte) if werte else None
+
+    gesamt = stand("OperatingLeaseLiability")
+    lang = stand("OperatingLeaseLiabilityNoncurrent")
+    kurz = stand("OperatingLeaseLiabilityCurrent")
+    if gesamt and (not lang or gesamt[0] >= lang[0]):
+        return gesamt[2]
+    return lang[2] + (kurz[2] if kurz else 0) if lang else None
 
 
 def series_vals(facts, tags, unit_hint="USD", years=6):
@@ -404,11 +429,17 @@ TAGS = {
               "PaymentsToAcquireProductiveAssets",
               "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
               "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwill"
-              "InvestmentPropertyAndOtherNoncurrentAssets"],
+              "InvestmentPropertyAndOtherNoncurrentAssets",
+              "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue",
              "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
              "CashAndCashEquivalents"],
-    "interestExpense": ["InterestExpense", "InterestAndDebtExpense"],
+    # Seit 2024 melden viele Konzerne den Zinsaufwand unter einem neuen Namen;
+    # Alphabet und Microsoft standen deshalb ohne da. Gezahlte Zinsen als Ersatz.
+    "interestExpense": ["InterestExpense", "InterestExpenseNonoperating", "InterestAndDebtExpense",
+                        "InterestExpenseDebt", "InterestPaidNet", "InterestPaid",
+                        "InterestPaidClassifiedAsOperatingActivities"],
+    "minderheiten": ["MinorityInterest", "NoncontrollingInterests"],
     "dividenden": ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends",
                    "DividendsPaidClassifiedAsFinancingActivities",
                    "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"],
@@ -459,10 +490,39 @@ def hole_cpi():
             continue
         summe[jahr] = summe.get(jahr, 0.0) + wert
         zahl[jahr] = zahl.get(jahr, 0) + 1
-    return {j: summe[j] / zahl[j] for j in summe if zahl[j] >= 6} or None
+    jahre = {j: summe[j] / zahl[j] for j in summe if zahl[j] >= 6}
+    if not jahre:
+        return None
+    # Bezug ist der JUENGSTE Monat, wie bei Shiller: Der Marktwert ist von heute,
+    # also gehoeren auch die Gewinne auf heutige Kaufkraft und nicht auf den
+    # Durchschnitt des laufenden Jahres.
+    return {"jahre": jahre, "basis": wert, "basisjahr": jahr, "name": "der USA"}
 
 
-def cape_block(sec, cpi):
+# Gewinne in Yen mit dem amerikanischen Preisindex aufzuwerten, macht sie zu
+# gross: Von 2015 bis 2025 stiegen die Preise in den USA um rund 36 Prozent, in
+# Japan um 14. Die Weltbank fuehrt Jahreswerte je Land. Fuer den Euroraum als
+# Ganzes fehlen sie dort; Deutschland steht stellvertretend. Taiwan fehlt ganz -
+# dort bleibt der US-Index, und die Anzeige nennt ihn.
+CPI_LAND = {"EUR": ("DEU", "Deutschlands"), "JPY": ("JPN", "Japans"), "CNY": ("CHN", "Chinas"),
+            "CAD": ("CAN", "Kanadas"), "DKK": ("DNK", "Dänemarks"),
+            "GBP": ("GBR", "Großbritanniens"), "CHF": ("CHE", "der Schweiz")}
+CPI_WELT = ("https://api.worldbank.org/v2/country/%s/indicator/FP.CPI.TOTL"
+            "?format=json&per_page=400&date=2005:2040")
+
+
+def hole_cpi_welt():
+    """{Waehrung: Preisindex} in derselben Form wie hole_cpi()."""
+    d = http_json(CPI_WELT % ";".join(c for c, _ in CPI_LAND.values()), headers={"User-Agent": "Aktien-Cockpit"})
+    roh = {}
+    for x in (d[1] if isinstance(d, list) and len(d) > 1 and d[1] else []):
+        if x.get("value"):
+            roh.setdefault(x["countryiso3code"], {})[int(x["date"])] = x["value"]
+    return {w: {"jahre": roh[c], "basis": roh[c][max(roh[c])], "basisjahr": max(roh[c]), "name": n}
+            for w, (c, n) in CPI_LAND.items() if c in roh}
+
+
+def cape_block(sec, cpi, weitere=None):
     """Inflationsbereinigter Gewinn der letzten Jahre - die Gewinnseite des CAPE.
 
     Shiller (1981) und Campbell/Shiller: Kurse schwanken weit staerker, als die
@@ -482,6 +542,7 @@ def cape_block(sec, cpi):
     Hier entsteht nur die Gewinnseite. Den Marktwert legt die Oberflaeche an,
     weil er sich taeglich aendert und diese Datei nur einmal am Tag entsteht.
     """
+    cpi = (weitere or {}).get((sec or {}).get("waehrung")) or cpi
     if not cpi:
         return None
     ser = (sec or {}).get("_series") or {}
@@ -489,7 +550,6 @@ def cape_block(sec, cpi):
     if not gewinne:
         return None
 
-    basis = max(cpi)                       # heutige Kaufkraft als Bezugsjahr
     jahre = []
     for j_str, gewinn in gewinne.items():
         try:
@@ -498,13 +558,13 @@ def cape_block(sec, cpi):
             continue
         if gewinn is None:
             continue
-        index = cpi.get(jahr) or cpi.get(jahr - 1)
+        index = cpi["jahre"].get(jahr) or cpi["jahre"].get(jahr - 1)
         if not index:
             continue
         jahre.append({
             "jahr": jahr,
             "gewinn": gewinn,
-            "gewinnReal": round(gewinn * cpi[basis] / index),
+            "gewinnReal": round(gewinn * cpi["basis"] / index),
         })
 
     jahre.sort(key=lambda x: x["jahr"], reverse=True)
@@ -523,9 +583,10 @@ def cape_block(sec, cpi):
         "jahre": len(jahre),
         "vollstaendig": len(jahre) >= CAPE_JAHRE,
         "verlustjahre": verlustjahre,
-        "basisjahr": basis,
+        "basisjahr": cpi["basisjahr"],
+        "preisindex": cpi["name"],
         "waehrung": (sec or {}).get("waehrung") or "USD",
-        "quelle": "SEC EDGAR, inflationsbereinigt mit FRED CPIAUCSL",
+        "quelle": "SEC EDGAR, inflationsbereinigt mit dem Verbraucherpreisindex " + cpi["name"],
     }
 
 
@@ -549,6 +610,8 @@ def from_sec(cik):
     # als ein fehlender - er faellt nicht auf. Deshalb wird er verworfen.
     bilanz = latest_val(facts, TAGS["totalAssets"], waehrung, mit_stichtag=True)
     bezugsjahr = int(geschaeftsjahr(bilanz[1])) if bilanz else None
+    if bilanz:
+        out["stichtag"] = bilanz[1]
     veraltet = []
     for key, tags in TAGS.items():
         # Anteile werden in Stueck gemeldet, nicht in Waehrung
@@ -562,10 +625,24 @@ def from_sec(cik):
         out[key] = fund[0]
     if veraltet:
         out["veraltet"] = veraltet
+    # Ausstehende Aktien. Viele Konzerne melden nur die AUSGEGEBENEN, samt der
+    # selbst zurueckgekauften: McDonald's 1.661 statt 706 Millionen. Abziehen
+    # hilft nicht, PepsiCo nennt unter demselben Namen schon die Nettozahl.
+    # Keine Zahl ist hier besser als eine falsche; gerechnet wird ohnehin mit
+    # der Marktangabe.
+    if latest_val(facts, ["CommonStockSharesOutstanding"], "shares") != out.get("sharesOutstanding"):
+        out.pop("sharesOutstanding", None)
+    miete = mietschuld(facts, waehrung, out.get("stichtag"))
+    if miete:
+        out["miete"] = miete
     # Viele Unternehmen weisen die Gesamtverbindlichkeiten nicht als eigene
-    # Zeile aus. Sie folgen aus der Bilanzgleichung.
+    # Zeile aus. Sie folgen aus der Bilanzgleichung. Anteile fremder
+    # Gesellschafter sind Eigenkapital, keine Verbindlichkeit.
     if "totalLiabilities" not in out and out.get("totalAssets") and out.get("equity"):
-        out["totalLiabilities"] = out["totalAssets"] - out["equity"]
+        fremde = 0
+        if out.get("minderheiten") and latest_val(facts, ["StockholdersEquity"], waehrung) == out["equity"]:
+            fremde = out["minderheiten"]
+        out["totalLiabilities"] = out["totalAssets"] - out["equity"] - fremde
         out["totalLiabilitiesAbgeleitet"] = True
     # Trendreihen fuer Piotroski/Beneish
     # Sechs Jahre reichen fuer Piotroski (Vorjahresvergleich, mit Reserve),
@@ -590,7 +667,10 @@ def from_sec(cik):
         "currentLiabilities": series_vals(facts, TAGS["currentLiabilities"], waehrung, JAHRE_KURZ),
         "equity": series_vals(facts, TAGS["equity"], waehrung, JAHRE_KURZ),
         # Aktienzahl in Stueck, nicht in Waehrung - sonst findet _reihen nichts.
-        "sharesOutstanding": series_vals(facts, TAGS["sharesOutstanding"], "shares", JAHRE_LANG),
+        # EIN Tag fuer alle Jahre: Springt die Reihe von "ausgegeben" auf
+        # "ausstehend", sieht es wie ein Rueckkauf aus.
+        "sharesOutstanding": max((series_vals(facts, [t], "shares", JAHRE_LANG) for t in TAGS["sharesOutstanding"]),
+                                 key=lambda r: (max(r, default=""), len(r))),
     }
     # Bilanzjahr mitschreiben, damit im Dossier sichtbar ist, wie alt die Zahlen sind
     jahre = [j for j in (out["_series"].get("revenue") or {})]
@@ -698,7 +778,46 @@ def from_alphavantage(ticker):
     return out if len(out) > 1 else None
 
 
-def dcf_block(sec, av=None, markt=None):
+def schulden(sec, markt, fx):
+    """(Schulden, Nettoschulden, Herkunft) in Millionen der Bilanzwaehrung.
+
+    Dieselbe Regel wie schuldenBilanz() in cockpit.js. Die SEC-Zeile nennt nur
+    die LANGFRISTIGEN Schulden und nur das Bargeld im engsten Sinn; Wertpapiere
+    fehlen. Bei Apple wurden so 32 Milliarden Nettoschulden abgezogen, wo
+    tatsaechlich 42 Milliarden Nettoguthaben stehen.
+
+    Die Marktquelle zaehlt gemietete Laeden und Bueros als Schuld. In einer
+    US-Bilanz mindert deren Miete aber schon Cashflow und Betriebsergebnis -
+    beides zusammen zoege sie zweimal ab (bei Walmart 16 Milliarden Dollar).
+    Nach IFRS steht die Miete nicht im operativen Cashflow; dort bleibt sie
+    Schuld, und "miete" ist leer.
+    """
+    m = markt or {}
+    if fx and m.get("totalDebt") is not None and m.get("netCash") is not None:
+        brutto = m["totalDebt"] / fx / 1e6
+        miete = min(brutto, (sec.get("miete") or 0.0) / 1e6)
+        return (brutto - miete, -m["netCash"] / fx / 1e6 - miete,
+                "Gesamte Schulden abzueglich Barmittel und Wertpapiere, letzter gemeldeter Stand."
+                + (" Ohne laufende Mietvertraege, deren Miete schon im Cashflow steckt." if miete else ""))
+    schuld = (sec.get("longTermDebt") or 0.0) / 1e6
+    if sec.get("cash") is None:
+        return schuld, schuld, "Langfristige Schulden ohne Barmittelabzug - keine Daten."
+    return schuld, schuld - sec["cash"] / 1e6, "Langfristige Schulden abzueglich Barmittel."
+
+
+HOECHSTALTER = 1.5          # Jahre
+
+
+def jahre_seit(stichtag, heute=None):
+    """Jahre seit dem Bilanzstichtag, null bei fehlendem Datum."""
+    try:
+        tage = ((heute or datetime.date.today()) - datetime.date.fromisoformat(stichtag)).days
+    except (TypeError, ValueError):
+        return 0.0
+    return round(max(0.0, tage / 365.25), 3)
+
+
+def dcf_block(sec, av=None, markt=None, fx=None):
     """Berechnet die DCF-Matrix aus den SEC-Daten eines Titels.
 
     Bewusst ohne Kurs: gespeichert wird die Matrix ueber ein festes
@@ -717,6 +836,14 @@ def dcf_block(sec, av=None, markt=None):
         return {"nicht_anwendbar": True, "grund": grund,
                 "sic": sec.get("sic"), "branche": sec.get("sicText")}
 
+    vergangen = jahre_seit(sec.get("stichtag"))
+    if vergangen > HOECHSTALTER:
+        return {"nicht_anwendbar": True,
+                "grund": "Der jüngste Jahresabschluss bei der SEC ist vom %s. Aus so alten "
+                         "Zahlen lässt sich kein heutiger Wert rechnen."
+                         % datetime.date.fromisoformat(sec["stichtag"]).strftime("%d.%m.%Y"),
+                "sic": sec.get("sic"), "branche": sec.get("sicText")}
+
     def mio(v):
         return None if v is None else v / 1e6
 
@@ -732,7 +859,7 @@ def dcf_block(sec, av=None, markt=None):
         # Ohne Investitionen waere der operative Cashflow die Basis - bei einem
         # kapitalintensiven Geschaeft leicht das Doppelte des freien.
         return {"nicht_anwendbar": True,
-                "grund": "Keine Investitionsausgaben gemeldet - ohne sie laesst sich "
+                "grund": "Keine Investitionsausgaben gemeldet - ohne sie lässt sich "
                          "der freie Cashflow nicht bestimmen.",
                 "sic": sec.get("sic"), "branche": sec.get("sicText")}
 
@@ -744,7 +871,7 @@ def dcf_block(sec, av=None, markt=None):
     # des operativen Cashflows (Autobank), der Modellwert lag dadurch etwa
     # 60 Prozent zu niedrig. Bei schuldenarmen Titeln sind es wenige Prozent.
     zins = mio(sec.get("interestExpense"))
-    schuld_roh = mio(sec.get("longTermDebt")) or 0.0
+    schuld_roh, netto, netto_quelle = schulden(sec, markt, fx)
 
     # Gegenprobe, bevor Zinsen zugerechnet werden: Passen Zinsaufwand und
     # ausgewiesene Schuld zusammen? Bei Konzernen mit eigener Bank (Toyota, VW)
@@ -760,10 +887,10 @@ def dcf_block(sec, av=None, markt=None):
         if satz is None or satz > 0.12:
             return {"nicht_anwendbar": True,
                     "grund": ("Zinsaufwand und ausgewiesene Verbindlichkeiten passen nicht "
-                              "zusammen (impliziter Zinssatz %s). Typisch fuer Konzerne mit "
-                              "eigener Finanzsparte: Deren Schulden stehen groesstenteils in "
+                              "zusammen (impliziter Zinssatz %s). Typisch für Konzerne mit "
+                              "eigener Finanzsparte: Deren Schulden stehen größtenteils in "
                               "kurzfristigen Posten und fehlen in der Bilanzposition. Eine "
-                              "Cashflow-DCF wuerde den Wert dadurch deutlich zu hoch "
+                              "Cashflow-DCF würde den Wert dadurch deutlich zu hoch "
                               "ausweisen." % ("nicht berechenbar" if satz is None
                                               else "%.1f Prozent" % (satz * 100))),
                     "sic": sec.get("sic"), "branche": sec.get("sicText")}
@@ -778,14 +905,10 @@ def dcf_block(sec, av=None, markt=None):
     if fcf0 <= 0:
         return None
 
-    schuld = mio(sec.get("longTermDebt")) or 0.0
-    barmittel = mio(sec.get("cash"))
-    if barmittel is not None:
-        netto = schuld - barmittel
-        netto_quelle = "Langfristige Schulden abzueglich Barmittel."
-    else:
-        netto = schuld
-        netto_quelle = "Schulden ohne Barmittelabzug - keine Daten."
+    fremde = mio(sec.get("minderheiten")) or 0.0
+    if fremde > 0:
+        netto += fremde
+        netto_quelle += " Dazu Anteile fremder Gesellschafter an Tochterfirmen."
 
     # Anteilszahl: die Marktquelle hat Vorrang. Der XBRL-Wert stimmt bei
     # US-Einreichern gut (Apple und JPMorgan auf ein Prozent genau), geht bei
@@ -830,7 +953,8 @@ def dcf_block(sec, av=None, markt=None):
     felder = {}
     for wacc in [w / 2 for w in range(10, 33)]:      # 5 bis 16 Prozent
         res = dcf_core.bewerte(fcf0, wacc, dcf_core.TERMINAL_WACHSTUM, g1, g2,
-                               nettoverschuldung_mio=netto, anteile_mio=anteile)
+                               nettoverschuldung_mio=netto, anteile_mio=anteile,
+                               vergangen=vergangen)
         if res:
             felder[str(wacc)] = {
                 "je_anteil": res["modellwert_je_anteil"],
@@ -854,6 +978,8 @@ def dcf_block(sec, av=None, markt=None):
     return {
         "basis_fcf_mio": round(fcf0, 1),
         "fcf_quelle": fcf_quelle,
+        "stichtag": sec.get("stichtag"),
+        "jahre_seit_stichtag": vergangen,
         "nettoverschuldung_mio": round(netto, 1),
         "netto_quelle": netto_quelle,
         "anteile_mio": round(anteile, 1),
@@ -900,7 +1026,9 @@ def main():
 
     # Einmal je Lauf, nicht je Titel: Der Preisindex gilt fuer alle.
     cpi = hole_cpi()
-    print(f"Verbraucherpreisindex: {'ok, ' + str(len(cpi)) + ' Jahre' if cpi else 'nicht erreichbar - kein CAPE'}")
+    cpi_welt = hole_cpi_welt()
+    print(f"Verbraucherpreisindex: {'ok, ' + str(len(cpi['jahre'])) + ' Jahre' if cpi else 'nicht erreichbar - kein CAPE'}"
+          f", weitere Laender: {', '.join(cpi_welt) or 'keine'}")
 
     vorher, jetzt = alter_stand(), int(time.time())
     uebernommen = 0
@@ -930,7 +1058,7 @@ def main():
                 entry["sec"] = sec
                 ok_sec += 1
                 try:
-                    cape = cape_block(sec, cpi)
+                    cape = cape_block(sec, cpi, cpi_welt)
                 except Exception as e:
                     print(f"    CAPE-Fehler bei {t}: {e}")
                     cape = None
@@ -979,7 +1107,7 @@ def main():
         # 4) DCF-Matrix - ein Rechenfehler darf nie den ganzen Lauf kosten
         if entry.get("sec"):
             try:
-                d = dcf_block(entry["sec"], entry.get("av"), entry.get("markt"))
+                d = dcf_block(entry["sec"], entry.get("av"), entry.get("markt"), entry.get("fx"))
                 if d:
                     entry["dcf"] = d
             except Exception as e:

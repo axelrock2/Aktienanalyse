@@ -47,9 +47,9 @@ def dcf_ungeeignet(sic):
         if von <= n <= bis:
             grund = ("Banken und Versicherer" if n <= 6499 else "Immobiliengesellschaften")
             return True, (
-                "SIC %d: Fuer %s traegt eine Cashflow-DCF nicht - "
-                "Zins- und Kreditgeschaeft ist hier operatives Geschaeft. "
-                "Ueblich sind stattdessen Dividendenbarwert- oder "
+                "SIC %d: Für %s trägt eine Cashflow-DCF nicht - "
+                "Zins- und Kreditgeschäft ist hier operatives Geschäft. "
+                "Üblich sind stattdessen Dividendenbarwert- oder "
                 "Residualgewinnmodelle." % (n, grund))
     return False, None
 
@@ -71,6 +71,14 @@ def wachstum_ableiten(umsatzwachstum=None):
     return round(g1, 2), round(max(2.0, g1 / 2), 2), quelle
 
 
+def beta_blume(beta):
+    """Beta nach Blume (1971) zur Eins gezogen - dieselbe Anpassung wie in config.js.
+
+    Kapitalkosten blicken nach vorn, ein gemessenes Beta zurueck.
+    """
+    return 0.67 * beta + 0.33
+
+
 def kapitalkosten(beta=None, marktkap_mio=None, fremdkapital_mio=None,
                   risikofreier_zins=RISIKOFREIER_ZINS,
                   marktrisikopraemie=MARKTRISIKOPRAEMIE,
@@ -84,6 +92,8 @@ def kapitalkosten(beta=None, marktkap_mio=None, fremdkapital_mio=None,
         hinweise.append("Kein Beta - Marktdurchschnitt 1.0 angesetzt.")
     elif beta > 2 or beta < 0.2:
         hinweise.append("Beta %s ist ungewoehnlich - Herkunft pruefen." % beta)
+    if not beta_fallback:
+        beta = beta_blume(beta)
 
     ke = risikofreier_zins + beta * marktrisikopraemie
     kd_netto = fremdkapitalkosten * (1 - steuersatz / 100)
@@ -113,7 +123,7 @@ def kapitalkosten(beta=None, marktkap_mio=None, fremdkapital_mio=None,
 
 
 def rechne_dcf(fcf0, wacc, terminal_wachstum, g1, g2, jahre=10,
-               jahresmitte=True):
+               jahresmitte=True, vergangen=0.0):
     """Zweiphasige DCF. Gibt (Barwert Prognose, Barwert Terminal Value).
 
     Gibt None zurueck, wenn der WACC nicht ueber dem ewigen Wachstum liegt -
@@ -123,6 +133,14 @@ def rechne_dcf(fcf0, wacc, terminal_wachstum, g1, g2, jahre=10,
     am 31.12. Abgezinst wird deshalb ueber 0,5 / 1,5 / 2,5 Jahre statt ueber
     1 / 2 / 3. Das ist die uebliche Konvention; die fruehere Abzinsung zum
     Jahresende unterschaetzte den Wert je nach Zinssatz um 3 bis 4 Prozent.
+
+    vergangen: Jahre seit dem Bilanzstichtag, auf den sich fcf0 bezieht. Der
+    Kurs, gegen den verglichen wird, ist von HEUTE. Liegt der Abschluss neun
+    Monate zurueck, sind drei Viertel des ersten Prognosejahres schon verdient
+    (und stecken in den heutigen Nettoschulden), und alles Uebrige liegt neun
+    Monate naeher. Ohne das bewertete das Modell das Unternehmen zum
+    Bilanzstichtag - im Dezember also fast ein Jahr zu alt und bei neun Prozent
+    Diskontsatz um rund fuenf Prozent zu niedrig.
     """
     if wacc <= terminal_wachstum:
         return None
@@ -135,19 +153,25 @@ def rechne_dcf(fcf0, wacc, terminal_wachstum, g1, g2, jahre=10,
 
     for jahr in range(1, jahre + 1):
         fcf *= 1 + (g1 / 100 if jahr <= jahre / 2 else g2 / 100)
-        barwert += fcf / (1 + w) ** (jahr - versatz)
+        beginn = max(jahr - 1, vergangen)
+        rest = max(0.0, jahr - beginn)           # noch ausstehender Teil des Jahres
+        barwert += fcf * rest / (1 + w) ** (jahr - versatz * rest - vergangen)
 
     # Der Terminal Value wird mit demselben Versatz abgezinst wie der Cashflow
     # des letzten Prognosejahres - sonst klaffte zwischen Jahr 10 und der
     # ewigen Rente ein halbes Jahr Luecke.
     tv = fcf * (1 + gt) / (w - gt)
-    return barwert, tv / (1 + w) ** (jahre - versatz)
+    return barwert, tv / (1 + w) ** (jahre - versatz - vergangen)
 
 
 def bewerte(fcf0, wacc, terminal_wachstum, g1, g2,
-            nettoverschuldung_mio=None, anteile_mio=None, kurs=None):
-    """Bewertungsbruecke von Cashflow bis Wert je Anteil."""
-    res = rechne_dcf(fcf0, wacc, terminal_wachstum, g1, g2)
+            nettoverschuldung_mio=None, anteile_mio=None, kurs=None, vergangen=0.0):
+    """Bewertungsbruecke von Cashflow bis Wert je Anteil.
+
+    nettoverschuldung_mio schliesst Anteile fremder Gesellschafter ein: Der
+    Cashflow gehoert auch ihnen, der Aktienkurs nicht.
+    """
+    res = rechne_dcf(fcf0, wacc, terminal_wachstum, g1, g2, vergangen=vergangen)
     if res is None:
         return None
 
@@ -228,6 +252,23 @@ def _selbsttest():
     # Der Versatz muss den Wert genau um den halben Zinsschritt anheben
     if abs(sum(r) / sum(r_ende) - 1.10 ** 0.5) > 1e-9:
         print("  FEHLER: Jahresmitte hebt den Wert nicht um (1+w)^0,5")
+        fehler += 1
+
+    # Ein volles Jahr nach dem Stichtag ist die Bewertung dieselbe wie mit dem
+    # naechsten Jahr als Basis: Jahr 1 ist vorbei, alles andere rueckt nach.
+    # Bei gleichbleibendem Wachstum gibt es dafuer die geschlossene Formel.
+    r1 = rechne_dcf(100, 9, 3, 3, 3, vergangen=1.0)
+    soll = 103 * 1.03 / (0.09 - 0.03) * 1.09 ** 0.5
+    if abs(sum(r1) - soll) > 1e-6:
+        print("  FEHLER ein Jahr nach Stichtag: %.4f statt %.4f" % (sum(r1), soll))
+        fehler += 1
+    # Und dazwischen liegt der Wert zwischen beiden Enden, ohne Sprung
+    kette = [sum(rechne_dcf(100, 9, 2, 8, 4, vergangen=v / 10)) for v in range(0, 14)]
+    if any(abs(b / a - 1) > 0.02 for a, b in zip(kette, kette[1:])):
+        print("  FEHLER: Sprung beim Fortschreiben auf heute")
+        fehler += 1
+    if abs(beta_blume(1) - 1) > 1e-12 or abs(beta_blume(2) - 1.67) > 1e-12:
+        print("  FEHLER: Blume-Anpassung")
         fehler += 1
 
     # Ungeeignete Geschaeftsmodelle erkennen

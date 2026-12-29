@@ -53,6 +53,45 @@ function cpEinfachRenditen(c) {
 }
 
 /**
+ * Kalendertag einer Kerze am ORT der Boerse, "JJJJ-MM-TT".
+ *
+ * Yahoo stempelt eine Tageskerze mit dem Handelsbeginn. In Sydney ist das im
+ * Sommer 23 Uhr Weltzeit des VORTAGS, und Devisen beginnen in der Londoner
+ * Sommerzeit ebenfalls um 23 Uhr. Wer den Tag in Weltzeit abliest, legt dort
+ * jede zweite Kerze auf den falschen Tag: Der Kurs vom 1. Februar galt als
+ * Schlusskurs des Januars, und umgerechnet wurde mit dem Devisenkurs von morgen.
+ */
+const boersenUhr = new Map();
+function boersenTag(ts, zone) {
+  if (!zone) return new Date(ts).toISOString().slice(0, 10);
+  if (!boersenUhr.has(zone)) {
+    let u = null;
+    try { u = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }); } catch (e) { /* unbekannte Zone: Weltzeit */ }
+    boersenUhr.set(zone, u);
+  }
+  const u = boersenUhr.get(zone);
+  return u ? u.format(ts) : new Date(ts).toISOString().slice(0, 10);
+}
+const zoneVon = chart => chart.meta && chart.meta.exchangeTimezoneName;
+
+/** Kerzen je Jahr. Krypto handelt auch am Wochenende: Mit 252 gerechnet waeren
+    "zwoelf Monate" nur acht und die Jahresschwankung um ein Sechstel zu klein. */
+const kerzenJahr = chart => chart.meta && chart.meta.instrumentType === "CRYPTOCURRENCY"
+  ? 365 : AK_CONFIG.risiko.handelstage;
+
+/** Rendite einer Vergleichsreihe zwischen zwei Kalendertagen. Nach ANZAHL der
+    Kerzen verglichen, laegen zwei Boersen mit verschiedenen Feiertagen um Tage
+    auseinander. */
+function renditeZwischen(chart, vonTag, bisTag) {
+  const k = cpKurse(chart), z = zoneVon(chart);
+  let i = chart.t.length - 1;
+  while (i >= 0 && boersenTag(chart.t[i], z) > bisTag) i--;
+  const ende = i;
+  while (i >= 0 && boersenTag(chart.t[i], z) > vonTag) i--;
+  return i >= 0 && ende > i && k[i] > 0 ? k[ende] / k[i] - 1 : null;
+}
+
+/**
  * Monatsschlusskurse, nach Kalendermonat geschluesselt.
  *
  * Der Schluessel ist der Grund fuer diese Funktion: Zwei Boersen haben
@@ -62,15 +101,14 @@ function cpEinfachRenditen(c) {
  *
  * @returns {Map<string, number>} "2026-03" -> Schlusskurs
  */
-function cpMonatsende(t, c, jetzt = Date.now()) {
+function cpMonatsende(t, c, jetzt = Date.now(), zone) {
   const m = new Map();
   /* Der laufende Monat ist noch keiner: Am 3. eines Monats stuenden dort drei
      Tage, und die gingen als volle Monatsrendite in Beta und Alpha ein. */
   const laufend = new Date(jetzt).toISOString().slice(0, 7);
   for (let i = 0; i < c.length; i++) {
-    const d = new Date(t[i]);
-    const key = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
-    if (key === laufend) continue;
+    const key = boersenTag(t[i], zone).slice(0, 7);
+    if (key >= laufend) continue;
     m.set(key, c[i]);            // spaeterer Tag ueberschreibt - am Ende der Monatsschluss
   }
   return m;
@@ -79,6 +117,11 @@ function cpMonatsende(t, c, jetzt = Date.now()) {
 /** Kurse einschliesslich Ausschuettungen - fuer alles, was eine Rendite ist.
     Fehlt die bereinigte Reihe, bleibt der gehandelte Kurs. */
 const cpKurse = chart => chart.a || chart.c;
+const cpMonate = chart => cpMonatsende(chart.t, cpKurse(chart), undefined, zoneVon(chart));
+
+/** Folgt Monat b ("JJJJ-MM") direkt auf a? Fehlt einer dazwischen, ist die
+    Differenz eine Zweimonatsrendite und gehoert nicht zwischen Monatsrenditen. */
+const cpFolgt = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5) - +a.slice(5)) === 1;
 
 /* Marktwert in der Waehrung der Bilanz. Toyota: Marktwert in Dollar, Bilanz in
    Yen - ohne den Faktor fx aus der Datei liegt jedes Verhaeltnis um 150 falsch.
@@ -90,6 +133,27 @@ function marktwertBilanz(e) {
   return s.waehrung && s.waehrung === m.kursWaehrung ? m.marketCap : null;
 }
 
+/* Schulden in Bilanzwaehrung: gesamt und abzueglich liquider Mittel. EINE Stelle
+   fuer DCF, EV/EBIT und Tilgungsdauer. Die SEC-Zeile "longTermDebt" enthaelt weder
+   den kurzfristigen Teil noch Wertpapiere auf der Habenseite: Bei SAP standen so
+   4,6 statt 11,3 Milliarden Euro Schulden. Die Marktquelle hat deshalb Vorrang -
+   ohne laufende Mietvertraege nach US-GAAP (sec.miete), deren Miete schon Cashflow
+   und Betriebsergebnis mindert. Dieselbe Regel: schulden() in build_fundamentals.py. */
+function schuldenBilanz(e) {
+  const m = (e && e.markt) || {}, s = (e && e.sec) || {};
+  const fx = e && e.fx > 0 ? e.fx : s.waehrung && s.waehrung === m.kursWaehrung ? 1 : null;
+  if (fx && Number.isFinite(m.totalDebt) && Number.isFinite(m.netCash)) {
+    const miete = Math.min(m.totalDebt / fx, s.miete || 0);
+    return { schuld: m.totalDebt / fx - miete, netto: -m.netCash / fx - miete };
+  }
+  const schuld = s.totalDebt ?? s.longTermDebt ?? null;
+  return { schuld, netto: schuld == null ? null : schuld - (s.liquide ?? s.cash ?? 0) };
+}
+
+/** Beta nach Blume zur Eins gezogen. Fuer jede Aussage ueber KUENFTIGE
+    Kapitalkosten (CAPM, DCF); das rohe Beta beschreibt die Vergangenheit. */
+const betaBlume = b => AK_CONFIG.capm.blumeA * b + AK_CONFIG.capm.blumeB;
+
 /** Zwei Monatsreihen auf gemeinsame Monate bringen und Renditen bilden. */
 function cpPaare(reiheA, reiheB) {
   const keysA = [...reiheA.keys()].sort();
@@ -98,6 +162,7 @@ function cpPaare(reiheA, reiheB) {
   const a = [], b = [], monate = [];
   for (let i = 1; i < gemeinsam.length; i++) {
     const k0 = gemeinsam[i - 1], k1 = gemeinsam[i];
+    if (!cpFolgt(k0, k1)) continue;
     const pa0 = reiheA.get(k0), pa1 = reiheA.get(k1);
     const pb0 = reiheB.get(k0), pb1 = reiheB.get(k1);
     if (!(pa0 > 0 && pa1 > 0 && pb0 > 0 && pb1 > 0)) continue;
@@ -181,13 +246,15 @@ function cpDrawdown(t, c) {
   };
 }
 
-/** Annualisierte Volatilitaet ueber die letzten n Handelstage. */
-function cpVola(c, fenster) {
+/** Annualisierte Volatilitaet ueber die letzten n Handelstage. Nur, wenn die Reihe
+    mindestens drei Viertel des Fensters fuellt: "3 Jahre" aus 60 Tagen eines
+    Boersenneulings waere eine falsche Ueberschrift. */
+function cpVola(c, fenster, jahr = AK_CONFIG.risiko.handelstage) {
   const teil = c.slice(-(fenster + 1));
   const r = cpLogRenditen(teil);
-  if (r.length < Math.min(60, fenster / 4)) return null;
+  if (r.length < 0.75 * fenster) return null;
   const s = cpStd(r);
-  return s != null ? s * Math.sqrt(AK_CONFIG.risiko.handelstage) : null;
+  return s != null ? s * Math.sqrt(jahr) : null;
 }
 
 /**
@@ -200,17 +267,17 @@ function cpVola(c, fenster) {
  * einzelner ruhiger Titel vermuten laesst.
  */
 function cpRisiko(chart, bench) {
-  const K = AK_CONFIG.risiko;
+  const K = AK_CONFIG.risiko, J = kerzenJahr(chart);
   const out = {
-    volaKurz: cpVola(cpKurse(chart), K.fensterKurz),
-    volaLang: cpVola(cpKurse(chart), K.fensterLang),
+    volaKurz: cpVola(cpKurse(chart), J, J),
+    volaLang: cpVola(cpKurse(chart), J * K.fensterLang / K.handelstage, J),
     drawdown: cpDrawdown(chart.t, cpKurse(chart)),
     korr: null, korrN: null, einordnung: null,
   };
   if (bench && bench.c && bench.c.length > 60) {
     /* Korrelation auf Monatsbasis, aus demselben Grund wie beim Beta:
        Tagesrenditen verschiedener Boersen sind nicht gleichzeitig. */
-    const p = cpPaare(cpMonatsende(chart.t, cpKurse(chart)), cpMonatsende(bench.t, cpKurse(bench)));
+    const p = cpPaare(cpMonate(chart), cpMonate(bench));
     if (p.a.length >= 12) {
       const reg = cpRegression(p.a, p.b);
       out.korr = reg ? reg.korr : null;
@@ -234,7 +301,7 @@ function cpRisiko(chart, bench) {
  *
  *   beta        = Cov(Ri, Rm) / Var(Rm)          Steigung der Regression
  *   beta_adj    = 0,67 * beta + 0,33             Blume (1971)
- *   E(Ri)       = Rf + beta * Marktpraemie       Eigenkapitalkosten
+ *   E(Ri)       = Rf + beta_adj * Marktpraemie   Eigenkapitalkosten
  *   alpha       = Achsenabschnitt der Regression auf Ueberschussrenditen
  *   Sharpe      = Mittel(Ri − Rf) · 12 / (Streuung(Ri − Rf) · √12)
  *
@@ -243,24 +310,32 @@ function cpRisiko(chart, bench) {
  * Tagesreihen auf gleiche Laenge zu schneiden: Bei einer Hongkonger Aktie
  * gegen einen US-Index verschiebt das die Tage gegeneinander und misst
  * Zeitverschiebung als Marktrisiko mit.
+ *
+ * Zwei Zinsen, weil es zwei Fragen sind. Rueckblick (Alpha, Sharpe): Was haette
+ * sicheres Geld im SELBEN Monat gebracht? Das ist der Geldmarktzins jenes Monats.
+ * Ausblick (Eigenkapitalkosten): Was bringt eine sichere lange Anlage heute?
+ * Vorher galt der heutige Zins rueckwirkend auch fuer Jahre nahe der Nullzinsen.
+ *
+ * @param {number} rf  heutiger langfristiger Zins
+ * @param {Map<string,number>} [kurz]  Geldmarktzins p. a. je Monat, aus cpKurzzins()
  */
-function cpCapm(chart, bench, rf) {
+function cpCapm(chart, bench, rf, kurz) {
   const K = AK_CONFIG.capm;
   if (!bench || !bench.c || bench.c.length < 60) {
     return { grund: "Keine Vergleichsreihe für die Benchmark." };
   }
-  const p = cpPaare(cpMonatsende(chart.t, cpKurse(chart)), cpMonatsende(bench.t, cpKurse(bench)));
+  const p = cpPaare(cpMonate(chart), cpMonate(bench));
   if (p.a.length < K.minPunkte) {
     return { grund: `Nur ${p.a.length} gemeinsame Monate, mindestens ${K.minPunkte} nötig.` };
   }
-  const rfM = rf / 12;
-  const ye = p.a.map(v => v - rfM);
-  const xe = p.b.map(v => v - rfM);
+  const sicher = p.monate.map(m => cpZinsIm(kurz, m, rf) / 12);
+  const ye = p.a.map((v, i) => v - sicher[i]);
+  const xe = p.b.map((v, i) => v - sicher[i]);
   const reg = cpRegression(ye, xe);
   if (!reg) return { grund: "Die Regression ließ sich nicht rechnen." };
 
-  const betaAdj = K.blumeA * reg.beta + K.blumeB;
-  const ekKosten = rf + reg.beta * K.marktpraemie;
+  const betaAdj = betaBlume(reg.beta);
+  const ekKosten = rf + betaAdj * K.marktpraemie;
   const alphaJahr = reg.alpha * 12;
 
   /* Zaehler und Nenner aus DENSELBEN Monaten, wie Sharpe es definiert. Vorher
@@ -278,9 +353,24 @@ function cpCapm(chart, bench, rf) {
     monatVon: p.monate[0], monatBis: p.monate[p.monate.length - 1],
     ekKosten, alphaJahr, tAlpha: reg.tAlpha,
     alphaSignifikant: reg.tAlpha != null && Math.abs(reg.tAlpha) > 2,
-    cagr, sharpe, rf,
+    cagr, sharpe, rf, rfMittel: cpMittel(sicher) * 12, rfHistorisch: !!(kurz && kurz.size),
     stufe: reg.beta < K.defensiv ? "defensiv" : reg.beta > K.offensiv ? "offensiv" : "marktnah",
   };
+}
+
+/** Geldmarktzins einer Waehrung aus data/faktoren.json: Monat -> Zins p. a. */
+function cpKurzzins(faktoren, waehrung) {
+  const w = String(waehrung || "").toUpperCase();
+  const z = faktoren && faktoren.zinsen && faktoren.zinsen[w] && faktoren.zinsen[w].kurz;
+  return z ? new Map(z.monate.map((m, i) => [m, z.werte[i]])) : null;
+}
+/** Zins des Monats; am Rand der Reihe der naechstliegende, ohne Reihe `sonst`. */
+function cpZinsIm(kurz, monat, sonst) {
+  if (!kurz || !kurz.size) return sonst;
+  if (kurz.has(monat)) return kurz.get(monat);
+  let vorher = null, erster = null;
+  for (const [m, v] of kurz) { if (erster == null) erster = v; if (m < monat) vorher = v; }
+  return vorher ?? erster;
 }
 
 /* =====================================================================
@@ -292,20 +382,23 @@ function cpCapm(chart, bench, rf) {
  * Das Auslassen ist nicht Geschmack, sondern Teil des Befunds: Auf
  * Monatssicht wirkt ein Umkehreffekt, der das Signal sonst verwaessert.
  */
-function cpFensterRendite(c, monate, aus) {
-  const d = AK_CONFIG.momentum.handelstageMonat;
-  const ende = c.length - 1 - aus * d;
-  const start = ende - (monate - aus) * d;
-  if (start < 0 || ende <= start) return null;
-  return c[start] > 0 ? c[ende] / c[start] - 1 : null;
+function cpFensterLage(n, monate, aus, d = AK_CONFIG.momentum.handelstageMonat) {
+  const ende = n - 1 - Math.round(aus * d);
+  const start = n - 1 - Math.round(monate * d);
+  return start < 0 || ende <= start ? null : [start, ende];
+}
+function cpFensterRendite(c, monate, aus, d) {
+  const l = cpFensterLage(c.length, monate, aus, d);
+  return l && c[l[0]] > 0 ? c[l[1]] / c[l[0]] - 1 : null;
 }
 
 function cpMomentum(chart, bench) {
   const K = AK_CONFIG.momentum;
   const c = chart.c, k = cpKurse(chart);      // c fuer Kursmarken, k fuer Renditen
+  const J = kerzenJahr(chart), d = J / 12;
   const out = { fenster: [], relativ: null, umkehr: null, abstandHoch: null };
   for (const [monate, aus] of K.fenster) {
-    const r = cpFensterRendite(k, monate, aus);
+    const r = cpFensterRendite(k, monate, aus, d);
     out.fenster.push({
       name: aus ? `${monate}-${aus}` : `${monate} Monate`,
       monate, aus, rendite: r,
@@ -313,22 +406,22 @@ function cpMomentum(chart, bench) {
   }
   /* Risikoadjustiert: dieselbe Rendite bei halber Schwankung ist das
      staerkere Signal. */
-  const vola = cpVola(k, AK_CONFIG.risiko.fensterKurz);
+  const vola = cpVola(k, J, J);
   const haupt = out.fenster[0];
   out.proRisiko = (haupt && haupt.rendite != null && vola > 0) ? haupt.rendite / vola : null;
 
   if (bench && bench.c && bench.c.length > 60) {
-    const rb = cpFensterRendite(cpKurse(bench), K.fenster[0][0], K.fenster[0][1]);
+    const l = cpFensterLage(k.length, K.fenster[0][0], K.fenster[0][1], d), z = zoneVon(chart);
+    const rb = l && renditeZwischen(bench, boersenTag(chart.t[l[0]], z), boersenTag(chart.t[l[1]], z));
     if (haupt && haupt.rendite != null && rb != null) out.relativ = haupt.rendite - rb;
   }
 
-  const lang = cpFensterRendite(k, K.umkehrMonate, 0);
+  const lang = cpFensterRendite(k, K.umkehrMonate, 0, d);
   if (lang != null) {
     out.umkehr = { rendite: lang, warnung: lang >= K.umkehrSchwelle };
   }
 
-  const fenster = c.slice(-AK_CONFIG.risiko.fensterKurz);
-  const hoch = Math.max(...fenster, ...chart.h.slice(-AK_CONFIG.risiko.fensterKurz));
+  const hoch = Math.max(...c.slice(-J), ...chart.h.slice(-J));
   out.abstandHoch = hoch > 0 ? c[c.length - 1] / hoch - 1 : null;
   out.hoch52 = hoch;
   return out;
@@ -350,11 +443,10 @@ function cpVerhalten(chart) {
   const K = AK_CONFIG.verhalten;
   const c = chart.c, t = chart.t;
   const flags = [];
-  const kurs = c[c.length - 1];
+  const kurs = c[c.length - 1], J = kerzenJahr(chart), k = cpKurse(chart);
 
-  const fenster = c.slice(-AK_CONFIG.risiko.fensterKurz);
-  const hoch = Math.max(...fenster, ...chart.h.slice(-AK_CONFIG.risiko.fensterKurz));
-  const tief = Math.min(...fenster, ...chart.l.slice(-AK_CONFIG.risiko.fensterKurz));
+  const hoch = Math.max(...c.slice(-J), ...chart.h.slice(-J));
+  const tief = Math.min(...c.slice(-J), ...chart.l.slice(-J));
   const abstand = hoch > 0 ? kurs / hoch - 1 : null;
   if (abstand != null && abstand > -K.hochNaehe) {
     flags.push({
@@ -369,9 +461,9 @@ function cpVerhalten(chart) {
 
   /* Lotterie-Profil: Schiefe UND Schwankung. Die Schwellen stehen in
      config.js und sind dort an Messwerten begruendet, nicht gesetzt. */
-  const jahresRenditen = cpEinfachRenditen(c.slice(-(K.schiefeFenster + 1)));
+  const jahresRenditen = cpEinfachRenditen(k.slice(-(J + 1)));
   const schiefe = cpSchiefe(jahresRenditen);
-  const vola = cpVola(c, AK_CONFIG.risiko.fensterKurz);
+  const vola = cpVola(k, J, J);
   const maxTag = jahresRenditen.length ? Math.max(...jahresRenditen) : null;
   if (schiefe != null && schiefe >= K.schiefeSchwelle && vola != null && vola >= K.volaSchwelle) {
     flags.push({
@@ -450,23 +542,21 @@ function cpPortfolio(positionen, charts) {
   /* Monatsreihen, dann auf die GEMEINSAMEN Monate schneiden. Positionen aus
      verschiedenen Zeitzonen haben verschiedene Handelstage; nur ueber
      Monatsenden lassen sie sich ohne Verschiebung nebeneinanderlegen. */
-  const reihen = brauchbar.map(p => ({ p, m: cpMonatsende(charts.get(p.sym).t, cpKurse(charts.get(p.sym))) }));
+  const reihen = brauchbar.map(p => ({ p, m: cpMonate(charts.get(p.sym)) }));
   let monate = [...reihen[0].m.keys()];
   for (const r of reihen.slice(1)) monate = monate.filter(k => r.m.has(k));
   monate.sort();
   monate = monate.slice(-K.monate);
-  if (monate.length < K.minMonate) {
+  /* Nur echte Monatsschritte mit Kursen auf allen Seiten. Eine Luecke als 0 %
+     einzusetzen, macht jede Schwankung und jede Korrelation kleiner. */
+  const schritte = [];
+  for (let i = 1; i < monate.length; i++)
+    if (cpFolgt(monate[i - 1], monate[i]) && reihen.every(r => r.m.get(monate[i - 1]) > 0 && r.m.get(monate[i]) > 0)) schritte.push(i);
+  if (monate.length < K.minMonate || schritte.length < K.minMonate - 1) {
     return { grund: `Nur ${monate.length} gemeinsame Monate über alle Positionen, mindestens ${K.minMonate} nötig.` };
   }
 
-  const renditen = reihen.map(r => {
-    const out = [];
-    for (let i = 1; i < monate.length; i++) {
-      const a = r.m.get(monate[i - 1]), b = r.m.get(monate[i]);
-      out.push(a > 0 && b > 0 ? b / a - 1 : 0);
-    }
-    return out;
-  });
+  const renditen = reihen.map(r => schritte.map(i => r.m.get(monate[i]) / r.m.get(monate[i - 1]) - 1));
 
   const n = brauchbar.length, T = renditen[0].length;
   const summe = brauchbar.reduce((a, p) => a + p.value, 0);
@@ -574,7 +664,7 @@ function cpCape(cape, marktwert, kgv) {
     wert, kgv, verhaeltnis,
     jahre: cape.jahre, vollstaendig: cape.vollstaendig,
     verlustjahre: cape.verlustjahre, reihe: cape.reihe,
-    basisjahr: cape.basisjahr, waehrung: cape.waehrung,
+    basisjahr: cape.basisjahr, preisindex: cape.preisindex, waehrung: cape.waehrung,
     lage: verhaeltnis == null ? null
       : verhaeltnis < 0.6 ? "laufender Gewinn weit über dem Zehnjahresschnitt"
       : verhaeltnis > 1.6 ? "laufender Gewinn weit unter dem Zehnjahresschnitt"
@@ -664,12 +754,17 @@ function cpRegionWahl(symbol) {
   const k = teile.length > 1 ? teile[teile.length - 1].toUpperCase() : null;
   if (!k) return "US";
   const eu = ["DE", "F", "BE", "MU", "SG", "HM", "DU", "PA", "AS", "BR", "MI",
-              "MC", "LS", "VI", "HE", "ST", "CO", "OL", "IC", "AT", "L", "SW",
-              "WA", "PR", "IS"];
+              "MC", "LS", "VI", "HE", "ST", "CO", "OL", "IC", "AT", "L", "SW"];
   if (eu.includes(k)) return "EU";
   if (k === "T") return "JP";
-  if (["HK", "AX", "NZ", "SI", "KS", "KQ", "TW", "SS", "SZ", "NS", "BO"].includes(k)) return "AP";
-  return null;      // Kanada, Lateinamerika, Afrika - keine passende Reihe
+  /* Frenchs Region "Asia Pacific ex Japan" umfasst nur Australien, Hongkong,
+     Neuseeland und Singapur. Korea, Taiwan, China und Indien stehen bei ihm
+     unter den Schwellenlaendern - bis Dezember 2026 liefen sie hier falsch mit. */
+  if (["HK", "AX", "NZ", "SI"].includes(k)) return "AP";
+  if (["KS", "KQ", "TW", "TWO", "SS", "SZ", "NS", "BO", "SA", "MX", "JO", "SN", "JK", "BK", "KL",
+       "WA", "PR", "BD", "IS", "SR", "QA"].includes(k)) return "EM";
+  if (["TO", "V", "NE", "CN"].includes(k)) return "NA";
+  return null;
 }
 
 /**
@@ -699,7 +794,7 @@ function cpFaktorRegression(chart, faktoren, region) {
   if (chart.meta && chart.meta.currency && chart.meta.currency !== "USD") {
     return { grund: "Die Kursreihe ließ sich nicht in Dollar umrechnen – die Faktorrenditen sind Dollarrenditen." };
   }
-  const kurse = cpMonatsende(chart.t, cpKurse(chart));
+  const kurse = cpMonate(chart);
   const spalte = {}; R.spalten.forEach((n, i) => { spalte[n] = i; });
 
   /* Monatsrenditen des Titels auf die Faktormonate legen. Die Faktordatei
@@ -709,7 +804,7 @@ function cpFaktorRegression(chart, faktoren, region) {
     const m0 = R.monate[i - 1], m1 = R.monate[i];
     const k = x => x.slice(0, 4) + "-" + x.slice(4);
     const p0 = kurse.get(k(m0)), p1 = kurse.get(k(m1));
-    if (!(p0 > 0 && p1 > 0)) continue;
+    if (!(p0 > 0 && p1 > 0) || !cpFolgt(k(m0), k(m1))) continue;
     reihen.push({ monat: m1, r: p1 / p0 - 1, f: R.werte[i], rf: R.rf[i] });
   }
   const K = AK_CONFIG.faktoren;
@@ -826,7 +921,7 @@ function cpProfil(symbol, alle) {
     { id: "wert", name: "Wert", hoch: "günstig zum Buchwert", niedrig: "teuer zum Buchwert",
       note: "Buchwert geteilt durch Marktwert. Hoch heißt günstig gemessen am Eigenkapital (HML) – nicht günstig schlechthin." },
     { id: "profit", name: "Profitabilität", hoch: "profitabel", niedrig: "wenig profitabel",
-      note: "Bruttogewinn je Einheit Bilanzsumme (RMW)." },
+      note: "Bruttogewinn je Einheit Bilanzsumme, nach Novy-Marx (2013). Verwandt mit RMW, aber nicht dessen Definition: Fama und French teilen den operativen Gewinn durch das Eigenkapital." },
     { id: "investition", name: "Investition", hoch: "wächst stark", niedrig: "wächst verhalten",
       note: "Wachstum der Bilanzsumme. Verhalten wachsende Unternehmen schnitten besser ab (CMA) – hier ist der NIEDRIGE Rang die historisch ertragreichere Seite." },
   ];
@@ -996,16 +1091,15 @@ async function cpFaktoren() {
  * Fuer alles andere bleibt ^TNX: aktuell, taeglich, aus derselben Kursquelle.
  */
 async function cpRfFuer(waehrung) {
-  const w = String(waehrung || "").toUpperCase();
-  if (w === "EUR") {
-    const f = await cpFaktoren();
-    const z = f && f.zinsen && f.zinsen.EUR;
-    if (z && z.wert > 0) {
-      return { wert: z.wert, quelle: z.name, stand: z.stand, passt: true };
-    }
+  const w = String(waehrung || "").toUpperCase();        // "GBp" (Pence) wird zu GBP
+  const f = await cpFaktoren(), kurz = cpKurzzins(f, w);
+  const z = f && f.zinsen && f.zinsen[w];
+  /* Negative Renditen gab es wirklich (Schweiz, Bund bis 2022). */
+  if (w !== "USD" && z && Number.isFinite(z.wert)) {
+    return { wert: z.wert, quelle: z.name, stand: z.stand, passt: true, kurz };
   }
   const us = await cpRf();
-  return { ...us, passt: !w || w.startsWith(AK_CONFIG.capm.rfWaehrung) };
+  return { ...us, passt: !w || w.startsWith(AK_CONFIG.capm.rfWaehrung), kurz };
 }
 
 /** Benchmark in der Waehrung der Aktie: Eine Euro-Rendite gegen einen
@@ -1027,22 +1121,30 @@ async function cpBenchmark(symbol, waehrung) {
     in der Waehrung der BILANZ fuer den DCF. */
 async function cpKurz(item, chart) {
   const w = (chart.meta && chart.meta.currency) || "";
-  const [bench, rf, eur, usd, lang] = await Promise.all([
-    cpBenchmark(item.s, w), cpRfFuer(w), cpRfFuer("EUR"), cpRfFuer("USD"),
+  const [bench, rf, lang] = await Promise.all([
+    cpBenchmark(item.s, w), cpRfFuer(w),
     loadChart(item.s, AK_CONFIG.benchmark.jahre).catch(() => chart)]);
   return {
     rf, name: bench.name,
-    capm: cpCapm(lang, bench.reihe, rf.wert), korr: cpRisiko(lang, bench.reihe).korr,
-    rfBilanz: roh => ({ EUR: eur.passt ? eur.wert : null, USD: usd.wert })[roh && roh.sec && roh.sec.waehrung] ?? null,
+    capm: cpCapm(lang, bench.reihe, rf.wert, rf.kurz), korr: cpRisiko(lang, bench.reihe).korr,
+    /* Was sicheres Geld im Zeitraum der Reihe tatsaechlich brachte. */
+    rfMittel: cpMittel([...new Set(chart.t.map(t => boersenTag(t).slice(0, 7)))].map(m => cpZinsIm(rf.kurz, m, rf.wert))),
   };
+}
+/** Zins in der Waehrung der BILANZ, fuer den DCF. null, wenn es keinen passenden gibt. */
+async function cpRfBilanz(roh) {
+  const w = roh && roh.sec && roh.sec.waehrung;
+  if (!w) return null;
+  const z = await cpRfFuer(w);
+  return z.passt ? z.wert : null;
 }
 
 /** Alles rechnen. Die Daten kommen von aussen - die Funktion holt nichts. */
-function cpRechne(chart, bench, rf, roh, fund, faktoren, symbol, quer, inDollar) {
+function cpRechne(chart, bench, rf, roh, fund, faktoren, symbol, quer, inDollar, kurz) {
   const risiko = cpRisiko(chart, bench);
   return {
     risiko,
-    capm: cpCapm(chart, bench, rf),
+    capm: cpCapm(chart, bench, rf, kurz),
     momentum: cpMomentum(chart, bench),
     verhalten: cpVerhalten(chart),
     cape: cpCape(roh && roh.cape, marktwertBilanz(roh), (fund && fund.trailingPE) ?? (roh && roh.markt && roh.markt.trailingPE)),
@@ -1078,7 +1180,7 @@ function cpAbschnitt() {
 if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
   Object.assign(INFO, {
     cpVola: ["Volatilität (annualisiert)",
-      "Die Streuung der täglichen Log-Renditen, hochgerechnet auf ein Jahr: σ × √252.\n\n25 % heißt grob: In etwa zwei von drei Jahren liegt die Rendite im Bereich ±25 Prozentpunkte um den Mittelwert.\n\nMarkowitz (1952) hat Risiko erstmals so definiert – als Schwankung, nicht als Verlustwahrscheinlichkeit. Das ist eine Vereinfachung: Aufwärts- und Abwärtsbewegungen zählen gleich."],
+      "Die Streuung der täglichen Log-Renditen, hochgerechnet auf ein Jahr: σ × √252 (bei Krypto √365, dort wird täglich gehandelt).\n\n25 % heißt grob: In etwa zwei von drei Jahren liegt die Rendite im Bereich ±25 Prozentpunkte um den Mittelwert.\n\nMarkowitz (1952) hat Risiko erstmals so definiert – als Schwankung, nicht als Verlustwahrscheinlichkeit. Das ist eine Vereinfachung: Aufwärts- und Abwärtsbewegungen zählen gleich."],
     cpDrawdown: ["Maximaler Rückgang",
       "Der größte Verlust vom Höchststand bis zum Tiefpunkt innerhalb des betrachteten Zeitraums – und wie lange es gedauert hat, ihn aufzuholen.\n\nDie Erholungsdauer gehört dazu: Minus 30 Prozent, nach zwei Monaten aufgeholt, ist etwas anderes als dieselben 30 Prozent über vier Jahre."],
     cpKorr: ["Korrelation zur Benchmark",
@@ -1088,11 +1190,11 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpR2: ["Bestimmtheitsmaß (R²)",
       "Welcher Anteil der Kursbewegung sich durch den Index erklären lässt. 0,47 heißt: 47 % durch den Markt, 53 % titelspezifisch.\n\nWichtig für die Einordnung des Betas: Bei niedrigem R² ist das Beta eine schlecht bestimmte Zahl, egal wie präzise es aussieht."],
     cpEk: ["Eigenkapitalkosten",
-      "Die Rendite, die ein Anleger für dieses Risiko verlangen sollte: E(R) = Rf + β × Marktrisikoprämie.\n\nRf ist die Rendite der 10-jährigen US-Staatsanleihe, die Marktrisikoprämie eine Annahme (Standard 5,5 %, einstellbar in config.js).\n\nWird später als Abzinsungssatz in der DCF-Bewertung gebraucht. Keine Messung, sondern eine Rechnung aus zwei Annahmen – entsprechend grob."],
+      "Die Rendite, die ein Anleger für dieses Risiko verlangen sollte: E(R) = Rf + β × Marktrisikoprämie.\n\nRf ist die heutige Rendite einer zehnjährigen Staatsanleihe in der Währung der Aktie, die Marktrisikoprämie eine Annahme (Standard 5,5 %, einstellbar in config.js). Eingesetzt wird das nach Blume bereinigte Beta, weil es um künftige Kosten geht.\n\nDieselbe Formel liefert den Abzinsungssatz der DCF-Bewertung. Keine Messung, sondern eine Rechnung aus zwei Annahmen – entsprechend grob."],
     cpAlpha: ["Jensens Alpha",
-      "Die Rendite über das hinaus, was das Beta erklärt: α = Ri − [Rf + β × (Rm − Rf)], hier der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet.\n\nEntscheidend ist die t-Statistik daneben: Erst ab etwa |t| > 2 ist das Alpha von null zu unterscheiden. Darunter ist es Zufall, auch wenn die Zahl groß aussieht.\n\nAlpha ist rückblickend. Carhart (1997) hat gezeigt, dass scheinbares Können von Fondsmanagern fast vollständig durch Faktor-Exposure erklärbar war."],
+      "Die Rendite über das hinaus, was das Beta erklärt: α = Ri − [Rf + β × (Rm − Rf)], hier der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet. Rf ist der Geldmarktzins des jeweiligen Monats, nicht der heutige.\n\nEntscheidend ist die t-Statistik daneben: Erst ab etwa |t| > 2 ist das Alpha von null zu unterscheiden. Darunter ist es Zufall, auch wenn die Zahl groß aussieht.\n\nAlpha ist rückblickend. Carhart (1997) hat gezeigt, dass scheinbares Können von Fondsmanagern fast vollständig durch Faktor-Exposure erklärbar war."],
     cpSharpe: ["Sharpe-Verhältnis",
-      "Überrendite je Einheit Schwankung: Mittelwert der monatlichen Überschussrenditen × 12, geteilt durch ihre Streuung × √12. Zähler und Nenner stammen aus denselben Monaten, Ausschüttungen sind enthalten.\n\nDie daneben genannte Rendite p. a. ist die tatsächliche Wertentwicklung (geometrisch) und liegt deshalb etwas unter dem Mittelwert.\n\nNegativ heißt: Der Titel hat weniger gebracht als risikoloses Anlegen, bei vollem Risiko."],
+      "Überrendite je Einheit Schwankung: Mittelwert der monatlichen Überschussrenditen × 12, geteilt durch ihre Streuung × √12. Abgezogen wird der Geldmarktzins des jeweiligen Monats. Zähler und Nenner stammen aus denselben Monaten, Ausschüttungen sind enthalten.\n\nDie daneben genannte Rendite p. a. ist die tatsächliche Wertentwicklung (geometrisch) und liegt deshalb etwas unter dem Mittelwert.\n\nNegativ heißt: Der Titel hat weniger gebracht als risikoloses Anlegen, bei vollem Risiko."],
     cpMom: ["Momentum (12-1)",
       "Die Rendite der letzten zwölf Monate ohne den jüngsten Monat.\n\nDer letzte Monat bleibt bewusst außen vor: kurzfristig wirkt ein Umkehreffekt, der das Signal sonst verwässert. Das ist Teil des Befunds von Jegadeesh & Titman (1993), nicht Geschmack.\n\nSie fanden rund 1 % Überrendite pro Monat für das obere gegen das untere Dezil. Wichtig: Das ist ein Querschnittseffekt über viele Aktien. Auf einen einzelnen Titel angewandt ist es eine Einordnung, keine Prognose – und Momentum kann abrupt drehen, besonders nach Crashs."],
     cpUmkehr: ["Umkehrrisiko (36 Monate)",
@@ -1108,7 +1210,7 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpWert: ["Faktor Wert (HML)",
       "Buchwert des Eigenkapitals geteilt durch den Marktwert, als Perzentilrang. Hoch heißt: günstig gemessen am Eigenkapital.\n\nFama & French (1993): Aktien mit hohem Buch-zu-Marktwert rentierten höher – HML für „high minus low“.\n\nZwei Vorbehalte. Erstens heißt „günstig zum Buchwert“ nicht „günstig“: Ein niedriger Buchwert kann auch heißen, dass das Geschäft auf immateriellen Werten beruht, die in keiner Bilanz stehen. Zweitens war die Wertprämie von etwa 2007 bis 2020 schwach. Bei Banken und Versicherungen ist der Buchwert ohnehin nur eingeschränkt vergleichbar."],
     cpProfit: ["Faktor Profitabilität (RMW)",
-      "Bruttogewinn je Einheit Bilanzsumme, als Perzentilrang.\n\nFama & French (2015) nahmen diesen Faktor neu auf: Profitable Unternehmen rentierten besser als wenig profitable – RMW für „robust minus weak“.\n\nBanken und Versicherungen weisen keinen Bruttogewinn aus; für sie bleibt die Zeile leer, statt eine andere Größe hineinzurechnen."],
+      "Bruttogewinn je Einheit Bilanzsumme, als Perzentilrang.\n\nDas ist das Maß von Novy-Marx (2013): Profitable Unternehmen rentierten besser als wenig profitable. Fama & French (2015) nahmen den Gedanken als Faktor RMW („robust minus weak“) auf, teilen aber den operativen Gewinn durch das Eigenkapital.\n\nBanken und Versicherungen weisen keinen Bruttogewinn aus; für sie bleibt die Zeile leer, statt eine andere Größe hineinzurechnen."],
     cpInvest: ["Faktor Investition (CMA)",
       "Wachstum der Bilanzsumme gegenüber dem Vorjahr, als Perzentilrang.\n\nFama & French (2015): Unternehmen, die ihre Bilanz verhalten ausweiten, schnitten besser ab als stark investierende – CMA für „conservative minus aggressive“.\n\nAchtung bei der Leserichtung: Hier ist der NIEDRIGE Rang die historisch ertragreichere Seite. Bei allen anderen Faktoren ist es der hohe."],
     cpLadung: ["Faktorladung",
@@ -1203,14 +1305,14 @@ function cpZeige(out, erg, bench, rf, chart, item) {
          schwach ? `<b class="cp-warn">unter 0,20 – das Beta ist hier schlecht bestimmt</b>`
                  : `${cpP(cm.r2, 0)} der Bewegung erklärt der Index`)}
       ${cpZeile("Eigenkapitalkosten", cpP(cm.ekKosten),
-         `${cpP(rf.wert)} Zins + ${cpZ(cm.beta)} × ${cpP(AK_CONFIG.capm.marktpraemie)} Prämie`)}
+         `${cpP(rf.wert)} Zins + ${cpZ(cm.betaAdj)} (bereinigtes Beta) × ${cpP(AK_CONFIG.capm.marktpraemie)} Prämie`)}
       ${cpZeile("Jensens Alpha", cpP(cm.alphaJahr),
          cm.tAlpha == null ? "" : cm.alphaSignifikant
            ? `t = ${cpZ(cm.tAlpha, 1)} – <b class="cp-ok">von null zu unterscheiden</b>`
            : `t = ${cpZ(cm.tAlpha, 1)} – <b>nicht von null zu unterscheiden</b>`,
          cm.alphaJahr >= 0 ? "up" : "down")}
       ${cpZeile("Sharpe-Verhältnis", cpZ(cm.sharpe),
-         cm.cagr != null ? `${cpP(cm.cagr)} p. a. über ${cm.n} Monate` : "",
+         cm.cagr != null ? `${cpP(cm.cagr)} p. a. über ${cm.n} Monate, sicheres Geld ${cpP(cm.rfMittel)}` : "",
          cm.sharpe == null ? "" : cm.sharpe >= 0.5 ? "up" : cm.sharpe < 0 ? "down" : "")}`;
   }
 
@@ -1276,8 +1378,8 @@ function cpZeige(out, erg, bench, rf, chart, item) {
          cape.verhaeltnis == null ? "" : `${cpZ(cape.verhaeltnis, 2)} × des zyklusbereinigten – ${e(cape.lage)}`)}
       ${cape.verlustjahre ? cpZeile("Verlustjahre im Schnitt", String(cape.verlustjahre),
          "gehen mit negativem Vorzeichen in den Durchschnitt ein") : ""}
-      <p class="cp-fuss">Gewinne der SEC-Jahresabschlüsse, mit dem US-Verbraucherpreisindex
-        auf die Kaufkraft von ${cape.basisjahr} gebracht. Gerechnet auf dem Gesamtgewinn,
+      <p class="cp-fuss">Gewinne der SEC-Jahresabschlüsse, mit dem Verbraucherpreisindex
+        ${e(cape.preisindex || "der USA")} auf die Kaufkraft von ${cape.basisjahr} gebracht. Gerechnet auf dem Gesamtgewinn,
         nicht je Aktie: Ein Aktiensplit ändert den Gewinn je Aktie, ohne dass sich am
         Unternehmen etwas ändert – Nvidias 10:1-Teilung 2024 ließ ihn von 12,08 auf 2,98
         fallen. Marktwert und Gesamtgewinn sind beide Aggregate und dagegen unempfindlich.
@@ -1644,7 +1746,7 @@ async function cpVerdrahte(item, chart, fund) {
       }
     } catch (err) { /* ohne Datei einfach kein CAPE und kein Profil */ }
     const inDollar = await inWaehrung(lang, "USD", AK_CONFIG.benchmark.jahre).catch(() => lang);
-    const erg = cpRechne(lang, bench.reihe, rf.wert, roh, fund, faktoren, item.s, quer, inDollar);
+    const erg = cpRechne(lang, bench.reihe, rf.wert, roh, fund, faktoren, item.s, quer, inDollar, rf.kurz);
     cpScoreDazu(erg, roh, fund, cpGewichte());
     cpStand = { erg, bench, rf, lang, item, roh, fund };
     cpZeige(out, erg, bench, rf, lang, item);
