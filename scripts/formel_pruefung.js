@@ -100,6 +100,17 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   let laeuft = true; try { await M.doRefresh(false); await M.doRefresh(true); } catch (e) { laeuft = false; console.log("       " + e.message); }
   pruef("beide Arten laufen durch (im Dezember 2026 brach der Knopf mit einem Fehler ab)", laeuft);
 
+  console.log("Kursmarken");
+  pruef("deutsche Zahlen", M.mkZahl("1.234,50") === 1234.5 && M.mkZahl("200") === 200 && M.mkZahl("12.5") === 12.5 && M.mkZahl("abc") === null && M.mkZahl("1.234", 1100) === 1234 && M.mkZahl("1.234", 1.1) === 1.234);
+  { const t = { s: "TEST", n: "Test" }, z = { entryLow: 90, entryHigh: 95, stop: 85, t1: null, t2: null };
+    M.Marken.setze("TEST", { art: "kurs", p: 110, auf: true }); M.Marken.setze("TEST", { art: "zone" });
+    pruef("dazwischen bleibt es still", M.mkPruefe(t, { price: 105, zones: z }, "EUR").length === 0);
+    pruef("Kurs erreicht", M.mkPruefe(t, { price: 110, zones: z }, "EUR").length === 1);
+    pruef("nur einmal gemeldet", M.mkPruefe(t, { price: 112, zones: z }, "EUR").length === 0);
+    pruef("Einstiegszone erreicht", M.mkPruefe(t, { price: 95, zones: z }, "EUR").length === 1);
+    pruef("Zone auch ohne Ziel auf der Karte", M.cardZone({ price: 100, zones: z }).includes("kein Widerstand"));
+    pruef("Band ohne Ziel hat keine kaputten Zahlen", !/NaN|Infinity|null/.test(M.buildZoneBand({ price: 100, zones: z }, "EUR"))); }
+
   console.log("Themensuche");
   const idx = M.suBaue([["A", "Alpha Cooling", "Germany", "Machinery", "M", "liquid cooling data center"], ["B", "Beta Bank", "Germany", "Banks", "L", "deposits loans"],
     ["C", "Gamma Inc.", "China", "Machinery", "M", "liquid cooling racks"], ["D", "Cooling ETF", "", "Tech", "ETF", "data center"], ["A2", "Alpha Cooling AG", "Germany", "Machinery", "M", "liquid"]]);

@@ -972,3 +972,25 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
 /* Neben der Seitenleiste ist weniger Platz: feste Spalten, damit die Knoepfe in der Zeile bleiben. */
 @media(min-width:901px) and (max-width:1340px){.ch-row{grid-template-columns:48px minmax(0,1fr) repeat(5,70px) auto;gap:9px}}
 @media(max-width:620px){.sect-h{flex-wrap:wrap;row-gap:4px}.sect-tools{flex-wrap:wrap}}
+
+/* ---------- Detailansicht: Sprungleiste, Kursmarken ---------- */
+.p-nav{position:sticky;top:0;z-index:5;display:flex;gap:4px;margin:16px -28px 0;padding:9px 24px;overflow-x:auto;background:var(--bg2);border-bottom:1px solid var(--line);scrollbar-width:none}
+.p-nav::-webkit-scrollbar{display:none}
+.p-nav button{flex:none;font:500 12.5px var(--sans);color:var(--muted);padding:6px 11px;border-radius:8px}
+.p-nav button:hover{color:var(--ink)}
+.p-nav button.on{background:var(--surface2);color:var(--ink)}
+.mk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;font-size:13px;color:var(--muted)}
+.mk input{width:112px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--ink);font:500 13px var(--mono)}
+.mk input:focus{outline:none;border-color:var(--accent)}
+.mk-btn{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:500 12.5px var(--sans);color:var(--ink)}
+.mk-btn:hover{border-color:var(--accent)}
+.mk-btn:disabled{opacity:.5;cursor:default;border-color:var(--line)}
+.mk-chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border-radius:8px;padding:6px 6px 6px 11px;color:var(--ink);font-size:12.5px}
+.mk-chip.da{color:var(--warn)}
+.mk-chip button{color:var(--muted);padding:2px 6px;border-radius:5px}
+.mk-chip button:hover{color:var(--ink)}
+.mk-info{flex-basis:100%;font-size:12px;color:var(--faint)}
+.c-marke{font:500 11.5px var(--sans);color:var(--muted);margin-top:8px}
+.c-marke.da{color:var(--warn)}
+.dp-empty .dp-acts{justify-content:center;margin-bottom:14px}
+@media print{.p-nav,.mk{display:none}}

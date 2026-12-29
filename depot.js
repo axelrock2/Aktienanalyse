@@ -484,7 +484,8 @@ async function renderDepot() {
 
   if (DepotUI.busy) return;
   DepotUI.busy = true;
-  box.innerHTML = `<div class="dp-loading"><span class="spin"></span> Depot wird berechnet …</div>`;
+  /* Beim Aktualisieren bleibt der alte Stand stehen, bis der neue fertig ist. */
+  if (!box.querySelector(".dp-cards")) box.innerHTML = `<div class="dp-loading"><span class="spin"></span> Depot wird berechnet …</div>`;
 
   let rows = [], charts = new Map(), series = null, spanne = "5y";
   try {
@@ -1207,7 +1208,7 @@ function dpPaintSugg(rows, pick) {
 /* ---------- Sicherung ---------- */
 function dpExport() {
   const payload = { app: "aktien-cockpit-depot", version: 2,
-                    exported: new Date().toISOString(), positions: Depot.list(), favoriten: Favs.list() };
+                    exported: new Date().toISOString(), positions: Depot.list(), favoriten: Favs.list(), marken: Marken.alle() };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1228,6 +1229,7 @@ function dpImport() {
         const d = JSON.parse(fr.result);
         const favs = (Array.isArray(d.favoriten) ? d.favoriten : []).filter(f => f && typeof f.s === "string" && !Favs.has(f.s));
         for (const f of favs) Favs.add({ s: f.s, n: String(f.n || f.s), c: String(f.c || ""), e: String(f.e || ""), sec: String(f.sec || ""), etf: !!f.etf });
+        if (d.marken) Marken.einlesen(d.marken);
         let arr = Array.isArray(d) ? d : (d.positions || d.tx);
         /* Sicherung ohne Depot: Die Favoriten sind dann schon alles. */
         if (Array.isArray(d.favoriten) && Array.isArray(arr) && !arr.length) return;

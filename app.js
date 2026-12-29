@@ -871,7 +871,8 @@ function autoArm() {
   clearInterval(Refresh.timer);
   if (!Refresh.autoMin) return;
   Refresh.timer = setInterval(() => {
-    if (document.visibilityState !== "visible") return;   // im Hintergrund keine Last erzeugen
+    /* Im Hintergrund: Browser gar nicht, Mac-App alle fuenf Minuten (Kursmarken). */
+    if (document.visibilityState !== "visible" && !(window.akMelden && Date.now() - Refresh.lastRun > 290000)) return;
     doRefresh(false);
   }, Refresh.autoMin * 60000);
 }
@@ -1948,7 +1949,7 @@ const Favs = {
   list() { try { return JSON.parse(localStorage.getItem("ak.favs")) || []; } catch (e) { return []; } },
   has(sym) { return this.list().some(f => f.s === sym); },
   add(item) { const l = this.list(); if (!l.some(f => f.s === item.s)) { l.push({ s: item.s, n: item.n, c: item.c || "", e: item.e || "", sec: item.sec || "" }); localStorage.setItem("ak.favs", JSON.stringify(l)); } renderFavs(); },
-  remove(sym) { localStorage.setItem("ak.favs", JSON.stringify(this.list().filter(f => f.s !== sym))); renderFavs(); },
+  remove(sym) { Marken.schreibe(sym, []); localStorage.setItem("ak.favs", JSON.stringify(this.list().filter(f => f.s !== sym))); renderFavs(); },
 };
 
 /* ---------- Lade-Warteschlange (max. 2 parallel, schont die Datenquelle) ---------- */
@@ -1997,14 +1998,14 @@ function renderFavs(still) {
    Alle Angaben in Prozent, daher unabhängig von der eingestellten Anzeigewährung. */
 function cardZone(a) {
   const z = a.zones, p = a.price;
-  /* z.t1 kann jetzt null sein, wenn ueber dem Kurs kein belastbares Niveau
-     liegt. isFinite(null) ist true und faengt das NICHT ab - deshalb die
-     ausdrueckliche Pruefung. */
-  if (!z || z.t1 == null || !isFinite(p) || !isFinite(z.stop) || !isFinite(z.entryLow) || !isFinite(z.t1))
+  /* z.t1 ist null, wenn ueber dem Kurs kein belastbares Niveau liegt, etwa am
+     Hoch. Stop und Einstiegszone gibt es dann trotzdem. */
+  const ziel = z && z.t1 != null;
+  if (!z || !isFinite(p) || !isFinite(z.stop) || !isFinite(z.entryLow))
     return `<div class="cz-na">Zonen für diesen Titel nicht berechenbar</div>`;
 
   const lo = Math.min(z.stop, p) * 0.99;
-  const hi = Math.max(z.t2 ?? z.t1, z.t1, p) * 1.01;
+  const hi = Math.max(z.t2 ?? 0, z.t1 ?? 0, z.entryHigh, p) * 1.01;
   const span = hi - lo;
   if (!(span > 0)) return `<div class="cz-na">Zonen für diesen Titel nicht berechenbar</div>`;
   const pos = v => clamp((v - lo) / span * 100, 0, 100);
@@ -2012,8 +2013,8 @@ function cardZone(a) {
   /* Zustand gegenüber der Einstiegszone */
   const inZone = p <= z.entryHigh * 1.0005;
   const overZone = inZone ? 0 : (p / z.entryHigh - 1);
-  const reached = z.t1 <= p * 1.0005;
-  const upside = reached ? 0 : (z.t1 / p - 1);
+  const reached = ziel && z.t1 <= p * 1.0005;
+  const upside = !ziel || reached ? 0 : (z.t1 / p - 1);
 
   /* Abstand zur Zonenbasis (Unterstützung bzw. gleitender Durchschnitt).
      Innerhalb der Zone differenziert dieser Wert weiter, statt bei allen
@@ -2022,13 +2023,13 @@ function cardZone(a) {
   const left = inZone
     ? `<span class="cz-in">In Zone · ${cushion == null ? "–" : fmtPct(cushion, false)}</span>`
     : `<span>${fmtPct(overZone, false)} über Zone</span>`;
-  const right = reached
+  const right = !ziel ? `<span>kein Widerstand darüber</span>` : reached
     ? `<b class="cz-up">Ziel erreicht</b>`
     : `<b>${fmtPct(upside)} bis Ziel</b>`;
 
   const segStop = `<span class="cz-seg cz-stop" style="left:0;width:${pos(z.stop)}%"></span>`;
   const segEntry = `<span class="cz-seg cz-entry" style="left:${pos(z.entryLow)}%;width:${Math.max(1.5, pos(z.entryHigh) - pos(z.entryLow))}%"></span>`;
-  const segTarget = `<span class="cz-seg cz-target" style="left:${pos(z.t1)}%;width:${100 - pos(z.t1)}%"></span>`;
+  const segTarget = !ziel ? "" : `<span class="cz-seg cz-target" style="left:${pos(z.t1)}%;width:${100 - pos(z.t1)}%"></span>`;
 
   return `<div class="cz" title="Band: Stop · Einstiegszone · aktueller Kurs · Zielbereich. Links: Abstand des Kurses zur Zonenbasis (Unterstützung bzw. gleitender Durchschnitt) bzw. zur Zonenobergrenze. Rechts: Abstand bis Ziel 1.">
       <div class="cz-track">${segStop}${segEntry}${segTarget}
@@ -2057,6 +2058,7 @@ async function fillCard(card, f) {
     const a = analyse(chart, fund, bench);
     analysisCache.set(f.s, { chart, fund, a, t: Date.now() });
     const cur = chart.meta.currency || "";
+    mkPruefe(f, a, cur);
     await fxEnsure(cur);
     card.innerHTML = `<button class="rm" title="Aus Favoriten entfernen" aria-label="Entfernen">✕</button>
       <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(f.e) : ""}</div>
@@ -2066,12 +2068,21 @@ async function fillCard(card, f) {
         <div class="scr"><span>Timing</span><div class="bar"><i style="width:${a.timing ?? 0}%"></i></div><b>${a.timing ?? "–"}</b></div>
         <div class="scr"><span>Qualität</span><div class="bar"><i style="width:${a.quality ?? 0}%;${a.quality==null?"background:var(--faint)":""}"></i></div><b>${a.quality ?? "–"}</b></div>
       </div>
-      ${cardZone(a)}
+      ${cardZone(a)}${mkKarte(f.s, cur)}
       <div class="c-foot">${a.trendUp ? "Aufwärtstrend" : "Kein Aufwärtstrend"}</div>
       <span class="ampel a-${a.ampel}" title="Gesamteinschätzung"></span>`;
     card.querySelector(".rm").onclick = () => Favs.remove(f.s);
+    card.classList.remove("err");
+    card.dataset.t = Date.now();
+    /* Ist der Titel gerade geoeffnet, laeuft sein Kurs oben mit. */
+    if (currentItem && currentItem.s === f.s && panel.classList.contains("open") && panel.querySelector(".p-price")) {
+      panel.querySelector(".p-price").textContent = money(a.price, cur);
+      const c = panel.querySelector(".p-chg"); c.textContent = fmtPct(a.dayChg); c.className = "p-chg " + chgCls(a.dayChg);
+    }
     freshText();
   } catch (e) {
+    /* Kurzer Netzausfall: Der letzte Stand bleibt stehen, die Frische-Anzeige altert. */
+    if (card.dataset.t) { Fresh.note(+card.dataset.t); freshText(); return; }
     card.classList.add("err");
     card.innerHTML = `<button class="rm" title="Entfernen" aria-label="Entfernen">✕</button>
       <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}</div>
@@ -2194,8 +2205,10 @@ async function openDetail(item) {
       analysisCache.set(item.s, { chart, fund, a, t: Date.now() });
     }
     await fxEnsure(chart.meta.currency);
+    if (currentItem !== item) return;            // inzwischen wurde ein anderer Titel geoeffnet
     renderDetail(item, chart, fund, a);
   } catch (e) {
+    if (currentItem !== item) return;
     panel.querySelector(".p-in").innerHTML += `<div class="notice">Daten für <b>${esc(item.s)}</b> sind gerade nicht erreichbar. Das passiert gelegentlich bei den kostenlosen Datenwegen – bitte in ein paar Sekunden erneut öffnen.</div>`;
   }
 }
@@ -2229,17 +2242,21 @@ function renderDetail(item, chart, fund, a) {
     </div>
     ${fxBanner(cur)}
 
-    ${istAktie(chart) ? `<button class="p-dossier">Analyse-Dossier erstellen
-      <small>16-Phasen-Bericht: Risikometriken, Faktoren, Konsens &amp; Katalysatoren – mit klarer Kennzeichnung, was berechnet, abgerufen und selbst zu beurteilen ist</small>
-    </button>
+    <nav class="p-nav" aria-label="Abschnitte"></nav>
 
-    <button class="p-xlsx">Bewertungsmodell als Tabelle (.xlsx)
-      <small>DCF, WACC, Multiplikatoren und Sensitivitätsmatrix mit echten Formeln – Annahmen änderbar, öffnet in Numbers und Excel</small>
-    </button>` : ""}
+    <div id="mk-box"></div>
 
-    <div class="blk" id="rd-blk">
-      <h3>Rundum-Blick</h3>
-      <div id="rd-out"><p class="cp-leer"><span class="spin"></span> Alle Methoden werden gerechnet …</p></div>
+    <div class="blk">
+      <h3>Kursverlauf</h3>
+      <div class="chart-tools">
+        <button class="rbtn" data-d="126">6 M</button>
+        <button class="rbtn on" data-d="252">1 J</button>
+        <button class="rbtn" data-d="504">2 J</button>
+        <span class="chart-tools-sep"></span>
+        <button class="mbtn on" data-m="candle">Kerzen</button>
+        <button class="mbtn" data-m="line">Linie</button>
+      </div>
+      <div class="chartbox"><canvas id="cv"></canvas></div>
     </div>
 
     <div class="blk">
@@ -2259,6 +2276,11 @@ function renderDetail(item, chart, fund, a) {
       ${z.crv != null && z.crv < 2 && a.trendUp ? `<div class="notice">Chance/Risiko liegt unter 2:1 – viele Profis warten in so einem Fall auf einen Rücklauf in die Einstiegszone, statt zum aktuellen Kurs zu kaufen.</div>` : ""}
     </div>
 
+    <div class="blk" id="rd-blk">
+      <h3>Rundum-Blick</h3>
+      <div id="rd-out"><p class="cp-leer"><span class="spin"></span> Alle Methoden werden gerechnet …</p></div>
+    </div>
+
     <div class="blk">
       <h3>Bewertung in zwei Dimensionen</h3>
       <div class="sc-grid">
@@ -2271,19 +2293,6 @@ function renderDetail(item, chart, fund, a) {
           ${a.qcomps ? compRows(a.qcomps) : `<p style="font-size:12.5px;color:var(--muted)">${!istAktie(chart) ? "Dieser Wert gilt nur für Unternehmen. Für dieses Instrument zählen Trend und Risiko im Rundum-Blick." : `Fundamentaldaten sind für diesen Titel über die freien Datenwege gerade nicht abrufbar. Der Timing-Score bleibt davon unberührt.`}</p>`}
         </div>
       </div>
-    </div>
-
-    <div class="blk">
-      <h3>Kursverlauf</h3>
-      <div class="chart-tools">
-        <button class="rbtn" data-d="126">6 M</button>
-        <button class="rbtn on" data-d="252">1 J</button>
-        <button class="rbtn" data-d="504">2 J</button>
-        <span class="chart-tools-sep"></span>
-        <button class="mbtn on" data-m="candle">Kerzen</button>
-        <button class="mbtn" data-m="line">Linie</button>
-      </div>
-      <div class="chartbox"><canvas id="cv"></canvas></div>
     </div>
 
     ${typeof cpAbschnitt === "function" ? cpAbschnitt() : ""}
@@ -2311,6 +2320,16 @@ function renderDetail(item, chart, fund, a) {
       </div>
     </div>
 
+    <div class="blk"><h3>Berichte</h3>
+    ${istAktie(chart) ? `<button class="p-dossier">Analyse-Dossier erstellen
+      <small>16-Phasen-Bericht: Risikometriken, Faktoren, Konsens &amp; Katalysatoren – mit klarer Kennzeichnung, was berechnet, abgerufen und selbst zu beurteilen ist</small>
+    </button>
+
+    <button class="p-xlsx">Bewertungsmodell als Tabelle (.xlsx)
+      <small>DCF, WACC, Multiplikatoren und Sensitivitätsmatrix mit echten Formeln – Annahmen änderbar, öffnet in Numbers und Excel</small>
+    </button>` : ""}
+    ${istAktie(chart) ? "" : `<p class="cp-leer">Dossier und Bewertungsmodell gibt es nur für Unternehmen.</p>`}</div>
+
     <div class="blk">
       <h3>So liest du diese Seite</h3>
       <div class="hintlist">
@@ -2323,10 +2342,13 @@ function renderDetail(item, chart, fund, a) {
   </div>`;
 
   panel.querySelector(".p-close").onclick = closeDetail;
+  detailNav();
+  mkZeige(item, a, cur);
   const favBtn = panel.querySelector(".p-fav");
   favBtn.onclick = () => {
     if (Favs.has(item.s)) { Favs.remove(item.s); favBtn.classList.remove("on"); favBtn.textContent = "+ Favorit"; }
     else { Favs.add(item); favBtn.classList.add("on"); favBtn.textContent = "✓ Favorit"; }
+    mkZeige(item, a, cur);
   };
   const xlsxBtn = panel.querySelector(".p-xlsx");
   if (xlsxBtn) xlsxBtn.onclick = () => vxExport(item, chart, fund, a, xlsxBtn);
@@ -2353,16 +2375,34 @@ function renderDetail(item, chart, fund, a) {
   if (typeof elVerdrahte === "function") elVerdrahte(item, chart, draw);
 }
 
+/* Sprungleiste. Die Abschnitte liest sie aus den Ueberschriften. */
+const NAV_KURZ = { "Einstiegs- & Ausstiegszonen": "Zonen", "Bewertung in zwei Dimensionen": "Scores", "Analyse-Cockpit": "Risiko & Faktoren",
+  "Elliot Wellen bestimmen": "Elliott", "So liest du diese Seite": null };
+function detailNav() {
+  const nav = panel.querySelector(".p-nav"), ziele = [];
+  panel.querySelectorAll(".p-in h3").forEach(h => {
+    const t = (h.firstChild && h.firstChild.textContent || "").trim();
+    const kurz = t in NAV_KURZ ? NAV_KURZ[t] : t;
+    if (!kurz) return;
+    const b = el("button", "", esc(kurz));
+    b.onclick = () => panel.scrollTo({ top: h.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - nav.offsetHeight - 14, behavior: "smooth" });
+    nav.append(b); ziele.push([h, b]);
+  });
+  panel.onscroll = () => {
+    if (!nav.isConnected) { panel.onscroll = null; return; }
+    let da = ziele[0];
+    for (const z of ziele) if (z[0].getBoundingClientRect().top < nav.getBoundingClientRect().bottom + 40) da = z;
+    for (const z of ziele) z[1].classList.toggle("on", z === da);
+  };
+  panel.scrollTop = 0; panel.onscroll();
+}
+
 /* Zonen-Band (Signaturelement) */
 function buildZoneBand(a, cur) {
   const z = a.zones;
-  /* Ohne belastbares Ziel gaebe es nichts zu zeichnen - dann lieber die
-     Begruendung als ein Band mit erfundener Marke. */
-  if (z.t1 == null) {
-    return `<div class="zb-leer">Über dem Kurs liegt derzeit kein Widerstand, der weiter als
-      eine Tagesspanne entfernt ist – ohne belastbares Ziel wird hier keines gezeichnet.</div>`;
-  }
-  const lo = z.stop * 0.985, hi = Math.max(z.t2 ?? z.t1, a.price) * 1.015;
+  /* Ohne belastbares Ziel fehlt nur der Zielbereich; erfunden wird keiner. */
+  const ziel = z.t1 != null;
+  const lo = z.stop * 0.985, hi = Math.max(z.t2 ?? z.t1 ?? 0, z.entryHigh, a.price) * 1.015;
   const pos = v => clamp((v - lo) / (hi - lo) * 100, 0, 100);
   const f = v => moneyNum(v, cur, v < 20 ? 2 : v < 200 ? 1 : 0);
   const seg = (x1, x2, color, op) => `<div class="zb-seg" style="left:${pos(x1)}%;width:${pos(x2)-pos(x1)}%;background:${color};opacity:${op}"></div>`;
@@ -2370,22 +2410,23 @@ function buildZoneBand(a, cur) {
     <div class="zb-track">
       ${seg(lo, z.stop, "var(--down)", .55)}
       ${seg(z.entryLow, z.entryHigh, "var(--accent)", .8)}
-      ${seg(z.t1, hi, "var(--up)", .45)}
+      ${ziel ? seg(z.t1, hi, "var(--up)", .45) : ""}
     </div>
     <div class="zb-mark" style="left:${pos(z.stop)}%;background:var(--down)"></div>
     <div class="zb-mark zb-price-mark" style="left:${pos(a.price)}%"></div>
-    <div class="zb-mark" style="left:${pos(z.t1)}%;background:var(--up)"></div>
+    ${ziel ? `<div class="zb-mark" style="left:${pos(z.t1)}%;background:var(--up)"></div>` : ""}
     <div class="zb-lab top" style="left:${pos(z.stop)}%">Stop<b>${f(z.stop)}</b></div>
     <div class="zb-lab bot" style="left:${pos((z.entryLow+z.entryHigh)/2)}%">Einstiegszone<b>${f(z.entryLow)}–${f(z.entryHigh)}</b></div>
     <div class="zb-lab top" style="left:${pos(a.price)}%">Kurs<b>${f(a.price)}</b></div>
-    <div class="zb-lab bot" style="left:${pos(z.t1)}%">Ziel 1<b>${f(z.t1)}</b></div>
+    ${ziel ? `<div class="zb-lab bot" style="left:${pos(z.t1)}%">Ziel 1<b>${f(z.t1)}</b></div>` : ""}
     ${z.t2 != null ? `<div class="zb-lab top" style="left:${pos(z.t2)}%">Ziel 2<b>${f(z.t2)}</b></div>` : ""}
   </div>
   <div class="zb-legend">
     <span><i style="background:var(--down);opacity:.55"></i>unter Stop</span>
     <span><i style="background:var(--accent)"></i>Einstiegszone${infoIcon("einstiegszone")}</span>
-    <span><i style="background:var(--up);opacity:.45"></i>Zielbereich${infoIcon("ziel")}</span>
-  </div>`;
+    ${ziel ? `<span><i style="background:var(--up);opacity:.45"></i>Zielbereich${infoIcon("ziel")}</span>` : ""}
+  </div>${ziel ? "" : `<div class="zb-leer">Über dem Kurs liegt derzeit kein Widerstand, der weiter als
+      eine Tagesspanne entfernt ist. Deshalb gibt es hier kein Ziel.</div>`}`;
 }
 
 /* Chart */
@@ -2960,6 +3001,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initMover();
   initChancen();
   initNischen();
+  if (window.akMelden) window.akOeffne = sym => { const f = Favs.list().find(x => x.s === sym); if (f) openDetail(f); };
   initSuche();
   if (typeof initDepot === "function") initDepot();
   initRefresh();
