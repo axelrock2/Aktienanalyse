@@ -60,7 +60,16 @@ const AK_CONFIG = {
      Groesse. Das Beta wird begrenzt: Ein geschaetztes Beta von 0,2 ergaebe
      Kapitalkosten knapp ueber dem Anleihezins und einen Fantasiewert. */
   dcf: { betaMin: 0.5, betaMax: 2, kreditaufschlag: 0.015, steuersatz: 0.25,
-         unplausibelOben: 1.5, unplausibelUnten: -0.8 },
+         unplausibelOben: 1.5, unplausibelUnten: -0.8,
+         /* Um so viel lag das Umsatzwachstum der folgenden fuenf Jahre in der
+            Haelfte der Faelle neben der Regel (Median 5,3 Punkte, 481 Firmenjahre
+            2010-2021, scripts/wachstum_befund.py). */
+         wachstumsfehler: 0.05,
+         /* Wachstum des Betriebsgewinns grosser US-Firmen ueber zehn Jahre, 1951
+            bis 1998: [Wachstum, Anteil der Firmen darueber]. Chan, Karceski &
+            Lakonishok (2003), Tabelle II, Teil I (B). Je Aktie, mit wieder
+            angelegten Dividenden und nur Ueberlebende - also eher zu guenstig. */
+         wachstumBisher: [[0.054, 75], [0.081, 60], [0.095, 50], [0.108, 40], [0.129, 25], [0.161, 10], [0.226, 2]] },
 
   /* ---------- Benchmark je Heimatboerse ----------
      Beta gegen den falschen Index misst vor allem den Wechselkurs und die

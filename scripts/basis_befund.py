@@ -43,20 +43,26 @@ def fakten(titel, cik):
     return x
 
 
-def faelle():
+def watchlist():
     with open(os.path.join(DATEN, "fundamentals.json"), encoding="utf-8") as fh:
         d = json.load(fh)
-    titel = d.get("tickers") or d.get("titel") or d.get("data")
     with open(os.path.join(DATEN, "cik_map.json"), encoding="utf-8") as fh:
-        cik = json.load(fh)
+        return d.get("tickers") or d.get("titel") or d.get("data"), json.load(fh)
+
+
+def dateien(titel, cik):
+    """(Titel, SEC-Datei) aller Firmen, fuer die ein DCF in Frage kommt."""
     os.makedirs(ORDNER, exist_ok=True)
-    aus = []
     for t, e in titel.items():
-        if t not in cik or not e.get("sec") or dcf_core.dcf_ungeeignet(e["sec"].get("sic"))[0]:
-            continue
-        x = fakten(t, cik[t])
-        if not x:
-            continue
+        if t in cik and e.get("sec") and not dcf_core.dcf_ungeeignet(e["sec"].get("sic"))[0]:
+            x = fakten(t, cik[t])
+            if x:
+                yield t, x
+
+
+def faelle():
+    aus = []
+    for t, x in dateien(*watchlist()):
         w = B.haupt_waehrung(x) or "USD"
         c, k, r = (B.series_vals(x, B.TAGS[n], w, 30) for n in ("cashFlowOps", "capex", "revenue"))
         marge = {int(j): (c[j] - abs(k[j])) / r[j] for j in c if j in k and r.get(j, 0) > 0}

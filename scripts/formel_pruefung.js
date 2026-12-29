@@ -68,6 +68,32 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("ohne passenden Zins kein Ergebnis, sondern ein Grund", !!M.dcfAbstand(firma, null).grund);
   pruef("Dreijahresschnitt wird genannt, sonst das letzte Jahr", /Dreijahresschnitt.*25 %/.test(M.dcfBasisText({ basisJahre: 3, basisAnstieg: 0.25 })) && /letzte Geschäftsjahr/.test(M.dcfBasisText(d)));
   pruef("Spanne umschliesst den Wert", d.tief < d.abstand && d.hoch > d.abstand);
+  { const roh = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/fundamentals.json"), "utf8"));
+    const T = roh.tickers || roh.titel || roh.data;
+    let n = 0, groesste = 0, geloest = 0, rest = 0, falsch = [];
+    for (const [s, e] of Object.entries(T)) {
+      const x = e.dcf; if (!x || !x.je_wacc || !(x.basis_fcf_mio > 0)) continue;
+      for (const [w, v] of Object.entries(x.je_wacc)) {
+        const ev = M.dcfGesamt(x.basis_fcf_mio, +w / 100, x.terminal_wachstum / 100, x.wachstum_phase1 / 100, x.wachstum_phase2 / 100, x.jahre_seit_stichtag);
+        const eigen = v.je_anteil * x.anteile_mio, soll = eigen + x.nettoverschuldung_mio;
+        /* So viel kann allein aus den gerundeten Zahlen der Datei kommen. */
+        const rundung = 0.05 / x.basis_fcf_mio + (0.05 / x.anteile_mio + 0.005 / v.je_anteil) * Math.abs(eigen / soll) + 0.05 / Math.abs(soll) + 0.0002;
+        groesste = Math.max(groesste, Math.abs(ev / soll - 1) / rundung); n++;
+      }
+      const r = M.dcfAbstand(e, 0.045); if (!r || r.grund) continue;
+      if (r.imKurs != null) {
+        geloest++;
+        const ev = M.dcfGesamt(x.basis_fcf_mio, r.wacc, r.gt, r.imKurs, r.imKurs, x.jahre_seit_stichtag);
+        rest = Math.max(rest, Math.abs((ev - x.nettoverschuldung_mio) * 1e6 / M.marktwertBilanz(e) - 1));
+      }
+      if (!(r.wenigWachstum < r.abstand && r.vielWachstum > r.abstand)) falsch.push(s);
+    }
+    pruef(`${n} Unternehmenswerte: Seite und Datenlauf rechnen gleich (hoechstens ${groesste.toFixed(2)} der moeglichen Rundung)`, n > 500 && groesste <= 1);
+    pruef(`Wachstum im Kurs eingesetzt ergibt wieder den Boersenwert (${geloest} Titel)`, geloest > 30 && rest < 1e-6);
+    pruef("Wachstumsspanne umschliesst den Wert " + falsch.join(" "), !falsch.length); }
+  pruef("Loesung: 7 % hinein, 7 % heraus; unerreichbares Ziel ergibt keine Zahl", nah(M.wachstumImKurs(g => 100 * (1 + g) ** 10, 100 * 1.07 ** 10), 0.07, 1e-9) && M.wachstumImKurs(g => 1 + g, 99) === null);
+  pruef("Einordnung an den Raendern und dazwischen", M.wachstumEinordnung(0.03) === "mehr als 75 %" && M.wachstumEinordnung(0.14) === "10 bis 25 %" && M.wachstumEinordnung(0.129) === "10 bis 25 %" && M.wachstumEinordnung(0.3) === "weniger als 2 %");
+  pruef("Schrumpfen wird als solches benannt", /um 3,0 % pro Jahr schrumpft\.$/.test(M.dcfImKursText({ imKurs: -0.03 })) && M.dcfImKursText({ imKurs: null }) === "");
 
   console.log("Rendite und Risiko");
   let s = 7; const w = () => (s = (s * 16807) % 2147483647) / 2147483647 - 0.5;

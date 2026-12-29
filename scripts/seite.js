@@ -24,7 +24,7 @@ exports.seite = (netz = false) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
       const d = alsText ? await r.text() : await r.json();
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
-  return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpMonatsende, cpCape,
+  return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
     leseBilanz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,

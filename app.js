@@ -381,14 +381,55 @@ function dcfAbstand(e, rf) {
   /* Ein Modell, das den Markt um mehr als das Anderthalbfache ueber- oder um 80
      Prozent unterbietet, hat fast immer ein untypisches Basisjahr erwischt -
      Amazon in einer Investitionswelle, eine Reederei am Ratenhoch. */
+  const gt = d.terminal_wachstum / 100, netto = d.nettoverschuldung_mio;
+  const rechne = (g1, g2) => dcfGesamt(d.basis_fcf_mio, wacc, gt, g1, g2, d.jahre_seit_stichtag || 0);
+  const beiWachstum = g => (rechne(g, Math.max(gt, g / 2)) - netto) * 1e6 / mw - 1;
+  const g1 = d.wachstum_phase1 / 100, rechenbar = d.basis_fcf_mio > 0 && netto != null;
   if (mitte > K.unplausibelOben || mitte < K.unplausibelUnten) return { grund:
     `Das Modell läge ${mitte > 0 ? "beim " + (1 + mitte).toFixed(1).replace(".", ",") + "-Fachen des" : Math.round(-mitte * 100) + " % unter dem"} Börsenwert. Das spricht für ein untypisches Basisjahr (Investitionswelle, Zyklusspitze), nicht für eine Fehlbewertung – deshalb kein Wert.` };
   return { abstand: mitte, tief: abstand(wacc + 0.01), hoch: abstand(wacc - 0.01),
            wacc, beta, betaBegrenzt: betaRoh != null && betaRoh !== beta, zins,
-           g1: d.wachstum_phase1 / 100, g2: d.wachstum_phase2 / 100,
-           gt: d.terminal_wachstum / 100, wachstumQuelle: d.wachstum_quelle,
+           wenigWachstum: rechenbar ? beiWachstum(g1 - K.wachstumsfehler) : null,
+           vielWachstum: rechenbar ? beiWachstum(g1 + K.wachstumsfehler) : null,
+           imKurs: rechenbar ? wachstumImKurs(g => rechne(g, g), mw / 1e6 + netto) : null,
+           g1, g2: d.wachstum_phase2 / 100, gt, wachstumQuelle: d.wachstum_quelle,
            basisJahre: d.basis_jahre || 1, basisAnstieg: d.basis_anstieg || 0 };
 }
+
+/* Unternehmenswert in Mio.: zehn Jahre Cashflow plus ewige Rente. Dieselbe
+   Rechnung wie rechne_dcf() in scripts/dcf_core.py; die Formelpruefung
+   vergleicht beide. */
+function dcfGesamt(fcf0, wacc, gt, g1, g2, vergangen) {
+  let fcf = fcf0, summe = 0;
+  for (let jahr = 1; jahr <= 10; jahr++) {
+    fcf *= 1 + (jahr <= 5 ? g1 : g2);
+    const rest = Math.max(0, jahr - Math.max(jahr - 1, vergangen));
+    summe += fcf * rest / (1 + wacc) ** (jahr - 0.5 * rest - vergangen);
+  }
+  return summe + fcf * (1 + gt) / (wacc - gt) / (1 + wacc) ** (9.5 - vergangen);
+}
+
+/* Die umgekehrte Frage: Um wie viel muesste der Cashflow zehn Jahre lang jedes
+   Jahr wachsen, damit das Modell genau den Boersenwert ergibt? Der Wert steigt
+   mit dem Wachstum, also genuegt Halbieren. Ausserhalb von -20 bis +60 Prozent
+   gibt es keine Zahl. */
+function wachstumImKurs(wert, ziel) {
+  let u = -0.2, o = 0.6;
+  if (!(ziel > wert(u) && ziel < wert(o))) return null;
+  for (let i = 0; i < 40; i++) { const m = (u + o) / 2; if (wert(m) < ziel) u = m; else o = m; }
+  return (u + o) / 2;
+}
+
+/* Einordnung an der Verteilung in AK_CONFIG.dcf.wachstumBisher. */
+function wachstumEinordnung(g) {
+  const V = AK_CONFIG.dcf.wachstumBisher, i = V.findIndex(v => g < v[0]);
+  if (i === 0) return `mehr als ${V[0][1]} %`;
+  if (i < 0) return `weniger als ${V[V.length - 1][1]} %`;
+  return `${V[i][1]} bis ${V[i - 1][1]} %`;
+}
+const dcfImKursText = d => d.imKurs == null ? "" :
+  `Der Kurs setzt voraus, dass der Cashflow zehn Jahre lang um ${(Math.abs(d.imKurs) * 100).toFixed(1).replace(".", ",")} % pro Jahr ${d.imKurs < 0 ? "schrumpft" : "wächst"}.`
+  + (d.imKurs > 0 ? ` Mindestens so stark wuchs der Betriebsgewinn früher bei ${wachstumEinordnung(d.imKurs)} der großen US-Firmen.` : "");
 
 /* Von welchem Cashflow aus gerechnet wurde. Regel und Messung: basis_cashflow()
    in scripts/dcf_core.py. */
@@ -2905,11 +2946,14 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
         ? `<div class="ds-grid2">
             ${dsRow("DCF-Modellwert", money2(price * (1 + scores.dcf.abstand)), P(scores.dcf.abstand) + " Abstand")}
             ${dsRow("Spanne bei ±1 Punkt WACC", (scores.dcf.tief == null ? "–" : P(scores.dcf.tief)) + " bis " + (scores.dcf.hoch == null ? "–" : P(scores.dcf.hoch)))}
+            ${scores.dcf.wenigWachstum == null ? "" : dsRow("Spanne bei ±5 Punkten Wachstum", P(scores.dcf.wenigWachstum) + " bis " + P(scores.dcf.vielWachstum))}
+            ${scores.dcf.imKurs == null ? "" : dsRow("Im Kurs enthaltenes Wachstum", Pu(scores.dcf.imKurs) + " pro Jahr", "zehn Jahre lang")}
           </div>
+          ${scores.dcf.imKurs == null ? "" : `<p class="dshint">${esc(dcfImKursText(scores.dcf))} Vergleich: Chan, Karceski &amp; Lakonishok (2003), 1951–1998, nur Firmen, die die zehn Jahre überstanden haben.</p>`}
           <p class="dshint">Freier Cashflow (nach Investitionen) aus ${esc(scores.source)}, bewertet zum heutigen Tag; gesamte Schulden abzüglich Barmittel und Wertpapiere abgezogen.
            WACC ${Pu(scores.dcf.wacc)} aus ${Pu(scores.dcf.zins)} Zins und bereinigtem Beta ${fN(scores.dcf.beta, 2)}${scores.dcf.betaBegrenzt ? " (begrenzt)" : ""};
            Wachstum ${Pu(scores.dcf.g1)} in den Jahren 1–5, ${Pu(scores.dcf.g2)} bis Jahr 10, danach ${Pu(scores.dcf.gt)}.
-           ${esc(scores.dcf.wachstumQuelle)} ${esc(dcfBasisText(scores.dcf))} Die Spanne zeigt, wie stark das Ergebnis an einem einzigen Prozentpunkt hängt – es ist eine Modellrechnung, kein Kursziel.</p>`
+           ${esc(scores.dcf.wachstumQuelle)} ${esc(dcfBasisText(scores.dcf))} Fünf Punkte Wachstum sind kein Extremfall: So weit lag diese Regel früher in der Hälfte der Fälle daneben. Es ist eine Modellrechnung, kein Kursziel.</p>`
         : `<p class="dshint">${scores && scores.dcf ? esc(scores.dcf.grund) : "Ein DCF verlangt mehrjährige Cashflow-Daten – für diesen Titel liegen keine vor."} Multiplikatoren dienen dem Vergleich mit Wettbewerbern und der eigenen Historie.</p>`}
     </section>
 
