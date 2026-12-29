@@ -561,7 +561,7 @@ function computeScores(entry, live) {
 }
 
 async function loadFundamentals(symbol, kursWaehrung) {
-  const key = "fund3." + symbol + (kursWaehrung ? "." + kursWaehrung : "");
+  const key = "fund4." + symbol + (kursWaehrung ? "." + kursWaehrung : "");
   const cached = Cache.get(key, 12 * 60 * 60 * 1000);
   if (cached) return cached === "none" ? null : cached;
 
@@ -572,7 +572,22 @@ async function loadFundamentals(symbol, kursWaehrung) {
      hiesse, bei jedem Titel alle Zwischenwege leerlaufen zu lassen. */
   try {
     const lokal = await Fundamentals.marktKennzahlen(symbol, kursWaehrung);
-    if (lokal) { Cache.set(key, lokal); return lokal; }
+    if (lokal) {
+      /* Bei Titeln, deren Zahlen von der US-Notierung stammen (SAP.DE von SAP),
+         fehlen Boersenwert und Cashflow. Beides steht in den Jahresabschluessen. */
+      if (lokal.marketCap == null || (lokal.fcf == null && !lokal.finanz)) {
+        try {
+          const b = await ladeBilanz(symbol);
+          if (b) {
+            const c = (await loadChart(symbol)).c;
+            const eigen = rdKennzahlen(b, c[c.length - 1], kursWaehrung, await rdFx(b.waehrung, kursWaehrung));
+            /* Nur als Paar: Beide in der Kurswaehrung, sonst waere die Rendite schief. */
+            if (eigen.marketCap != null) { lokal.marketCap = eigen.marketCap; lokal.fcf = eigen.fcf; }
+          }
+        } catch (e) { return lokal; /* Netzfehler: ohne die zwei Werte, aber nicht merken */ }
+      }
+      Cache.set(key, lokal); return lokal;
+    }
   } catch (e) { /* Datei fehlt oder ist unlesbar -> Yahoo versuchen */ }
 
   /* Zweitens aus den Jahresabschluessen selbst rechnen (rundum.js). Das deckt
@@ -2473,7 +2488,7 @@ function drawChart(chart, a, days, mode = "candle") {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: "index", intersect: false },
-        plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter", size: 11 } } },
+        plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
           tooltip: { ...tooltip, callbacks: {
             /* Die Erweiterung liefert "O: 215.53 H: ..." im englischen
                Zahlenformat. In einer sonst durchgehend deutschen Oberflaeche
@@ -2494,9 +2509,9 @@ function drawChart(chart, a, days, mode = "candle") {
         },
         scales: {
           x: { type: "time", time: { unit: days > 300 ? "month" : "week" },
-               ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono", size: 10 } },
+               ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
                grid: { display: false } },
-          y: { ticks: { color: axis, font: { family: "IBM Plex Mono", size: 10 } },
+          y: { ticks: { color: axis, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
                grid: { color: grid } },
         },
       },
@@ -2517,11 +2532,11 @@ function drawChart(chart, a, days, mode = "candle") {
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter", size: 11 } } },
+      plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
         tooltip },
       scales: {
-        x: { ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono", size: 10 } }, grid: { display: false } },
-        y: { ticks: { color: axis, font: { family: "IBM Plex Mono", size: 10 } }, grid: { color: grid } },
+        x: { ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } }, grid: { display: false } },
+        y: { ticks: { color: axis, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } }, grid: { color: grid } },
       },
     },
   });
@@ -2778,7 +2793,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
 
     <!-- 4 Branche -->
     <section class="ds-sec"><h2>4 · Branchenanalyse ${dsBadge("partial")}</h2>
-      <div class="ds-grid2">${dsRow("Sektor",esc(item.sec||"–"))}</div>
+      <div class="ds-grid2">${dsRow("Sektor",esc(item.sec||chStamm(item.s).sec||"–"))}</div>
       <p class="dshint">TAM/SAM/SOM, Porter's Five Forces und Wettbewerbsposition erfordern qualitative Recherche – Sektorzuordnung als Startpunkt.</p>
     </section>
 
@@ -2803,7 +2818,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
         ${dsRow("Dividendenrendite",fund?Pu(fund.divYield):"n. v.")}
         ${dsRow("Marktkapitalisierung",fund?moneyBig(fund.marketCap,cur):"n. v.")}
       </div>
-      <p class="dshint">Mehrjahres-Trends (5–10 J), ROIC und Cash Conversion Cycle brauchen Historiendaten, die die freie Quelle nicht liefert ${dsBadge("judge")}.</p>
+      <p class="dshint">Mehrjährige Trends zeigen der Rundum-Blick und das Analyse-Cockpit. ROIC und Cash Conversion Cycle rechnet dieses Dossier nicht ${dsBadge("judge")}.</p>
     </section>
 
     <!-- 7 Bilanzqualität -->
