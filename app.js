@@ -386,8 +386,15 @@ function dcfAbstand(e, rf) {
   return { abstand: mitte, tief: abstand(wacc + 0.01), hoch: abstand(wacc - 0.01),
            wacc, beta, betaBegrenzt: betaRoh != null && betaRoh !== beta, zins,
            g1: d.wachstum_phase1 / 100, g2: d.wachstum_phase2 / 100,
-           gt: d.terminal_wachstum / 100, wachstumQuelle: d.wachstum_quelle };
+           gt: d.terminal_wachstum / 100, wachstumQuelle: d.wachstum_quelle,
+           basisJahre: d.basis_jahre || 1, basisAnstieg: d.basis_anstieg || 0 };
 }
+
+/* Von welchem Cashflow aus gerechnet wurde. Regel und Messung: basis_cashflow()
+   in scripts/dcf_core.py. */
+const dcfBasisText = d => d.basisJahre > 1
+  ? `Ausgangspunkt ist der Dreijahresschnitt, weil der Cashflow zuletzt ungewöhnlich schwach war; er liegt ${Math.round(d.basisAnstieg * 100)} % über dem letzten Jahr.`
+  : "Ausgangspunkt ist das letzte Geschäftsjahr.";
 
 function computeScores(entry, live) {
   if (!entry) return null;
@@ -2902,7 +2909,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
           <p class="dshint">Freier Cashflow (nach Investitionen) aus ${esc(scores.source)}, bewertet zum heutigen Tag; gesamte Schulden abzüglich Barmittel und Wertpapiere abgezogen.
            WACC ${Pu(scores.dcf.wacc)} aus ${Pu(scores.dcf.zins)} Zins und bereinigtem Beta ${fN(scores.dcf.beta, 2)}${scores.dcf.betaBegrenzt ? " (begrenzt)" : ""};
            Wachstum ${Pu(scores.dcf.g1)} in den Jahren 1–5, ${Pu(scores.dcf.g2)} bis Jahr 10, danach ${Pu(scores.dcf.gt)}.
-           ${esc(scores.dcf.wachstumQuelle)} Die Spanne zeigt, wie stark das Ergebnis an einem einzigen Prozentpunkt hängt – es ist eine Modellrechnung, kein Kursziel.</p>`
+           ${esc(scores.dcf.wachstumQuelle)} ${esc(dcfBasisText(scores.dcf))} Die Spanne zeigt, wie stark das Ergebnis an einem einzigen Prozentpunkt hängt – es ist eine Modellrechnung, kein Kursziel.</p>`
         : `<p class="dshint">${scores && scores.dcf ? esc(scores.dcf.grund) : "Ein DCF verlangt mehrjährige Cashflow-Daten – für diesen Titel liegen keine vor."} Multiplikatoren dienen dem Vergleich mit Wettbewerbern und der eigenen Historie.</p>`}
     </section>
 

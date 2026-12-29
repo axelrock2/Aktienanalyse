@@ -715,7 +715,8 @@ function vxCollect(item, chart, fund, a, zins) {
   let vergangen = 0, baseYear = null;
   if (modell && vxNum(modell.basis_fcf_mio) > 0) {
     fcf0 = modell.basis_fcf_mio * fx;
-    fcfSource = "Letztes Geschäftsjahr: operativer Cashflow abzüglich Investitionen, Zinsen nach Steuern zugerechnet.";
+    fcfSource = (modell.basis_jahre > 1 ? "Dreijahresschnitt der Marge auf den letzten Umsatz, weil das letzte Jahr ungewöhnlich schwach war" : "Letztes Geschäftsjahr")
+              + ": operativer Cashflow abzüglich Investitionen, Zinsen nach Steuern zugerechnet.";
     g1 = modell.wachstum_phase1 / 100; g2 = modell.wachstum_phase2 / 100;
     g1Source = "Umsatzwachstum im Mittel der letzten Jahre, zwischen 0 und 15 %.";
     if (modell.stichtag) {
