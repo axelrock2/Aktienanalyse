@@ -861,6 +861,9 @@ const ElliottSpeicher = {
      Invalidierung     rot, durchgezogen  - ab wo die Zaehlung widerlegt ist
    ===================================================================== */
 
+/** Farbe aus dem Stylesheet mit Deckkraft - gilt so im dunklen wie im hellen Modus. */
+const elFarbe = (name, a) => dpMitAlpha(dpFarbe(name, "#888888"), a);
+
 /** Kurze Preisangabe fuer Beschriftungen im Chart - dort zaehlt Platz. */
 function elKurz(v) {
   const a = Math.abs(v);
@@ -869,7 +872,7 @@ function elKurz(v) {
 }
 
 /**
- * Beschriftung mit dunklem Plaettchen darunter.
+ * Beschriftung mit Plaettchen in der Hintergrundfarbe darunter.
  *
  * Ohne Hintergrund verschwindet der Text, sobald er ueber Kerzen oder eine
  * Wellenmarke faellt - und genau das passiert am rechten Rand regelmaessig,
@@ -880,7 +883,7 @@ function elSchild(c, text, x, y, ausrichtung, farbe) {
   c.textAlign = ausrichtung; c.textBaseline = "bottom";
   const br = c.measureText(text).width;
   const links = ausrichtung === "right" ? x - br : x;
-  c.fillStyle = "rgba(21,25,32,.82)";
+  c.fillStyle = elFarbe("--bg", 0.82);
   c.fillRect(links - 3, y - 10, br + 6, 12);
   c.fillStyle = farbe;
   c.fillText(text, x, y);
@@ -927,11 +930,11 @@ const elOverlay = {
     if (fib && fib.leiter) {
       for (const bd of fib.leiter.baender) {
         const g = band(bd.low, bd.high); if (!g) continue;
-        c.fillStyle = bd.gold ? "rgba(79,184,172,.09)" : "rgba(147,160,176,.05)";
+        c.fillStyle = bd.gold ? elFarbe("--accent", 0.09) : elFarbe("--muted", 0.05);
         c.fillRect(b.left, g.oben, b.width, g.hoehe);
         // Das Band, in dem der Kurs gerade steht, bekommt eine feine Kante.
         if (bd.enthaeltKurs) {
-          c.strokeStyle = "rgba(233,237,243,.16)"; c.lineWidth = 1;
+          c.strokeStyle = elFarbe("--ink", 0.16); c.lineWidth = 1;
           c.strokeRect(b.left + .5, g.oben + .5, b.width - 1, g.hoehe - 1);
         }
       }
@@ -945,8 +948,8 @@ const elOverlay = {
       let letztesY = -Infinity;
       for (const st of stufen) {
         const rand = st.ratio === 0 || st.ratio === 1;
-        c.strokeStyle = rand ? "rgba(147,160,176,.55)"
-                      : st.gold ? "rgba(79,184,172,.5)" : "rgba(147,160,176,.28)";
+        c.strokeStyle = rand ? elFarbe("--muted", 0.55)
+                      : st.gold ? elFarbe("--accent", 0.5) : elFarbe("--muted", 0.28);
         c.lineWidth = rand ? 1.2 : 1;
         c.setLineDash(rand ? [] : [2, 4]);
         c.beginPath(); c.moveTo(b.left, st.y); c.lineTo(b.right, st.y); c.stroke();
@@ -956,7 +959,7 @@ const elOverlay = {
           const txt = st.ratio.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 3 })
             + "  " + elKurz(st.level);
           elSchild(c, txt, b.right - 6, st.y - 2, "right",
-            st.gold ? "rgba(79,184,172,.95)" : "rgba(147,160,176,.9)");
+            st.gold ? elFarbe("--accent", 0.95) : elFarbe("--muted", 0.9));
           letztesY = st.y;
         }
       }
@@ -965,9 +968,9 @@ const elOverlay = {
     // --- Zielzonen: tuerkis. Bereits angelaufene blasser. ---
     for (const z of elCurrent.zielZonen || []) {
       const g = band(z.low, z.high); if (!g) continue;
-      c.fillStyle = z.erreicht ? "rgba(79,184,172,.07)" : "rgba(79,184,172,.20)";
+      c.fillStyle = z.erreicht ? elFarbe("--accent", 0.07) : elFarbe("--accent", 0.2);
       c.fillRect(b.left, g.oben, b.width, g.hoehe);
-      c.strokeStyle = z.erreicht ? "rgba(79,184,172,.28)" : "rgba(79,184,172,.65)";
+      c.strokeStyle = z.erreicht ? elFarbe("--accent", 0.28) : elFarbe("--accent", 0.65);
       c.setLineDash([4, 3]); c.lineWidth = 1;
       c.beginPath(); c.moveTo(b.left, g.oben); c.lineTo(b.right, g.oben);
       c.moveTo(b.left, g.oben + g.hoehe); c.lineTo(b.right, g.oben + g.hoehe); c.stroke();
@@ -979,11 +982,11 @@ const elOverlay = {
     if (e) {
       const g = band(e.low, e.high);
       if (g) {
-        c.fillStyle = "rgba(84,177,131,.22)";
+        c.fillStyle = elFarbe("--up", 0.22);
         c.fillRect(b.left, g.oben, b.width, g.hoehe);
-        c.strokeStyle = "rgba(84,177,131,.8)"; c.lineWidth = 1.2;
+        c.strokeStyle = elFarbe("--up", 0.8); c.lineWidth = 1.2;
         c.strokeRect(b.left + .5, g.oben + .5, b.width - 1, g.hoehe - 1);
-        elSchild(c, "EINSTIEG", b.left + 6, g.oben - 3, "left", "rgba(84,177,131,.95)");
+        elSchild(c, "EINSTIEG", b.left + 6, g.oben - 3, "left", elFarbe("--up", 0.95));
       }
     }
 
@@ -992,14 +995,14 @@ const elOverlay = {
     if (iv) {
       const y = sy.getPixelForValue(iv.level);
       if (isFinite(y)) {
-        c.strokeStyle = "rgba(224,106,114,.9)"; c.lineWidth = 1.4;
+        c.strokeStyle = elFarbe("--down", 0.9); c.lineWidth = 1.4;
         c.setLineDash([7, 4]);
         c.beginPath(); c.moveTo(b.left, y); c.lineTo(b.right, y); c.stroke();
         c.setLineDash([]);
         /* Nach links: Die rechte Kante traegt jetzt die Stufenpreise der
            Fibonacci-Leiter, dort waere die Beschriftung eingeklemmt. */
         elSchild(c, "INVALIDIERUNG " + elKurz(iv.level), b.left + 6, y - 3, "left",
-                 "rgba(224,106,114,.95)");
+                 elFarbe("--down", 0.95));
       }
     }
 
@@ -1014,18 +1017,18 @@ const elOverlay = {
       const oben = m.type === "high";
       const my = oben ? y - 13 : y + 13;
       c.beginPath(); c.arc(x, my, 8, 0, Math.PI * 2);
-      c.fillStyle = "rgba(27,33,43,.92)"; c.fill();
-      c.strokeStyle = "#4FB8AC"; c.lineWidth = 1; c.stroke();
-      c.fillStyle = "#E9EDF3"; c.fillText(m.label, x, my);
+      c.fillStyle = elFarbe("--bg2", 0.92); c.fill();
+      c.strokeStyle = elFarbe("--accent", 1); c.lineWidth = 1; c.stroke();
+      c.fillStyle = elFarbe("--ink", 1); c.fillText(m.label, x, my);
       // Verbindung zum Kurspunkt
       c.beginPath(); c.moveTo(x, oben ? my + 8 : my - 8); c.lineTo(x, y);
-      c.strokeStyle = "rgba(79,184,172,.5)"; c.stroke();
+      c.strokeStyle = elFarbe("--accent", 0.5); c.stroke();
     }
     // Zickzack zwischen den Punkten - macht die Zaehlung als Linienzug lesbar
     if (linien.length > 1) {
       c.beginPath(); c.moveTo(linien[0].x, linien[0].y);
       for (let i = 1; i < linien.length; i++) c.lineTo(linien[i].x, linien[i].y);
-      c.strokeStyle = "rgba(79,184,172,.45)"; c.lineWidth = 1.2;
+      c.strokeStyle = elFarbe("--accent", 0.45); c.lineWidth = 1.2;
       c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]);
     }
     c.restore();

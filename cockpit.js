@@ -1553,8 +1553,8 @@ function cpPortfolioHtml(positionen, charts) {
           if (i === j) return `<td class="selbst">·</td>`;
           const stufe = v == null ? 0 : Math.max(-1, Math.min(1, v));
           const farbe = stufe >= 0
-            ? `rgba(224,106,114,${(stufe * 0.55).toFixed(2)})`
-            : `rgba(79,184,172,${(-stufe * 0.55).toFixed(2)})`;
+            ? `color-mix(in srgb,var(--down) ${Math.round(stufe * 55)}%,transparent)`
+            : `color-mix(in srgb,var(--accent) ${Math.round(-stufe * 55)}%,transparent)`;
           return `<td style="background:${farbe}" title="${e(p.symbole[i])} zu ${e(p.symbole[j])}: ${cpZ(v)}">${
             v != null && (p.symbole.length <= 8 || Math.abs(stufe) >= 0.5) ? cpZ(v, 1) : ""}</td>`;
         }).join("")}</tr>`).join("")}

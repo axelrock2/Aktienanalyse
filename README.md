@@ -92,6 +92,10 @@ Haltebeginn werden daraus abgeleitet und mitgespeichert, ältere Sicherungen
 bleiben lesbar. Ein laufender Sparplan trägt fällige Käufe beim Öffnen des
 Depots selbst nach, zum Schlusskurs des Ausführungstags und ohne Gebühren.
 
+**Heller Modus.** Umschalter oben rechts, gemerkt in `ak.thema`. Alle Farben
+stehen als Variablen am Anfang von `styles.css`, einmal dunkel und einmal unter
+`:root[data-thema=hell]`. Diagramme lesen sie beim Zeichnen von dort.
+
 **Sicherung.** `sicherung.js` erinnert nach 30 Tagen ohne Sicherung, sofern sich
 seither etwas geändert hat. Die Datei enthält Depot, Favoriten, Kursmarken und
 eigene Gewichte der Punktzahl. Vom Sparplan berechnete Käufe gelten nicht als
