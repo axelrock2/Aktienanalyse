@@ -92,6 +92,24 @@ Haltebeginn werden daraus abgeleitet und mitgespeichert, ältere Sicherungen
 bleiben lesbar. Ein laufender Sparplan trägt fällige Käufe beim Öffnen des
 Depots selbst nach, zum Schlusskurs des Ausführungstags und ohne Gebühren.
 
+**Depot aus einem Bildschirmfoto.** `depotbild.js` lässt Qwen (Ollama auf diesem
+Mac) die Positionsliste einer Broker-App abschreiben. Das Bild geht an keinen
+Dienst im Netz und wird nicht gespeichert; einen Ausweg über Claude gibt es dort
+absichtlich nicht. Jedes Bild wird zweimal in verschiedener Größe gelesen,
+Abweichungen werden markiert. Einstand = Wert / (1 + Veränderung); fehlen die
+Anteile im Bild, folgen sie aus Wert / Kurs und stehen mit „≈" da. Stehen sie im
+Bild, dient der Kurs als Gegenprobe für den richtigen Titel. Namen werden ohne
+Netz zugeordnet, Lücken der Datenbank füllt `BI_EXTRA`. Unsichere Zeilen sind
+abgewählt, bestehende Positionen werden nie gelöscht. Messung mit qwen3.5:9b an
+fünf erfundenen Depotbildern (48 Zeilen): Fehler nur bei einem auf 380 Pixel
+verkleinerten JPEG (2 von 12), nach Vergrößern keiner.
+
+**Tägliche Plausibilitätsprüfung.** `scripts/pruefe_werte.js` rechnet nach jedem
+Datenlauf den Rundum-Blick aller Titel der Listen und meldet unmögliche Werte und
+Widersprüche zwischen SEC und Marktquelle. Bei einem Fund scheitert der Lauf
+`pruefung.yml`, GitHub schickt dann eine Mail. Geprüfte Ausnahmen gehören in
+`scripts/pruefung_bekannt.txt`. Kleine, plausibel aussehende Fehler findet sie nicht.
+
 **Heller Modus.** Umschalter oben rechts, gemerkt in `ak.thema`. Alle Farben
 stehen als Variablen am Anfang von `styles.css`, einmal dunkel und einmal unter
 `:root[data-thema=hell]`. Diagramme lesen sie beim Zeichnen von dort.

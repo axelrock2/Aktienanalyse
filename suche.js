@@ -201,16 +201,19 @@ async function suQwenModell() {
   if (!m) throw new Error("Ollama läuft, aber es ist kein Qwen-Modell geladen.");
   return m;
 }
-async function suQwen(system, inhalt, schema) {
+/* bilder: PNG oder JPEG als Base64, nur fuer das lokale Modell. */
+async function suQwen(system, inhalt, schema, bilder) {
   const model = await suQwenModell();
   let r;
   try {
     r = await suMitFrist(SU_OLLAMA + "/api/chat", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model, stream: false, think: false, format: schema, options: { temperature: 0, num_ctx: 12288 },
-        messages: [{ role: "system", content: system }, { role: "user", content: inhalt }] }) }, 240000);
+      body: JSON.stringify({ model, stream: false, think: false, format: schema, options: { temperature: 0, num_ctx: 12288, ...(bilder ? { num_predict: 6000 } : {}) },
+        messages: [{ role: "system", content: system }, { role: "user", content: inhalt, ...(bilder ? { images: bilder } : {}) }] }) }, 240000);
   } catch (e) { throw new Error("Qwen hat nicht rechtzeitig geantwortet."); }
   if (!r.ok) throw new Error("Ollama meldet einen Fehler (" + r.status + ").");
-  return JSON.parse((await r.json()).message.content);
+  const a = await r.json();
+  if (a.done_reason === "length") throw new Error("Die Antwort von Qwen war zu lang und brach ab. Teile die Liste auf mehrere Bilder auf.");
+  return JSON.parse(a.message.content);
 }
 
 /* Modellantworten sind fremde Daten: nur erwartete Felder, nur Texte. */

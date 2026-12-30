@@ -1,0 +1,2 @@
+# Auffaellige Werte, die nachgesehen wurden und stimmen. Sie loesen keinen Alarm aus.
+# Format: Kuerzel | Kennzahl | Grund
