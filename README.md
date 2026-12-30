@@ -86,6 +86,12 @@ kostete aber bei jedem nicht auffindbaren Titel zwei Hosts mal fünf
 Zwischenwege an Wartezeit. Ohne ihn steht ein Fehlschlag nach unter einer
 Sekunde fest statt nach einer Minute.
 
+**Einzelne Käufe und Sparpläne.** Eine Depot-Position trägt entweder einen
+Durchschnitt oder eine Liste `kaeufe` (`depotkauf.js`). Bestand, Einstand und
+Haltebeginn werden daraus abgeleitet und mitgespeichert, ältere Sicherungen
+bleiben lesbar. Ein laufender Sparplan trägt fällige Käufe beim Öffnen des
+Depots selbst nach, zum Schlusskurs des Ausführungstags und ohne Gebühren.
+
 **Depot-Vergleich braucht ein Kaufdatum.** Der Vergleich gegen den Welt-Index
 erscheint nur, wenn bei allen Positionen ein „gehalten seit" eingetragen ist.
 Ohne dieses Datum ist der Haltezeitraum unbekannt – die eigene Rendite liefe

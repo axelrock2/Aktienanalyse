@@ -1233,7 +1233,7 @@ const INFO = {
   chancenpunkte: ["Bewertung im Chancenraum",
     "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Nähe wiegt schwerer, weil sie das eigentliche Kriterium ist – ein gutes Verhältnis kann auch ein weit entfernter Titel vorweisen. Bewertet wird das Verhältnis, nicht die Chance allein: Eine Chance ohne Blick auf das Risiko ist nur die halbe Aussage.\n\nAufgenommen wird nur, wessen Chance mindestens so groß ist wie sein Risiko (C/R ab 1,0). Die Skalen sind an 151 Titeln über drei Größenklassen geeicht.\n\nDie Punktzahl beschreibt die Lage im Chart, sie ist keine Erfolgsaussicht. Ob hohe Werte später besser laufen, misst die Trefferbilanz unter dem Chancenraum."],
   vergleichsindex: ["Vergleich mit dem Welt-Index",
-    "Deine Beträge zu deinen Kaufzeitpunkten, angelegt im Welt-Index statt in deinen Titeln – verglichen werden die beiden Endwerte.\n\nDadurch unabhängig davon, wie lange und wie gestaffelt du gekauft hast. Braucht ein „gehalten seit“ bei jeder Position."],
+    "Deine Beträge zu deinen Kaufzeitpunkten, angelegt im Welt-Index statt in deinen Titeln – verglichen werden die beiden Endwerte.\n\nDadurch unabhängig davon, wie lange und wie gestaffelt du gekauft hast. Braucht ein „gehalten seit“ oder einzelne Käufe bei jeder Position.\n\nDie Rendite pro Jahr ist geldgewichtet: Jeder Euro zählt ab dem Tag, an dem er angelegt wurde. Sie erscheint ab einem Jahr Haltedauer."],
 };
 
 /* Beschriftung -> Glossareintrag. Damit haengt sich das Symbol von selbst an,

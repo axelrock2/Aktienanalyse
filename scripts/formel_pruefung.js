@@ -151,6 +151,30 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     const zu = M.depotSeries([{ sym: "D", shares: 10, avg: c0[50] * 1.1, since: new Date(dv.t[50]).toISOString().slice(0, 10) }], new Map([["D", dv]]), idx, () => 1);
     pruef("wer 10 % ueber Kurs kaufte, liegt um 1/1,1 zurueck", nah(zu.compare.depotEnd / zu.compare.benchEnd, 1 / 1.1)); }
 
+  console.log("Einzelne Kaeufe und Sparplan");
+  { const s = M.dpSumme([{ d: "2026-01-05", x: 10, p: 100 }, { d: "2026-02-05", x: 10, p: 200 }, { d: "2026-03-05", x: -5, p: 400 }]);
+    pruef("Durchschnitt, Verkauf mindert zum Durchschnitt", s.shares === 15 && nah(s.avgEur, 150) && s.since === "2026-01-05");
+    pruef("mehr verkauft als gekauft: abgelehnt", M.dpSumme([{ d: "2026-01-05", x: 1, p: 1 }, { d: "2026-01-06", x: -2, p: 1 }]) === null);
+    pruef("alles verkauft, neu gekauft: Haltebeginn ist der neue Kauf", M.dpSumme([{ d: "2025-01-05", x: 1, p: 1 }, { d: "2025-06-06", x: -1, p: 2 }, { d: "2026-01-06", x: 2, p: 3 }]).since === "2026-01-06");
+    const plan = { rate: 100, takt: 1, ab: "2026-01-31", k: 0 };
+    pruef("Plantag vom 31.: Februar gekuerzt, Maerz wieder 31", [0, 1, 2, 3].map(k => M.dpPlanTag(plan, k)).join() === "2026-01-31,2026-02-28,2026-03-31,2026-04-30");
+    /* Werktagsreihe ab 1.12.2025, Kurs = laufende Nummer */
+    const t = []; for (let d = Date.UTC(2025, 11, 1, 16); d < Date.UTC(2026, 3, 15); d += TAG) if (![0, 6].includes(new Date(d).getUTCDay())) t.push(d);
+    const ch = { meta: { currency: "EUR" }, t, c: t.map((_, i) => 50 + i) }, tg = x => new Date(x).toISOString().slice(0, 10);
+    const e = M.dpPlanKaeufe(ch, plan, "2026-04-15");
+    pruef("Wochenende: erster Handelstag danach, Rate durch Kurs", e.kaeufe.map(k => k.d).join() === "2026-02-02,2026-03-02,2026-03-31" && e.k === 3 && e.kaeufe.every(k => nah(k.x * k.p, 100, 1e-4) && k.p === ch.c[t.findIndex(x => tg(x) === k.d)]), JSON.stringify(e));
+    pruef("Fortschreiben ergibt dasselbe wie einmal rechnen", (() => { const a = M.dpPlanKaeufe(ch, plan, "2026-02-20"), b = M.dpPlanKaeufe(ch, { ...plan, k: a.k }, "2026-04-15"); return JSON.stringify([...a.kaeufe, ...b.kaeufe]) === JSON.stringify(e.kaeufe); })());
+    pruef("der laufende Tag zaehlt noch nicht", M.dpPlanKaeufe(ch, { ...plan, ab: "2026-04-14" }, "2026-04-14").k === 0);
+    pruef("vor Beginn der Kursreihe: ausgelassen und gezaehlt", M.dpPlanKaeufe(ch, { ...plan, ab: "2025-09-15" }, "2025-12-20").ohne === 3 && M.dpPlanKaeufe(ch, plan, "2026-04-15", "2026-03-15").kaeufe.length === 2);
+    const J = 365.25 * TAG;
+    pruef("Jahresrendite: einmal, gestaffelt, mit Entnahme", nah(M.dpJahresrendite([[0, 100]], 121, 2 * J), 0.1, 1e-9) && nah(M.dpJahresrendite([[0, 100], [J, 100]], 231, 2 * J), 0.1, 1e-9) && nah(M.dpJahresrendite([[0, 100], [J, -55]], 60.5, 2 * J), 0.1, 1e-9));
+    const n = 800, c = Array.from({ length: n }, (_, i) => 100 * 1.0005 ** i), r = reihe(c), dt = i => new Date(r.t[i]).toISOString().slice(0, 10);
+    const teile = [[50, 10], [300, 5], [500, -4]].map(([i, x]) => ({ d: dt(i), x, p: c[i] })), g = M.dpSumme(teile);
+    const w = M.depotSeries([{ sym: "D", ...g, kaeufe: teile }], new Map([["D", r]]), r, () => 1);
+    pruef("Kurve mit Kaeufen und Verkauf: gleich dem Index, Endwert = Bestand mal Kurs", nah(w.compare.depotEnd / w.compare.benchEnd, 1, 1e-9) && nah(w.compare.depotEnd / (11 * c[n - 1]), 1, 1e-9) && nah(w.compare.depotJahr, w.compare.benchJahr, 1e-9));
+    const roh = { kaeufe: [{ d: "2026-01-05", x: "2", p: "10" }, { d: "quatsch", x: 1, p: 1 }, null, { d: "2026-01-06", x: 1, p: -3 }], plan: { rate: 5, takt: 7, ab: "2026-01-05", k: 1 } };
+    const sb = M.dpKaeufeSauber(roh); pruef("Einlesen: Unbrauchbares faellt weg", sb.kaeufe.length === 1 && sb.shares === 2 && sb.plan === undefined && Object.keys(M.dpKaeufeSauber({ shares: 3 })).length === 0); }
+
   console.log("Excel-Modell");
   { M.Fundamentals.data = { MCD: { fx: 1, markt: { marketCap: 200e9, kursWaehrung: "USD", totalDebt: 54e9, netCash: -53e9 }, sec: { waehrung: "USD", sharesOutstanding: 1661e6, miete: 14e9, cashFlowOps: 10e9, capex: 3e9 },
       dcf: { je_wacc: { "9.0": {} }, basis_fcf_mio: 8000, wachstum_phase1: 5, wachstum_phase2: 2.5, beta: 0.5, stichtag: "2025-12-31" } } };

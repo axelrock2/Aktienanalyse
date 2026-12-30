@@ -2,9 +2,9 @@
 /* =====================================================================
    DEPOT  ·  Positionsbasiert, rein lokal im Browser
    ---------------------------------------------------------------------
-   Je Position werden Stückzahl und durchschnittlicher Einstandskurs
-   eingetragen – keine Einzeltransaktionen. Das Feld „gehalten seit" ist
-   optional und verbessert nur die Wertkurve.
+   Je Position genügen Stückzahl und durchschnittlicher Einstandskurs. Das
+   Feld „gehalten seit" ist optional und verbessert nur die Wertkurve. Wer es
+   genau will, trägt einzelne Käufe oder einen Sparplan ein (depotkauf.js).
 
    Depotdaten verlassen den Browser nie und werden bewusst NICHT im
    (öffentlichen) Repository gespeichert. Sicherung über Export.
@@ -172,7 +172,11 @@ function depotSeries(positions, charts, bench, rateOf) {
     return (Number(p.avg) > 0 && r != null) ? Number(p.avg) * r : null;
   };
 
-  const sinceList = usable.map(p => p.since ? Date.parse(p.since + "T00:00:00Z") : null);
+  /* Je Kauf ein Ereignis; ohne einzelne Kaeufe ist die ganze Position eines. */
+  const kaeufe = usable.flatMap(p => (p.kaeufe || [{ d: p.since, x: p.shares }]).map(k => ({
+    ts: k.d ? Date.parse(k.d + "T00:00:00Z") : null, sym: p.sym, cur: curOf(p), qty: k.x,
+    costPerShare: k.p > 0 ? (rateOf("EUR") != null ? k.p * rateOf("EUR") : null) : costPS(p) })));
+  const sinceList = kaeufe.map(k => k.ts);
   const allDated = sinceList.every(x => x != null && isFinite(x));
 
   /* frühestmöglicher gemeinsamer Datenbeginn */
@@ -188,10 +192,7 @@ function depotSeries(positions, charts, bench, rateOf) {
     const grid = bench.t.filter(t => t >= startTs);
     if (grid.length < 3) return null;
 
-    const events = usable.map((p, i) => ({
-      ts: sinceList[i], sym: p.sym, cur: curOf(p),
-      qty: p.shares, costPerShare: costPS(p),
-    })).sort((a, b) => a.ts - b.ts);
+    const events = kaeufe.sort((a, b) => a.ts - b.ts), fluesse = [];
 
     /* Je Kauf: Anteile mal bereinigter Kurs, geeicht auf den echten Kurs am Kauftag. */
     const lose = [];
@@ -213,6 +214,7 @@ function depotSeries(positions, charts, bench, rateOf) {
       for (const l of lose) value += l.n * pxMit.get(l.sym)(d);
       const bp = benchAt(d);
       if (!(bp > 0)) { offen += flow; continue; }
+      if (flow + offen) fluesse.push([d, flow + offen]);
       units += (flow + offen) / bp; offen = 0;
       if (!isFinite(value) || value <= 0) continue;
       outT.push(d); outV.push(value); outB.push(units * bp);
@@ -223,9 +225,11 @@ function depotSeries(positions, charts, bench, rateOf) {
        beiden Endwerte direkt vergleichbar - anders als zwei Renditen ueber
        verschieden lange Zeitraeume. */
     const tage = Math.round((outT[outT.length - 1] - outT[0]) / 86400000);
+    const ende = outT[outT.length - 1], proJahr = w => tage >= 365 ? dpJahresrendite(fluesse, w, ende) : null;
     return { t: outT, value: outV, bench: outB, startTs: outT[0], approx: false,
              compare: { modus: "exakt", depotEnd: outV[outV.length - 1],
-                        benchEnd: outB[outB.length - 1], windowDays: tage } };
+                        benchEnd: outB[outB.length - 1], windowDays: tage,
+                        depotJahr: proJahr(outV[outV.length - 1]), benchJahr: proJahr(outB[outB.length - 1]) } };
   }
 
   /* ---------- B) Näherung ohne Kaufdaten ----------
@@ -503,6 +507,7 @@ async function renderDepot() {
 
   let rows = [], charts = new Map(), series = null, spanne = "5y";
   try {
+    await dpPlanNachtrag();
     ({ rows, charts, spanne } = await depotBuildRows(lade));
     /* Vergleichsindex ueber dieselbe Spanne wie die Positionen holen. */
     /* Alles in die Anzeigewaehrung, Tag fuer Tag. Zuvor lief der Welt-Index in
@@ -613,7 +618,7 @@ function dpRow(r) {
     else zone = `<span class="dp-z">${fmtPct(z.t1 / r.price - 1)} bis Ziel</span>`;
   }
   return `<tr data-sym="${esc(r.sym)}">
-    <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(dt(r.sec)) : ""}</span></td>
+    <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(dt(r.sec)) : ""}${r.plan ? " · Sparplan" : r.kaeufe && r.kaeufe.length > 1 ? ` · ${r.kaeufe.length} Buchungen` : ""}</span></td>
     <td class="r">${fmtNum(r.shares, null, r.shares % 1 ? 3 : 0)}<span class="dp-orig">zu ${
       r.avgConv != null ? `${fmtNum(r.avgConv, null, 2)} ${esc(depotCur())}` : `${fmtNum(r.avg, null, 2)} ${esc(r.cur)}`}</span></td>
     <td class="r">${r.priceConv != null ? `${fmtNum(r.priceConv, null, 2)}<small>${esc(depotCur())}</small>` : dpCell(null, r.price, r.cur)}<span class="dp-orig ${chgCls(r.tag)}">${fmtPct(r.tag)}</span></td>
@@ -655,6 +660,7 @@ function dpCompareBar(c) {
     ${balken(depotEnd, "you", "Dein Depot")}
     ${balken(benchEnd, "idx", "Welt-Index")}
     <div class="dp-cmp-diff ${chgCls(diff)}">${diff >= 0 ? "Vorsprung" : "R\u00fcckstand"} ${fmtPct(Math.abs(diff), false)}</div>
+    ${c.depotJahr != null && c.benchJahr != null ? `<p class="dp-cmp-jahr">Pro Jahr: dein Depot <b>${fmtPct(c.depotJahr)}</b>, Welt-Index <b>${fmtPct(c.benchJahr)}</b>. Jeder Kauf z\u00e4hlt ab seinem Datum.</p>` : ""}
   </div>`;
 }
 
@@ -1045,7 +1051,11 @@ function dpOpenForm(existing) {
              </div>`}
       </div>
 
-      <div class="dp-f-grid3">
+      <div class="dp-tabs dk-art" role="group" aria-label="Art der Eingabe">
+        <button class="dp-tab" data-art="schnitt">Durchschnitt</button><button class="dp-tab" data-art="einzeln">Einzelne Käufe und Sparplan</button></div>
+
+      <div id="dkbox"></div>
+      <div class="dp-f-grid3" id="dpschnitt">
         <div><label>Anzahl Anteile</label>
           <input id="dpshares" type="number" step="any" min="0" placeholder="z. B. 30"
                  value="${existing ? existing.shares : ""}"></div>
@@ -1072,11 +1082,32 @@ function dpOpenForm(existing) {
   let market = null;
   const note = $("#dpnote"), save = $("#dpsave"), calc = $("#dpcalc");
 
+  /* Zwei Arten der Eingabe. Beim Wechsel wandern die Werte mit. */
+  let einzeln = !!(existing && existing.kaeufe);
+  const schnitt = () => ({ shares: dpZahl($("#dpshares").value), avgEur: dpZahl($("#dpprice").value), since: $("#dpdate").value || "" });
+  let liste = null;
+  const zeigeArt = () => {
+    host.querySelectorAll("[data-art]").forEach(b => { const an = (b.dataset.art === "einzeln") === einzeln; b.classList.toggle("on", an); b.setAttribute("aria-pressed", an); });
+    $("#dpschnitt").hidden = einzeln; $("#dkbox").hidden = !einzeln;
+    if (einzeln && !liste) {
+      const s = schnitt(), fx = existing && existing.avg > 0 ? curToEur(existing.cur) : null;
+      const da = existing && existing.kaeufe ? existing.kaeufe
+        : [{ d: s.since, x: s.shares, p: s.avgEur ?? (fx ? Math.round(existing.avg * fx * 1e4) / 1e4 : null), ...(existing ? { alt: 1 } : {}) }];
+      liste = dpKaufListe($("#dkbox"), da, existing && existing.plan, () => picked && picked.s, hinweis => { if (hinweis != null) note.textContent = hinweis; preview(); });
+    }
+  };
+  host.querySelectorAll("[data-art]").forEach(b => b.onclick = () => {
+    einzeln = b.dataset.art === "einzeln"; zeigeArt();
+    const s = !einzeln && liste && dpKaeufePruefe(liste.kaeufe);
+    if (s && !s.fehler) { $("#dpshares").value = s.shares; $("#dpprice").value = Math.round(s.avgEur * 1e4) / 1e4; $("#dpdate").value = s.since; }
+    preview();
+  });
+
   /* Live-Vorschau: macht Zahlendreher sofort sichtbar.
      Eingabe ist der Euro-Einstand je Anteil. */
   const preview = () => {
-    const sh = parseFloat(String($("#dpshares").value).replace(",", "."));
-    const avEur = parseFloat(String($("#dpprice").value).replace(",", "."));
+    const s = einzeln ? dpKaeufePruefe(liste.kaeufe) : schnitt();
+    const sh = s.shares, avEur = s.avgEur;
     const cur = (picked && picked.cur) || "";
 
     /* Kontrollzeile: entspricht dem eingegebenen Euro-Einstand ungefähr
@@ -1140,6 +1171,7 @@ function dpOpenForm(existing) {
       save.disabled = false;
     }
   };
+  zeigeArt();
   if (existing) loadMarket(existing.sym);
 
   ["#dpshares", "#dpprice"].forEach(sel => $(sel).addEventListener("input", preview));
@@ -1180,21 +1212,22 @@ function dpOpenForm(existing) {
   };
 
   save.onclick = () => {
-    const shares = parseFloat(String($("#dpshares").value).replace(",", "."));
-    const avgEur = parseFloat(String($("#dpprice").value).replace(",", "."));
-    const since = $("#dpdate").value || "";
+    const e = einzeln ? dpKaeufePruefe(liste.kaeufe) : schnitt(), { shares, avgEur, since } = e;
     if (!picked) { note.textContent = "Bitte einen Titel aus der Liste wählen."; return; }
+    if (e.fehler) { note.textContent = e.fehler; return; }
     if (!(shares > 0)) { note.textContent = "Bitte eine Anzahl größer null eintragen."; return; }
     if (!(avgEur > 0)) { note.textContent = "Bitte einen Euro-Einstand größer null eintragen."; return; }
     if (since && Date.parse(since) > Date.now() + 864e5) { note.textContent = "Das Datum liegt in der Zukunft."; return; }
 
     const data = { sym: picked.s, n: picked.n, cur: picked.cur || "",
-                   sec: picked.sec || "", country: picked.c || "", shares, avgEur, avg: null, since };
+                   sec: picked.sec || "", country: picked.c || "", shares, avgEur, avg: null, since,
+                   kaeufe: e.kaeufe, plan: (einzeln && liste.plan) || undefined };
+    if (!einzeln && existing && existing.kaeufe && !confirm(`Die ${existing.kaeufe.length} einzelnen Buchungen gehen dabei verloren. Nur den Durchschnitt behalten?`)) return;
     let okSaved;
     if (DepotUI.editId) okSaved = Depot.update(DepotUI.editId, data);
     else {
       const dup = Depot.list().find(p => p.sym === picked.s);
-      if (dup && !confirm(`„${picked.n}" ist bereits im Depot. Trotzdem als zweite Position anlegen?`)) return;
+      if (dup && !confirm(`„${picked.n}" ist bereits im Depot. Weitere Käufe kannst du dort beim Bearbeiten unter „Einzelne Käufe“ ergänzen. Trotzdem als zweite Position anlegen?`)) return;
       okSaved = Depot.add(data);
     }
     if (!okSaved) { note.textContent = "Speichern fehlgeschlagen – Browser-Speicher voll?"; return; }
@@ -1272,7 +1305,7 @@ function dpImport() {
                        shares: Math.abs(Number(p.shares)),
                        avgEur: (p.avgEur != null && isFinite(p.avgEur)) ? Math.abs(Number(p.avgEur)) : null,
                        avg: isFinite(p.avg) ? Math.abs(Number(p.avg)) : null,
-                       since: p.since ? String(p.since).slice(0, 10) : "" }));
+                       since: p.since ? String(p.since).slice(0, 10) : "", ...dpKaeufeSauber(p) }));
         if (!clean.length) throw new Error("leer");
         const cnt = Depot.list().length;
         if (cnt && !confirm(`Die vorhandenen ${cnt} Positionen werden durch ${clean.length} aus der Datei ersetzt. Fortfahren?`)) return;
