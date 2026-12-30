@@ -4,24 +4,10 @@ im Zeitraum der Studie und danach. Daten: Kenneth French, Robert Shiller,
 Open Source Asset Pricing (Chen & Zimmermann 2022, CC BY 4.0).
 Braucht numpy und Netz, dauert wenige Sekunden:  python3 scripts/studien_befund.py
 Die Ergebnisse stehen im README und in den Erklaerungen in cockpit.js."""
-import io, zipfile, urllib.request, csv, re
+import io, urllib.request, csv
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
-FF="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
-def hol(n):
-    r=urllib.request.Request(FF+n,headers={"User-Agent":"Aktien-Cockpit"})
-    z=zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(r,timeout=50).read())); return z.read(z.namelist()[0]).decode("latin1")
-def tab(txt,nr=0):
-    """nr-te Monatstabelle: Spalten, {JJJJMM: Werte}"""
-    out=[];kopf=None;akt=None
-    for z in csv.reader(io.StringIO(txt)):
-        if z and re.fullmatch(r"\s*\d{6}\s*",z[0]):
-            if akt is None: akt={}; out.append((kopf,akt))
-            akt[z[0].strip()]=[float(x) if x.strip() else np.nan for x in z[1:]]
-        else:
-            akt=None
-            if len(z)>1: kopf=[x.strip() for x in z[1:]]
-    return out[nr]
+from studien_daten import hol, osap, tab
 N=dict(drei="F-F_Research_Data_Factors_CSV.zip",fuenf="F-F_Research_Data_5_Factors_2x3_CSV.zip",mom="F-F_Momentum_Factor_CSV.zip",
  dez="10_Portfolios_Prior_12_2_CSV.zip",lt="F-F_LT_Reversal_Factor_CSV.zip",st="F-F_ST_Reversal_Factor_CSV.zip",beta="Portfolios_Formed_on_BETA_CSV.zip",ind="49_Industry_Portfolios_CSV.zip",
  mom_eu="Europe_Mom_Factor_CSV.zip",f_eu="Europe_5_Factors_CSV.zip")
@@ -77,19 +63,10 @@ for h in (12,120):
     print(f"  naechste {h:3d} Monate: r={r:.2f}  erklaert {r*r*100:.0f} %  n={len(a)}")
 
 print("== Nachgebaute Studien an allen US-Aktien, samt verschwundener (Open Source Asset Pricing)")
-import json,time
-def seite(o):
-    u="https://datasets-server.huggingface.co/rows?dataset=OpenSourceAP%2FCrossSection&config=long_short_returns&split=train&length=100&offset="+str(o)
-    for v in range(4):
-        try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Aktien-Cockpit"}),timeout=40))
-        except OSError:
-            if v==3: raise
-            time.sleep(2*(v+1))
-e=seite(0); z=e["rows"]
-for o in range(100,e["num_rows_total"],100): z+=seite(o)["rows"]
+zeilen=osap()
 # Kuerzel: Zeitraum der Studie, Jahr der Veroeffentlichung
 for k,n,a,b,v in (("Mom12m","Jegadeesh & Titman",1964,1989,1993),("PS","Piotroski",1976,1996,2000),("High52","George & Hwang",1963,2001,2004),
                   ("MaxRet","Bali, Cakici & Whitelaw",1962,2005,2011),("ReturnSkew","Bali, Engle & Murray (Schiefe)",1963,2012,2015)):
     for x,y in ((a,b),(v+1,2099),(2010,2099)):
-        w=np.array([r["row"][k] for r in z if r["row"][k] is not None and x<=int(str(r["row"]["date"])[:4])<=y])
+        w=np.array([r[k] for r in zeilen if r[k] is not None and x<=int(str(r["date"])[:4])<=y])
         print(f"  {n:32s} ab {x}: {w.mean():+.2f} % pro Monat  t={w.mean()/w.std(ddof=1)*len(w)**.5:+.1f}  n={len(w)}")

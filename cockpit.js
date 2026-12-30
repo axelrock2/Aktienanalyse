@@ -1677,8 +1677,8 @@ function cpScoreHtml(sc, offen) {
       ${zeilen}
       <div class="cp-gewfuss">
         <button type="button" class="cp-mini" id="cp-gewreset">Standardgewichte</button>
-        <span class="cp-note">Die Gewichte sind eine Entscheidung, keine Messung. Niemand hat
-        gemessen, dass Momentum ein Viertel wiegen sollte. Änderungen bleiben in diesem Browser.</span>
+        <span class="cp-note">Die Gewichte sind eine Entscheidung, aber eine geprüfte: Vier andere
+        Gewichtungen, aus früheren US-Daten bestimmt, waren danach nicht verlässlich besser. Änderungen bleiben in diesem Browser.</span>
       </div>
     </div>
     ${sc.fehlend.length ? `<p class="cp-note">Ohne ${sc.fehlend.map(k =>
@@ -1697,7 +1697,13 @@ function cpScoreHtml(sc, offen) {
       eigenen Karten. Dazu: Der Korb ist heute zusammengestellt, verschwundene Titel fehlen
       darin. Das lässt riskante Titel im Rückblick besser aussehen, als sie waren, und drückt
       das Ergebnis eher; ein Gegenbeweis ist die Null deshalb auch nicht. Gebühren sind nicht abgezogen. Nachrechenbar mit
-      <code>scripts/score_befund.js</code>.</p>`
+      <code>scripts/score_befund.js</code>.</p>
+      <p class="cp-fuss"><b>Alle fünf Bausteine an US-Aktien seit 2000.</b> Die Studienreihen im
+      heutigen Gewicht gemischt brachten 0,33 % pro Monat zwischen gutem und schlechtem Fünftel –
+      nicht sicher von null zu unterscheiden. Um das Marktrisiko bereinigt sind es 0,59 %; das
+      ist gesichert, für die Jahre ab 2010 allein (0,36 %) aber nicht mehr. Ein hoher Score stand dort also weniger für mehr Rendite als für weniger Risiko
+      bei ähnlicher Rendite. Das nähert den Score nur an und gilt nicht für einzelne Titel
+      (<code>scripts/gewicht_befund.py</code>).</p>`
     : `<p class="cp-fuss">Für diesen Score liegt noch keine Rückmessung vor
       (<code>scripts/score_befund.js</code>). Bis dahin ist er eine Zusammenfassung der
       Bausteine – nicht mehr.</p>`}
