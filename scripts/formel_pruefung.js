@@ -246,6 +246,42 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   let ab = false; try { M.suPutzePlan({ begriffe: [{ x: 1 }], arten: ["<b>"] }); } catch (e) { ab = true; }
   pruef("unbrauchbare Modellantwort wird abgewiesen", ab);
 
+  console.log("Trefferbilanz");
+  { const B = require("./build_bilanz.js"), T0 = Date.UTC(2026, 0, 5, 14, 30);
+    /* 20 ruhige Tage um 100, danach die angegebenen Kerzen [Eroeffnung, Hoch, Tief, Schluss]. */
+    const kerzen = (...neu) => { const z = [...Array.from({ length: 20 }, () => [100, 101, 99, 100]), ...neu];
+      return { t: z.map((_, i) => T0 + i * TAG), o: z.map(x => x[0]), h: z.map(x => x[1]), l: z.map(x => x[2]), c: z.map(x => x[3]), a: z.map(x => x[3]) }; };
+    const plan = { s: "X", am: T0 + 19.5 * TAG, k: 100, stop: 95, ein: 100, ziel: 110, p: 90 }, sp = (...n) => B.spiele(plan, kerzen(...n));
+    const e1 = sp([101, 102, 99, 101], [102, 111, 101, 110]);
+    pruef("Ziel erreicht: 10 Gewinn bei 5 Risiko sind +2 R", e1.art === "ziel" && nah(e1.r, 2));
+    pruef("Stop erreicht: -1 R", nah(sp([101, 102, 99, 101], [100, 101, 94, 95]).r, -1));
+    pruef("Stop und Ziel am selben Tag zaehlt als Stop", sp([101, 102, 99, 101], [101, 112, 94, 100]).art === "stop");
+    pruef("Kurssprung unter den Stop: Verkauf zur Eroeffnung, -2 R", nah(sp([101, 102, 99, 101], [90, 92, 88, 91]).r, -2));
+    pruef("Hoch am Einstiegstag zaehlt nicht, wenn erst im Tagesverlauf gekauft wurde", sp([105, 112, 99, 104]).art === "offen");
+    pruef("eroeffnet unter dem Stop: kein Kauf", sp([94, 111, 93, 110]).art === "verfallen");
+    pruef("Zone zehn Sitzungen nicht erreicht: verfallen", sp(...Array(11).fill([105, 112, 104, 106])).art === "verfallen");
+    pruef("nach 60 Sitzungen zum Schlusskurs beendet", (e => e.art === "zeit" && nah(e.r, 0.4))(sp(...Array(70).fill([100, 103, 99, 102]))));
+    pruef("Kerze von vor der Veroeffentlichung loest nichts aus", B.spiele({ ...plan, am: T0 + 20.5 * TAG }, kerzen([101, 111, 99, 110])).art === "wartet");
+    const halb = kerzen([101, 102, 99, 101], [102, 111, 101, 110]); for (const f of ["o", "h", "l", "c", "a"]) halb[f] = halb[f].map(x => x / 2);
+    pruef("Aktiensplit 2:1 aendert das Ergebnis nicht", nah(B.spiele(plan, halb).r, 2));
+    const auf = kerzen([100, 101, 99, 100], [102, 111, 101, 110]);
+    const w = B.werteChancenAus([plan], { X: auf, Y: auf });
+    pruef("gleicher Verlauf in der Vergleichsaktie: Vorteil null", nah(w.alle.vorteil, 0) && nah(w.alle.rVergleich, 2));
+    const b = B.bereich([1, 1, -1, -1, 1, -1, 1, -1], [1, 1, 2, 2, 3, 4, 5, 6]);
+    pruef("Bereich um null, wenn sich Gewinne und Verluste aufheben", b[0] < 0 && b[1] > 0);
+    const lange = n => ({ t: Array.from({ length: 400 }, (_, i) => T0 + i * TAG), a: Array.from({ length: 400 }, (_, i) => 100 * Math.exp(i * n)) });
+    const K = {}, U = {}; for (let i = 0; i < 12; i++) { K["S" + i] = lange(i < 6 ? 0.002 : -0.001); U["S" + i] = i < 6 ? "+" : "-"; }
+    const wert = n => B.werteUrteileAus(Array.from({ length: n }, (_, i) => ({ datum: "2026-01-05", am: T0 + i * 7 * TAG - (i % 3) * TAG / 8, methoden: ["M"], titel: U })), K).methoden[0].monat;
+    pruef("Spanne je Urteil: Rendite von dafuer minus dagegen", nah(wert(9).spanne, Math.exp(0.04) - Math.exp(-0.02), 1e-9));
+    pruef("woechentliche Aufnahmen: jede vierte zaehlt, unter acht kein Urteil", wert(28).urteil === "zu frueh" && wert(28).frei === 7 && wert(29).frei === 8);
+    const g = (u, o, n = 9) => M.biBefund({ bereich: [u, o], wochen: n }, 8).art;
+    pruef("Befund erst, wenn der Bereich die Null nicht enthaelt", g(-0.1, 0.2) === "neutral" && g(0.1, 0.2) === "fuer" && g(-0.2, -0.1) === "gegen" && g(0.1, 0.2, 3) === "neutral");
+    const fs = require("fs"), ord = require("path").join(__dirname, "..", "data"), li = f => JSON.parse(fs.readFileSync(ord + "/" + f, "utf8"));
+    const P = li("protokoll/plaene.json");
+    pruef(`Protokoll: ${P.length} Plaene, jeder einmalig, Stop < Zone < Ziel`, new Set(P.map(p => p.s + p.am)).size === P.length && P.every(p => p.stop < p.ein && p.ein < p.ziel));
+    pruef("Protokoll: zu jeder Methode genau ein Urteil", fs.readdirSync(ord + "/protokoll").filter(f => /^\d/.test(f)).every(f => { const x = li("protokoll/" + f); return Object.values(x.titel).every(u => u.length === x.methoden.length && /^[-+0.]+$/.test(u)); }));
+    pruef("Anzeige ohne NaN und undefined", !/NaN|undefined|Infinity/.test(M.bilanzHtml(li("bilanz.json")))); }
+
   console.log("Nischen");
   const N = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "nischen.json"), "utf8"));
   pruef("jede Tatsache hat Quelle, Adresse und Datum", N.nischen.every(n => n.fakten.length && n.fakten.every(x => x.q && /^https:/.test(x.u) && /^\d{4}-\d\d-\d\d$/.test(x.d))));

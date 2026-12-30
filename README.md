@@ -501,6 +501,26 @@ unter". Drei Lagen: **In der Zone** (bis 3,5 % über der Basis), **Nahe** (bis
 Titel mit unter 5 % Luft bis Ziel 1. Die Bewertung gewichtet Nähe zur Basis mit
 60 % und Luft bis Ziel mit 40 %.
 
+**Trefferbilanz.** Unter dem Chancenraum steht, was aus seinen Plänen geworden
+ist. `scripts/build_bilanz.js` läuft werktags über `.github/workflows/bilanz.yml`:
+
+- `data/protokoll/plaene.json` hält jeden Plan mit Zeitpunkt, Kurs, Einstieg,
+  Stop, Ziel 1 und Punkten fest. Es wird nur ergänzt, nie geändert. Die Pläne
+  vom 25.08. bis 29.12.2026 stammen aus der Versionsgeschichte von
+  `data/chancen.json`, also aus dem, was damals wirklich auf der Seite stand.
+- `data/protokoll/JJJJ-MM-TT.json` hält einmal je Woche alle Einzelurteile des
+  Rundum-Blicks für den Korb fest. Diese Reihe beginnt am 30.12.2026; frühere
+  Urteile nachträglich zu berechnen hieße, mit heutigem Wissen zu rechnen.
+- `data/bilanz.json` ist die Auswertung und wird bei jedem Lauf neu berechnet.
+
+Der Maßstab ist nicht null, sondern jede andere Aktie des Korbs, am selben Tag
+gekauft und mit gleich weiten Marken in Tagesspannen. In einem steigenden Markt
+gewinnt fast jeder Plan; gemessen wird, was die Auswahl darüber hinaus bringt.
+Die Unsicherheit entsteht durch Ziehen ganzer Kaufwochen, weil Pläne derselben
+Woche gemeinsam laufen. Die genauen Regeln stehen im Kopf des Skripts. Nicht
+enthalten sind Gebühren und Steuern. Der Korb wurde von Hand gewählt und besteht
+aus heute bekannten Unternehmen, das Ergebnis gilt also nur für ihn.
+
 Aus der Liste lässt sich jeder Titel per Klick zur Merkliste hinzufügen oder
 direkt öffnen. Den Korb erweiterst du in `scripts/chancen_watchlist.txt` – eine
 Zeile je Ticker, optional mit Klarnamen dahinter (`HON  Honeywell International`)

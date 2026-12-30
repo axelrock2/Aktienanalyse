@@ -1,0 +1,37 @@
+name: Trefferbilanz aktualisieren
+
+on:
+  schedule:
+    - cron: "50 6 * * 1-5"    # werktags 06:50 UTC, nach Chancenraum und Top Movern
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bilanz
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Plaene und Urteile mitschreiben und auswerten
+        run: node scripts/build_bilanz.js
+
+      - name: Aenderungen committen
+        run: |
+          git config user.name "bilanz-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/bilanz.json data/protokoll
+          git diff --cached --quiet && echo "Keine Aenderungen." && exit 0
+          git commit -m "Trefferbilanz aktualisiert ($(date -u +%F))"
+          git pull --rebase --autostash || true
+          git push

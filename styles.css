@@ -1005,3 +1005,10 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
 @media(min-width:1000px) and (max-width:1340px){.dp-c b{font-size:16.5px}.dp-c.wide b{font-size:23px}}
 .dp-titel{cursor:pointer}.dp-titel:hover .dp-name{color:var(--accent)}
 @media(max-width:620px){.head-in{padding:11px 20px;gap:10px 14px;justify-content:space-between}.brand small{display:none}.searchwrap{order:3;flex-basis:100%;max-width:none}}
+
+/* Trefferbilanz */
+.bi-fazit{margin:4px 0 12px;font-size:14px;line-height:1.5}.bi-fazit i{font-style:normal;margin-right:4px}
+.bi-kv .k small{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}
+.bi-h{font:600 14px var(--sans);margin:18px 0 4px}
+.bi-mehr{margin-top:10px}.bi-mehr summary{cursor:pointer;font-size:12.5px;color:var(--muted)}.bi-mehr summary:hover{color:var(--accent)}
+#bilanzbox .rd-t td:first-child{min-width:90px}
