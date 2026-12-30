@@ -1208,6 +1208,8 @@ const INFO = {
     "Fasst Trend, RSI, relative Stärke und Volumen zu einem Wert von 0 bis 100 zusammen – die Frage lautet: Läuft es gerade?\n\nSagt nichts über die Qualität des Unternehmens. Ein hoher Timing-Score bei schwacher Bilanz ist ein Momentum-Trade, keine Beteiligung."],
   qualitaet: ["Qualitäts-Score",
     "Fasst Margen, Eigenkapitalrendite, Wachstum, Verschuldung, Cashflow und Bewertung zu einem Wert von 0 bis 100 zusammen – die Frage lautet: gutes Unternehmen zu vernünftigem Preis?\n\nBraucht mindestens drei der sechs Bausteine, sonst bleibt er leer."],
+  selten: ["Selten gehandelt",
+    "Der Hinweis erscheint, wenn der Schlusskurs an mindestens jedem zehnten Handelstag des letzten Jahres unverändert blieb. Bei den meisten Aktien ist das höchstens an jedem zwanzigsten Tag so.\n\nLesmond, Ogden & Trzcinka (1999) nutzen genau solche Tage, um zu schätzen, was ein Kauf und Verkauf kostet: Lohnt sich der Handel wegen der Kosten nicht, bleibt der Kurs stehen.\n\nDie Schwankung stimmt trotzdem ungefähr – aus Monatskursen gerechnet kommt fast dasselbe heraus."],
   zonenbasis: ["Zonenbasis",
     "Die nächste Unterstützung UNTERHALB des Kurses – je nachdem welche am höchsten liegt: ein vorheriges Kurstief, der GD 50 oder der GD 200.\n\nSie wandert mit dem Kurs mit. Ein Titel kann deshalb nie unter seiner eigenen Einstiegszone stehen; aussagekräftig ist der Abstand dorthin."],
   einstiegszone: ["Einstiegszone",
@@ -1580,7 +1582,7 @@ function renderChancen() {
       <div class="ch-titel">
         <button data-oeffnen="${esc(t.sym)}" title="Analyse öffnen">${esc(chNameFuer(t.sym))}</button>
         <i>${esc(t.sym)} · <span class="ch-lage ch-${t.lage}">${CH_LAGEN[t.lage] || t.lage}</span>${
-          t.trend_auf ? "" : ' · <span class="ch-warn">unter GD 200</span>'}</i>
+          t.trend_auf ? "" : ' · <span class="ch-warn">unter GD 200</span>'}${t.selten ? ' · <span class="ch-warn">selten gehandelt</span>' : ""}</i>
       </div>
       ${chLeiter(t)}
       <div class="ch-zahl"><span>Kurs</span><b>${moneyNum(t.kurs, w, t.kurs < 10 ? 2 : 1)}</b></div>
@@ -2477,6 +2479,7 @@ function renderDetail(item, chart, fund, a) {
       </div>
       ${!a.trendUp ? `<div class="notice">Profis kaufen selten gegen den Trend: Erst wenn der Kurs die 200-Tage-Linie (${money(a.s200, cur)}) nachhaltig zurückerobert, gewinnen Einstiegszonen an Aussagekraft.</div>` : ""}
       ${z.crv != null && z.crv < 2 && a.trendUp ? `<div class="notice">Chance/Risiko liegt unter 2:1 – viele Profis warten in so einem Fall auf einen Rücklauf in die Einstiegszone, statt zum aktuellen Kurs zu kaufen.</div>` : ""}
+      ${stilleTageHinweis(chart)}
     </div>
 
     <div class="blk" id="rd-blk">
@@ -2630,6 +2633,20 @@ function buildZoneBand(a, cur) {
     ${ziel ? `<span><i style="background:var(--up);opacity:.45"></i>Zielbereich${infoIcon("ziel")}</span>` : ""}
   </div>${ziel ? "" : `<div class="zb-leer">Über dem Kurs liegt derzeit kein Widerstand, der weiter als
       eine Tagesspanne entfernt ist. Deshalb gibt es hier kein Ziel.</div>`}`;
+}
+
+/** Tage ohne Kursaenderung im letzten Jahr: {tage, von, anteil}, null unter 60 Tagen. */
+function stilleTage(chart) {
+  const c = chart.c.slice(-(kerzenJahr(chart) + 1)), von = c.length - 1;
+  if (von < 60) return null;
+  let tage = 0;
+  for (let i = 1; i <= von; i++) if (c[i] === c[i - 1]) tage++;
+  return { tage, von, anteil: tage / von };
+}
+function stilleTageHinweis(chart) {
+  const s = stilleTage(chart);
+  if (!s || s.anteil < AK_CONFIG.handel.seltenAb) return "";
+  return `<div class="notice"><b>Selten gehandelt.</b> An ${s.tage} der letzten ${s.von} Handelstage hat sich der Kurs nicht bewegt. Der angezeigte Kurs kann deshalb alt sein, und zwischen Kauf- und Verkaufspreis liegt oft ein großer Abstand. Stop und Zonen lassen sich dann womöglich nicht zu diesen Preisen ausführen.${infoIcon("selten")}</div>`;
 }
 
 /* Chart */

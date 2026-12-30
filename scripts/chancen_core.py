@@ -92,6 +92,18 @@ def sma(werte, n):
     return sum(werte[-n:]) / n
 
 
+# Wie AK_CONFIG.handel.seltenAb in config.js, dort steht die Begruendung.
+SELTEN_AB = 0.10
+
+
+def selten_gehandelt(schluss, tage=252):
+    """Blieb der Kurs im letzten Jahr an mindestens jedem zehnten Tag stehen?"""
+    c = schluss[-(tage + 1):]
+    if len(c) < 61:
+        return False
+    return sum(a == b for a, b in zip(c, c[1:])) / (len(c) - 1) >= SELTEN_AB
+
+
 def pivots(hochs, tiefs, lookback=140, w=4):
     """Lokale Hoch- und Tiefpunkte - identisch zu pivots() in app.js."""
     n = len(hochs)

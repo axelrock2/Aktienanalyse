@@ -147,6 +147,17 @@ const AK_CONFIG = {
     sprungFenster: 21,
   },
 
+  /* ---------- Selten gehandelt ---------- */
+  handel: {
+    /** Ab diesem Anteil von Tagen ohne Kursaenderung im letzten Jahr warnt die
+        Seite unter den Zonen. Tage ohne Aenderung sind das Mass von Lesmond,
+        Ogden & Trzcinka (1999) fuer die Kosten eines Handels. Im Korb liegen
+        104 von 107 Titeln bei hoechstens 6 %, die drei uebrigen bei 14, 19 und
+        44 % - die Schwelle liegt in der Luecke dazwischen.
+        Dieselbe Zahl steht als SELTEN_AB in scripts/chancen_core.py. */
+    seltenAb: 0.10,
+  },
+
   /* ---------- Module 3 und 5: Faktormodelle ---------- */
   faktoren: {
     /** Datei aus scripts/build_faktoren.py. */
