@@ -1203,7 +1203,7 @@ const INFO = {
   altman: ["Altman Z-Score",
     "Ein Frühwarnwert für Zahlungsschwierigkeiten, aus fünf Bilanzkennzahlen.\n\nÜber 2,99 gilt als sicher, unter 1,81 als gefährdet, dazwischen als Graubereich. Entwickelt für Industriebetriebe – bei Banken und Softwarehäusern kaum aussagekräftig."],
   piotroski: ["Piotroski F-Score",
-    "Neun Ja/Nein-Prüfungen zu Ertragskraft, Verschuldung und Effizienz, je ein Punkt.\n\n8 bis 9 heißt: Die Bilanz hat sich auf breiter Front verbessert. Unter 3 ist ein Warnsignal. Misst die Veränderung zum Vorjahr, nicht die absolute Qualität."],
+    "Neun Ja/Nein-Prüfungen zu Ertragskraft, Verschuldung und Effizienz, je ein Punkt.\n\n8 bis 9 heißt: Die Bilanz hat sich auf breiter Front verbessert. Unter 3 ist ein Warnsignal. Misst die Veränderung zum Vorjahr, nicht die absolute Qualität.\n\nPiotroski (2000) fand den Effekt unter günstig bewerteten US-Aktien. Nachgerechnet brachten starke gegen schwache Bilanzen dort 1,05 % pro Monat von 1976 bis 1996, seit 2001 noch 0,56 % und seit 2010 0,07 %. Als Bilanzprüfung bleibt der Wert brauchbar, als Renditesignal nicht."],
   timing: ["Timing-Score",
     "Fasst Trend, RSI, relative Stärke und Volumen zu einem Wert von 0 bis 100 zusammen – die Frage lautet: Läuft es gerade?\n\nSagt nichts über die Qualität des Unternehmens. Ein hoher Timing-Score bei schwacher Bilanz ist ein Momentum-Trade, keine Beteiligung."],
   qualitaet: ["Qualitäts-Score",

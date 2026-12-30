@@ -288,6 +288,22 @@ und danach (USA, % pro Monat):
 Keiner der US-Werte in der letzten Spalte ist sicher von null zu unterscheiden.
 In Europa hielten sich Momentum (0,84), Wert (0,37) und Profitabilität (0,27).
 
+Was sich nur mit allen Einzelaktien prüfen lässt, stammt aus der offenen Sammlung
+[Open Source Asset Pricing](https://www.openassetpricing.com) (Chen & Zimmermann
+2022, CC BY 4.0). Sie baut die Portfolios der Studien nach und enthält auch
+verschwundene Firmen. In Klammern der t-Wert, ab etwa 2 gilt ein Wert als gesichert:
+
+| Studie | veröffentlicht | nachgebaut | danach |
+|---|---|---|---|
+| Jegadeesh & Titman 1993, Momentum | 1,31 | 1,28 (4,3) | 0,90 (2,0, ab 1994) |
+| Piotroski 2000, Bilanz | 1,96 | 1,05 (3,7) | 0,56 (1,1, ab 2001) |
+| George & Hwang 2004, 52-Wochen-Hoch | 0,45 | 0,42 (1,6) | 0,25 (0,8, ab 2005) |
+| Bali, Cakici & Whitelaw 2011, größter Tagesgewinn | 1,03 | 0,85 (2,6) | 0,10 (0,2, ab 2012) |
+
+Der eigene Korb taugt für diese Frage nicht: Er enthält nur Titel, die es heute
+noch gibt. Versuchsweise gemessen, schnitten Lotterie-Titel darin besser ab statt
+schlechter.
+
 **Faktor-Regression (Carhart 1997).** Die monatlichen Überschussrenditen der
 letzten fünf Jahre auf die Faktorrenditen regressiert — Markt, Größe, Wert und
 Momentum. Die Frage ist Carharts eigene: Bleibt nach Abzug bekannter Faktoren

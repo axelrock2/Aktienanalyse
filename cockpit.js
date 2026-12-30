@@ -474,8 +474,8 @@ function cpVerhalten(chart) {
           + `bei ${(vola * 100).toFixed(0)} % Schwankung: viele kleine Verluste, selten ein großer `
           + "Sprung. Solche Titel gelten als im Durchschnitt überbewertet, weil kleine "
           + "Wahrscheinlichkeiten übergewichtet werden. Gemessen haben das Bali, Cakici & Whitelaw (2011), "
-          + "allerdings am größten Tagesgewinn des Vormonats: Solche Aktien rentierten danach schwächer. "
-          + "Die Schiefe hier ist ein verwandtes Maß, nicht dasselbe. Ein Durchschnitt über viele Aktien, keine Aussage "
+          + "allerdings am größten Tagesgewinn des Vormonats: Solche Aktien rentierten danach schwächer, "
+          + "seit 2012 kaum noch. Die Schiefe hier ist ein verwandtes Maß, nicht dasselbe. Ein Durchschnitt über viele Aktien, keine Aussage "
           + "über diesen Titel.",
     });
   }
@@ -1199,13 +1199,13 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpSharpe: ["Sharpe-Verhältnis",
       "Überrendite je Einheit Schwankung: Mittelwert der monatlichen Überschussrenditen × 12, geteilt durch ihre Streuung × √12. Abgezogen wird der Geldmarktzins des jeweiligen Monats. Zähler und Nenner stammen aus denselben Monaten, Ausschüttungen sind enthalten.\n\nDie daneben genannte Rendite p. a. ist die tatsächliche Wertentwicklung (geometrisch) und liegt deshalb etwas unter dem Mittelwert.\n\nNegativ heißt: Der Titel hat weniger gebracht als risikoloses Anlegen, bei vollem Risiko."],
     cpMom: ["Momentum (12-1)",
-      "Die Rendite der letzten zwölf Monate ohne den jüngsten Monat.\n\nDer letzte Monat bleibt bewusst außen vor: kurzfristig wirkt ein Umkehreffekt, der das Signal sonst verwässert. Jegadeesh & Titman (1993) ließen dafür eine Woche aus, spätere Arbeiten wie Carhart (1997) den ganzen Monat.\n\nSie fanden für 1965 bis 1989 rund 1 % Überrendite pro Monat für das obere gegen das untere Zehntel. Nachgerechnet mit den Daten von Kenneth French kommt für die USA dasselbe heraus. Seit 1994 ist der dortige Momentum-Faktor aber von 0,85 auf 0,35 % pro Monat gefallen und nicht mehr sicher von null zu unterscheiden; in Europa hielt er sich mit 0,84 %. Wichtig: Das ist ein Querschnittseffekt über viele Aktien. Auf einen einzelnen Titel angewandt ist es eine Einordnung, keine Prognose – und Momentum kann abrupt drehen, besonders nach Crashs."],
+      "Die Rendite der letzten zwölf Monate ohne den jüngsten Monat.\n\nDer letzte Monat bleibt bewusst außen vor: kurzfristig wirkt ein Umkehreffekt, der das Signal sonst verwässert. Jegadeesh & Titman (1993) ließen dafür eine Woche aus, spätere Arbeiten wie Carhart (1997) den ganzen Monat.\n\nSie fanden für 1965 bis 1989 rund 1 % Überrendite pro Monat für das obere gegen das untere Zehntel. Nachgerechnet mit den Daten von Kenneth French kommt für die USA dasselbe heraus. Seit 1994 ist der dortige Momentum-Faktor aber von 0,85 auf 0,35 % pro Monat gefallen und nicht mehr sicher von null zu unterscheiden; in Europa hielt er sich mit 0,84 %. Zählt jede US-Aktie gleich viel, auch die sehr kleinen, sind es seit 1994 noch 0,90 %.\n\nWichtig: Das ist ein Querschnittseffekt über viele Aktien. Auf einen einzelnen Titel angewandt ist es eine Einordnung, keine Prognose – und Momentum kann abrupt drehen, besonders nach Crashs."],
     cpUmkehr: ["Umkehrrisiko (36 Monate)",
       "Momentum dreht nach etwa zwölf Monaten teilweise: In den Jahren zwei und drei schneiden frühere Gewinner im Durchschnitt schlechter ab (Jegadeesh & Titman 1993, De Bondt & Thaler 1985).\n\nDer Hinweis erscheint ab einer Verdopplung über drei Jahre. Er sagt nicht, dass der Kurs fällt – er sagt, dass die historische Grundlage für „läuft weiter“ an dieser Stelle dünn wird."],
     cpLotterie: ["Lotterie-Profil",
-      "Rechtsschiefe Renditeverteilung bei hoher Schwankung: viele kleine Verluste, selten ein großer Sprung.\n\nKahneman & Tversky (1979) zeigen, dass kleine Wahrscheinlichkeiten übergewichtet werden. Titel mit Lotteriecharakter gelten deshalb als im Durchschnitt zu teuer.\n\nBali, Cakici & Whitelaw (2011) haben das am größten Tagesgewinn des Vormonats gemessen: Solche Aktien rentierten danach schwächer. Die Schiefe, die hier steht, ist ein verwandtes Maß, nicht dasselbe.\n\nEin Durchschnitt über viele Aktien – keine Aussage über diesen Titel."],
+      "Rechtsschiefe Renditeverteilung bei hoher Schwankung: viele kleine Verluste, selten ein großer Sprung.\n\nKahneman & Tversky (1979) zeigen, dass kleine Wahrscheinlichkeiten übergewichtet werden. Titel mit Lotteriecharakter gelten deshalb als im Durchschnitt zu teuer.\n\nBali, Cakici & Whitelaw (2011) haben das am größten Tagesgewinn des Vormonats gemessen: Solche Aktien rentierten danach schwächer. Die Schiefe, die hier steht, ist ein verwandtes Maß, nicht dasselbe.\n\nNachgerechnet an allen US-Aktien: Der Abstand zwischen den Zehnteln mit kleinstem und größtem Tagesgewinn betrug im Zeitraum der Studie 0,85 % pro Monat, seit 2012 nur noch 0,10 %. Der Effekt ist also weitgehend verschwunden.\n\nEin Durchschnitt über viele Aktien – keine Aussage über diesen Titel."],
     cpAnker: ["Anker 52-Wochen-Hoch",
-      "Anleger zögern, über ein früheres Hoch hinaus zu kaufen – das Hoch wirkt als Referenzpunkt. George & Hwang (2004) finden, dass gute Nachrichten dort deshalb verzögert eingepreist werden und Aktien nahe am Hoch in den Monaten danach im Durchschnitt besser liefen.\n\nDas gilt im Durchschnitt über viele Aktien und ist weder Kauf- noch Verkaufsgrund für diesen Titel."],
+      "Anleger zögern, über ein früheres Hoch hinaus zu kaufen – das Hoch wirkt als Referenzpunkt. George & Hwang (2004) finden, dass gute Nachrichten dort deshalb verzögert eingepreist werden und Aktien nahe am Hoch in den Monaten danach im Durchschnitt besser liefen.\n\nNachgerechnet an allen US-Aktien: 0,42 % pro Monat zwischen nahen und fernen Titeln von 1963 bis 2001, seit 2005 noch 0,25 %. Beides ist nicht sicher von null zu unterscheiden.\n\nDas gilt im Durchschnitt über viele Aktien und ist weder Kauf- noch Verkaufsgrund für diesen Titel."],
   });
   Object.assign(INFO, {
     cpGroesse: ["Faktor Größe (SMB)",
@@ -1695,7 +1695,8 @@ function cpScoreHtml(sc, offen) {
       Geprüft sind nur Momentum und Ruhe – Bilanzqualität, Bewertung und Profitabilität liegen
       nur als heutiger Stand vor, sie auf die Vergangenheit anzuwenden wäre ein Blick in die
       eigenen Karten. Dazu: Der Korb ist heute zusammengestellt, verschwundene Titel fehlen
-      darin, und Gebühren sind nicht abgezogen. Nachrechenbar mit
+      darin. Das lässt riskante Titel im Rückblick besser aussehen, als sie waren, und drückt
+      das Ergebnis eher; ein Gegenbeweis ist die Null deshalb auch nicht. Gebühren sind nicht abgezogen. Nachrechenbar mit
       <code>scripts/score_befund.js</code>.</p>`
     : `<p class="cp-fuss">Für diesen Score liegt noch keine Rückmessung vor
       (<code>scripts/score_befund.js</code>). Bis dahin ist er eine Zusammenfassung der
