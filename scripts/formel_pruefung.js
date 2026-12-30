@@ -287,6 +287,23 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Protokoll: zu jeder Methode genau ein Urteil", fs.readdirSync(ord + "/protokoll").filter(f => /^\d/.test(f)).every(f => { const x = li("protokoll/" + f); return Object.values(x.titel).every(u => u.length === x.methoden.length && /^[-+0.]+$/.test(u)); }));
     pruef("Anzeige ohne NaN und undefined", !/NaN|undefined|Infinity/.test(M.bilanzHtml(li("bilanz.json")))); }
 
+  console.log("Eigene Kursdateien");
+  { const { packe, dateiName } = require("./build_kurse.js"), jetzt = Date.UTC(2026, 11, 30, 14), n = 1300;
+    const t = Array.from({ length: n }, (_, i) => jetzt - 7 * 36e5 - (n - 1 - i) * TAG), c = t.map((_, i) => 100.123456789 + i / 7);
+    const k = { meta: { currency: "EUR", exchangeTimezoneName: "Europe/Berlin", tradingPeriods: [[{}]] }, t, c, a: c.map(x => x * 0.9), o: c, h: c, l: c, v: c.map(() => 12345678) };
+    const p = M.packeAus(JSON.parse(JSON.stringify(packe(k, jetzt))));
+    pruef("Packen und Auspacken: Zeiten genau, Kurse auf sieben Stellen", p.t.every((x, i) => x === t[i]) && p.c.every((x, i) => Math.abs(x / c[i] - 1) < 1e-6) && p.a.length === n && p.stand === jetzt && !p.meta.tradingPeriods);
+    const tag = x => new Date(x.t[0]).toISOString().slice(0, 10), z = M.kursSchnitt(p, "2y", jetzt), m = M.kursSchnitt(p, "3mo", jetzt);
+    pruef("Schnitt wie Yahoo: selber Kalendertag vor zwei Jahren und drei Monaten", tag(z) === "2024-12-30" && tag(m) === "2026-09-30" && z.c.length === z.v.length && z.t[z.t.length - 1] === t[n - 1]);
+    pruef("Dateinamen ohne Sonderzeichen", dateiName("^TNX") === "_TNX.json" && dateiName("BRK-B") === "BRK-B.json" && dateiName("EUR=X") === "EUR_X.json");
+    const holt = [], alt = M.KursDatei.hol; M.setQuelle("x/");
+    const st = { "EUR=X": Date.now(), "ALT.DE": Date.now() - 5 * TAG };
+    M.KursDatei.hol = async f => { holt.push(f); return f === "index.json" ? { titel: st } : packe({ ...k, c: c.map(() => 0.8) }, Date.now()); };
+    const neu = await M.KursDatei.lade("EUR=X", "2y"), zuAlt = await M.KursDatei.lade("ALT.DE", "2y"), fremd = await M.KursDatei.lade("XYZ", "2y"), lang = await M.KursDatei.lade("EUR=X", "10y"), fx = await M.fxFetchPair("USD", "EUR");
+    pruef("Nur vorhandene, frische Titel und passende Zeitraeume", !!neu && !zuAlt && !fremd && !lang && holt.join() === "index.json,EUR_X.json", holt.join());
+    pruef("Wechselkurs aus der Datei", nah(fx, 0.8));
+    M.KursDatei.hol = alt; M.setQuelle(""); }
+
   console.log("Fortschritt");
   { const s = M.stand(4), z = []; s.hoere(x => z.push(x.prozent));
     const t = s.stueck(3); t.weiter(); t.weiter(); t.ende(); t.ende(); s.weiter(); s.weiter();

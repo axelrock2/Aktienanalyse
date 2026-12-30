@@ -511,6 +511,14 @@ einer gemeinsamen Nulllinie, dem Kurs zu Beginn des Zeitraums. Die Schlagzeile
 wird aus denselben Zahlen gebildet und geht mit, wenn man in die Vergangenheit
 fährt. Kein zusätzlicher Kursabruf: Es sind die Kurse der Karten.
 
+**Eigene Kursdateien.** `scripts/build_kurse.js` legt werktags stündlich fünf
+Jahre Tageskurse der verbreiteten Titel auf dem Zweig `kurse` ab: Korb,
+Bilanzliste, Vergleichsindizes, Wechselkurse und die ETFs aus
+`scripts/kurse_zusatz.txt`. Der Zweig besteht immer aus genau einem Commit. Die
+Seite zeigt zuerst diese Dateien und holt den Live-Kurs der Favoriten danach im
+Hintergrund. Fehlt ein Titel oder ist die Datei älter als vier Tage, läuft alles
+wie zuvor über die Zwischenwege.
+
 **Ladeanzeige.** `fortschritt.js` zählt erledigte Abrufe, bei den großen Dateien
 die empfangenen Daten. Innerhalb eines laufenden Abrufs wächst die Zahl nach der
 üblichen Dauer, aber höchstens um 80 % dieses einen Schritts: Hängt ein Abruf,

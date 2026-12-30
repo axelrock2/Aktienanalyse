@@ -182,12 +182,63 @@ function fetchJson(url, validate, timeout = 12000) {
 }
 
 /* ---------- Kursdaten (Yahoo Chart-API) ---------- */
-async function loadChart(symbol, range = "2y") {
+/* ---------- Eigene Kursdateien ----------
+   Stuendlich legt eine GitHub Action fuenf Jahre Tageskurse der verbreiteten Titel
+   auf dem Zweig "kurse" ab (scripts/build_kurse.js). Damit steht die Seite sofort;
+   der Live-Kurs kommt danach im Hintergrund ueber die Zwischenwege. */
+let KURS_QUELLE = "https://raw.githubusercontent.com/axelrock2/Aktienanalyse/kurse/";
+const KURS_ALT = 4 * 864e5;            // aelter ist die Datei kein Ersatz mehr (langes Wochenende)
+const KursDatei = {
+  prom: null, seit: 0, reihen: new Map(),
+  hol(pfad) {
+    const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 6000);
+    return fetch(KURS_QUELLE + pfad, { signal: ab.signal }).then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))).finally(() => clearTimeout(uhr));
+  },
+  /* Verzeichnis: { titel: { "SAP.DE": Zeitpunkt } }. Alle zehn Minuten neu. */
+  index() {
+    if (!KURS_QUELLE) return Promise.resolve(null);
+    if (!this.prom || Date.now() - this.seit > 600000) {
+      this.seit = Date.now(); this.reihen.clear();
+      this.prom = this.hol("index.json").catch(() => null);
+    }
+    return this.prom;
+  },
+  async lade(symbol, range) {
+    if (!["3mo", "2y", "5y"].includes(range)) return null;
+    const ix = await this.index(), stand = ix && ix.titel && ix.titel[symbol];
+    if (!stand || Date.now() - stand > KURS_ALT) return null;
+    if (!this.reihen.has(symbol)) this.reihen.set(symbol, this.hol(symbol.replace(/[^\w.-]/g, "_") + ".json").then(packeAus));
+    const k = await this.reihen.get(symbol).catch(() => { this.reihen.delete(symbol); return null; });
+    return k && kursSchnitt(k, range);
+  },
+};
+function packeAus(d) {
+  let t = 0;
+  return { meta: d.meta, stand: d.stand, t: d.t.map(x => (t += x) * 1000), c: d.c, a: d.a, o: d.o, h: d.h, l: d.l, v: d.v };
+}
+/** Schneidet wie Yahoo: ab demselben Kalendertag vor zwei Jahren (oder drei Monaten), am Ort der Boerse. */
+function kursSchnitt(k, range, jetzt = Date.now()) {
+  if (range === "5y") return k;
+  const d = new Date(boersenTag(jetzt, zoneVon(k)) + "T00:00:00Z");
+  if (range === "2y") d.setUTCFullYear(d.getUTCFullYear() - 2); else d.setUTCMonth(d.getUTCMonth() - 3);
+  const ab = d.toISOString().slice(0, 10), i = k.t.findIndex(t => boersenTag(t, zoneVon(k)) >= ab);
+  if (i <= 0) return k;
+  const aus = { meta: k.meta, stand: k.stand };
+  for (const f of ["t", "c", "a", "o", "h", "l", "v"]) aus[f] = k[f].slice(i);
+  return aus;
+}
+
+/** Tageskurse. live: Kursdatei uebergehen und den aktuellen Kurs holen. */
+async function loadChart(symbol, range = "2y", live = false) {
   /* "chart2": seit es bereinigte Kurse gibt. Mit dem alten Schluessel kaemen
      aus dem Zwischenspeicher Reihen ohne das Feld a zurueck. */
   const key = "chart2." + symbol + "." + range;
   const entry = Cache.getEntry(key, 10 * 60 * 1000);
-  if (entry) { Fresh.note(entry.t); return entry.v; }
+  if (entry) { Fresh.note(symbol, entry.t); return entry.v; }
+  if (!live) {
+    const k = await KursDatei.lade(symbol, range).catch(() => null);
+    if (k && k.c.length >= 30) { Fresh.note(symbol, k.stand); return k; }
+  }
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d&events=div`;
   const data = await fetchJson(url, d => d && d.chart && d.chart.result && d.chart.result[0]);
   const r = data.chart.result[0];
@@ -197,7 +248,7 @@ async function loadChart(symbol, range = "2y") {
      Dividende enthalten - Allianz brachte ueber fuenf Jahre 24 statt 18 Prozent
      im Jahr, der Unterschied sind allein die Ausschuettungen. */
   const adj = r.indicators.adjclose && r.indicators.adjclose[0] && r.indicators.adjclose[0].adjclose;
-  const out = { meta: r.meta || {}, t: [], c: [], a: [], o: [], h: [], l: [], v: [] };
+  const out = { meta: r.meta || {}, stand: Date.now(), t: [], c: [], a: [], o: [], h: [], l: [], v: [] };
   (r.timestamp || []).forEach((ts, i) => {
     const c = q.close ? q.close[i] : null;
     if (c == null || !isFinite(c)) return;
@@ -216,7 +267,7 @@ async function loadChart(symbol, range = "2y") {
   });
   if (out.c.length < 30) throw new Error("Zu wenige Kursdaten");
   Cache.set(key, out);
-  Fresh.note(Date.now());
+  Fresh.note(symbol, out.stand);
   return out;
 }
 
@@ -678,10 +729,11 @@ async function loadFundamentals(symbol, kursWaehrung) {
 
 /* ---------- Benchmark (MSCI-ACWI-ETF) für Relative Stärke ---------- */
 /* Verfolgt, wie alt die ältesten angezeigten Kursdaten sind */
+/* Alter der angezeigten Kurse: der aelteste unter den Favoriten. */
 const Fresh = {
-  oldest: null,
-  note(ts) { if (ts && (this.oldest == null || ts < this.oldest)) this.oldest = ts; },
-  reset() { this.oldest = null; },
+  stand: new Map(),
+  note(symbol, ts) { if (ts) this.stand.set(symbol, ts); },
+  get oldest() { const a = Favs.list().map(f => this.stand.get(f.s)).filter(Boolean); return a.length ? Math.min(...a) : null; },
 };
 
 /* In der Waehrung der Aktie: ACWI notiert in Dollar. Wer eine Euro-Rendite
@@ -904,9 +956,8 @@ async function doRefresh(full) {
     benchProm.clear();
     rdFertig.clear();
     if (full) FX.rates = {};
-    Fresh.reset();
     freshText();
-    renderFavs(!full);
+    renderFavs(!full, true);
     /* Die Kursbewegungen mitnehmen: Sie koennen seit dem Seitenaufbau neu
        gebaut worden sein. Nur neu zu zeichnen brachte nichts - die Daten
        lagen ja schon im Speicher. */
@@ -1864,6 +1915,10 @@ async function fxFetchPair(from, to) {
   if (FX.rates[key] != null) return FX.rates[key];
   const cached = Cache.get("fx." + key, 6 * 60 * 60 * 1000);
   if (cached != null) { FX.rates[key] = cached; return cached; }
+  /* Aus den eigenen Dateien: beide Waehrungen je Dollar, dann geteilt. */
+  const jeDollar = async w => { if (w === "USD") return 1; const k = await KursDatei.lade(w + "=X", "3mo").catch(() => null); return k ? k.c[k.c.length - 1] : null; };
+  const [a, b] = await Promise.all([jeDollar(from), jeDollar(to)]);
+  if (a > 0 && b > 0) { FX.rates[key] = b / a; Cache.set("fx." + key, b / a); return b / a; }
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${from}${to}=X?range=5d&interval=1d`;
     const d = await fetchJson(url, x => x && x.chart && x.chart.result && x.chart.result[0], 8000);
@@ -2071,22 +2126,35 @@ const Queue = (() => {
 const analysisCache = new Map();
 /* Fortschritt ueber alle Karten: je Titel Kurs, Vergleichsindex, Kennzahlen. */
 let favStand = null;
-function favStandNeu(n) {
+function favStandNeu(n, live) {
   const s = favStand = stand(3 * n);
+  s.live = live;
   s.seit = Date.now();
-  s.hoere(() => { if (s !== favStand) return; freshText(); bhLaden(s); if (s.aus) bhBald(); });
+  s.hoere(() => { if (s !== favStand) return; freshText(); bhLaden(s); if (s.aus) { bhBald(); if (!s.live) favsLive(); } });
   return s;
+}
+/* Karten, deren Kurs aus der stuendlichen Datei stammt, einzeln auf den Live-Kurs
+   heben. Ohne Ladeanzeige: Zu sehen ist ja schon alles. Scheitert es, bleibt der
+   Stand der Datei, und die Frische-Anzeige sagt sein Alter. */
+const favLiveZuletzt = new Map();
+function favsLive() {
+  document.querySelectorAll("#favarea .card").forEach(k => {
+    const f = Favs.list().find(x => x.s === k.dataset.sym), alt = f && Fresh.stand.get(f.s);
+    if (!alt || Date.now() - alt < 1200000 || Date.now() - (favLiveZuletzt.get(f.s) || 0) < 600000) return;
+    favLiveZuletzt.set(f.s, Date.now());
+    Queue.push(() => k.isConnected ? fillCard(k, f, null, true) : Promise.resolve(), "nachher");
+  });
 }
 /* still: vorhandene Karten behalten und nur ihre Werte erneuern. Sonst blitzte
    bei jedem Takt die ganze Uebersicht als leeres Geruest auf. */
-function renderFavs(still) {
+function renderFavs(still, live = false) {
   if (News.loaded) renderNews();
   const area = $("#favarea"), favs = Favs.list();
   if (still === true && favs.length) {
     const karten = [...area.querySelectorAll(".card")];
     if (karten.length === favs.length && karten.every((k, i) => k.dataset.sym === favs[i].s)) {
-      const st = favStandNeu(favs.length);
-      karten.forEach((k, i) => Queue.push(() => fillCard(k, favs[i], st)));
+      const st = favStandNeu(favs.length, live);
+      karten.forEach((k, i) => Queue.push(() => fillCard(k, favs[i], st, live)));
       return;
     }
   }
@@ -2101,14 +2169,14 @@ function renderFavs(still) {
   }
   const grid = el("div", "grid");
   area.append(grid);
-  const st = favStandNeu(favs.length);
+  const st = favStandNeu(favs.length, live);
   favs.forEach(f => {
     const card = el("article", "card");
     card.dataset.sym = f.s;
     card.innerHTML = cardSkeleton(f);
     card.addEventListener("click", ev => { if (ev.target.closest(".rm") || ev.target.closest(".retry")) return; openDetail(f); });
     grid.append(card);
-    Queue.push(() => fillCard(card, f, st));
+    Queue.push(() => fillCard(card, f, st, live));
   });
 }
 /* Kompaktes Zonenband für die Übersichtskarte.
@@ -2178,19 +2246,21 @@ function cardSkeleton(f) {
     <div class="cz"><div class="cz-track"></div><div class="cz-lab"><span class="skel">Zone</span><b class="skel">Ziel</b></div></div>
     <div class="c-foot">wartet …</div><span class="ampel a-n"></span>`;
 }
-async function fillCard(card, f, gesamt) {
+async function fillCard(card, f, gesamt, live = false) {
   card.querySelector(".rm").onclick = () => Favs.remove(f.s);
   const eigen = stand(3), alle = (gesamt || stand(3)).stueck(3), fuss = card.querySelector(".c-foot");
   const zaehl = p => alle.folge(eigen.folge(p));
   if (!card.dataset.t && fuss) textStand(fuss, eigen, "lädt");
   try {
-    const chart = await zaehl(loadChart(f.s));
+    /* Live zuerst; antwortet kein Zwischenweg und steht noch nichts da, dann die Datei. */
+    const chart = await zaehl(live ? loadChart(f.s, "2y", true).catch(e => { if (card.dataset.t) throw e; return loadChart(f.s); }) : loadChart(f.s));
     const bench = await zaehl(loadBenchmark(chart.meta.currency));
     const fund = await zaehl(loadFundamentals(f.s, chart.meta && chart.meta.currency).catch(() => null));
     const a = analyse(chart, fund, bench);
     analysisCache.set(f.s, { chart, fund, a, t: Date.now() });
     const cur = chart.meta.currency || "";
-    mkPruefe(f, a, cur);
+    /* Eine Kursmarke nur an einem frischen Kurs pruefen, nicht am Stand der letzten Stunde. */
+    if (!(Date.now() - chart.stand > 1200000)) mkPruefe(f, a, cur);
     await fxEnsure(cur);
     card.innerHTML = `<button class="rm" title="Aus Favoriten entfernen" aria-label="Entfernen">✕</button>
       <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(dtBoerse(f.e)) : ""}</div>
@@ -2211,7 +2281,7 @@ async function fillCard(card, f, gesamt) {
     freshText();
   } catch (e) {
     /* Kurzer Netzausfall: Der letzte Stand bleibt stehen, die Frische-Anzeige altert. */
-    if (card.dataset.t) { Fresh.note(+card.dataset.t); freshText(); return; }
+    if (card.dataset.t) { freshText(); return; }
     card.classList.add("err");
     card.innerHTML = `<button class="rm" title="Entfernen" aria-label="Entfernen">✕</button>
       <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}</div>
@@ -2369,7 +2439,7 @@ function renderDetail(item, chart, fund, a) {
     <div class="p-priceline">
       <span class="p-price">${money(a.price, cur)}</span>
       <span class="p-chg ${chgCls(a.dayChg)}">${fmtPct(a.dayChg)}</span>
-      <span class="p-asof">Stand ${asof} · i. d. R. 15 Min. verzögert</span>
+      <span class="p-asof">Stand ${asof}${chart.stand ? `, abgerufen ${new Date(chart.stand).toLocaleString("de-DE", { ...(Date.now() - chart.stand > 72e6 ? { day: "2-digit", month: "2-digit" } : {}), hour: "2-digit", minute: "2-digit" })}` : ""} · i. d. R. 15 Min. verzögert</span>
     </div>
     ${fxBanner(cur)}
 
