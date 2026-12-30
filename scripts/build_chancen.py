@@ -157,6 +157,23 @@ def alter_verlauf():
     return behalten
 
 
+def zonen_stand(heute, in_zone):
+    """Wer steht heute in der Zone, wer am vorigen Lauftag? Gibt (Stand, neu) zurueck.
+
+    Gemerkt werden zwei Tage. Ein zweiter Lauf am selben Tag ersetzt den ersten
+    und vergleicht weiter mit dem Vortag."""
+    try:
+        alt = json.load(open(os.path.abspath(ZIEL), encoding="utf-8")).get("zonen") or {}
+    except Exception:
+        alt = {}
+    frueher = sorted(t for t in alt if t < heute)
+    stand = {heute: sorted(in_zone)}
+    if not frueher:
+        return stand, []
+    stand[frueher[-1]] = alt[frueher[-1]]
+    return stand, sorted(set(in_zone) - set(alt[frueher[-1]]))
+
+
 def main():
     symbole, eigene_namen = lade_korb()
     if not symbole:
@@ -214,6 +231,10 @@ def main():
         sys.exit("Nur %d von %d Kursreihen geliefert - die alte Datei bleibt stehen."
                  % (geliefert, len(symbole)))
 
+    zonen, neu = zonen_stand(datetime.date.today().isoformat(),
+                             [t["sym"] for t in treffer if t["lage"] == "in_zone"])
+    neu = [{"sym": t["sym"], "name": t["name"]} for t in treffer if t["sym"] in neu]
+
     treffer.sort(key=lambda x: -x["punkte"])
     treffer = treffer[:MAX_TITEL]
 
@@ -228,6 +249,8 @@ def main():
         "geprueft": len(symbole),
         "aufbewahrung_tage": AUFBEWAHRUNG_TAGE,
         "titel": treffer,
+        "zonen": zonen,
+        "neu": neu,
         "verlauf": dict(sorted(verlauf.items())),
     }
     with open(ziel, "w", encoding="utf-8") as fh:

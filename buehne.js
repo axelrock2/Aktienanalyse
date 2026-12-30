@@ -9,7 +9,7 @@ const BH_ZAHL = ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieb
 let bhWahl = "M", bhTimer = null, bhMasse = null;
 try { const w = localStorage.getItem("ak.buehne"); if (BH_ZEIT[w]) bhWahl = w; } catch (e) {}
 
-const bhKurz = n => { let s = String(n), v; do { v = s; s = s.replace(/[,\s]+(SE|AG|KGaA|Inc\.?|Corporation|Corp\.?|Company|Co\.?|N\.V\.|plc|S\.?A\.?|Ltd\.?|Limited|\(publ\))$/i, ""); } while (s !== v); return s; };
+const bhKurz = n => { let s = String(n), v; do { v = s; s = s.replace(/[,\s]+(SE|AG|KGaA|Aktiengesellschaft|Inc\.?|Corporation|Corp\.?|Company|Co\.?|N\.V\.|plc|S\.?A\.?|Ltd\.?|Limited|\(publ\))$/i, ""); } while (s !== v); return s; };
 
 /** Je Titel die Rendite seit Beginn des Zeitraums, samt Ausschuettungen.
     Bezug ist der letzte Schlusskurs VOR dem Beginn. */

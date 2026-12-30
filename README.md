@@ -519,6 +519,13 @@ Seite zeigt zuerst diese Dateien und holt den Live-Kurs der Favoriten danach im
 Hintergrund. Fehlt ein Titel oder ist die Datei älter als vier Tage, läuft alles
 wie zuvor über die Zwischenwege.
 
+**Tagesüberblick.** `tagesblick.js` vergleicht den letzten Kurs mit den Zonen und
+Marken, die am Handelstag davor galten. Quartals- und Dividendentermine kommen
+aus `data/termine.json` (`scripts/build_termine.py`, täglich mit den
+Fundamentaldaten); vom Datendienst geschätzte Termine heißen auch auf der Seite
+geschätzt. `data/chancen.json` merkt sich in `zonen` zwei Tage und nennt in
+`neu`, wer hinzugekommen ist.
+
 **Ladeanzeige.** `fortschritt.js` zählt erledigte Abrufe, bei den großen Dateien
 die empfangenen Daten. Innerhalb eines laufenden Abrufs wächst die Zahl nach der
 üblichen Dauer, aber höchstens um 80 % dieses einen Schritts: Hängt ein Abruf,
