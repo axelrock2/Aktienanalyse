@@ -431,6 +431,14 @@ TAGS = {
               "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwill"
               "InvestmentPropertyAndOtherNoncurrentAssets",
               "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
+    # Verguetung in Aktien. Bei IFRS zuerst der Teil, der wirklich in Aktien
+    # fliesst: SAP meldet 1.695 Mio., davon 364 in bar - die sind im Cashflow
+    # schon abgezogen.
+    "verguetung": ["ShareBasedCompensation",
+                   "ExpenseFromEquitysettledSharebasedPaymentTransactionsInWhichGoodsOr"
+                   "ServicesReceivedDidNotQualifyForRecognitionAsAssets",
+                   "AdjustmentsForSharebasedPayments", "AllocatedShareBasedCompensationExpense",
+                   "ExpenseFromSharebasedPaymentTransactionsWithEmployees"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue",
              "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
              "CashAndCashEquivalents"],
@@ -655,6 +663,7 @@ def from_sec(cik):
         "revenue": series_vals(facts, TAGS["revenue"], waehrung, JAHRE_KURZ),
         "cashFlowOps": series_vals(facts, TAGS["cashFlowOps"], waehrung, JAHRE_KURZ),
         "capex": series_vals(facts, TAGS["capex"], waehrung, JAHRE_KURZ),
+        "verguetung": series_vals(facts, TAGS["verguetung"], waehrung, JAHRE_KURZ),
         "operatingIncome": series_vals(facts, TAGS["operatingIncome"], waehrung, JAHRE_KURZ),
         "dividenden": series_vals(facts, TAGS["dividenden"], waehrung, JAHRE_KURZ),
         "totalAssets": series_vals(facts, TAGS["totalAssets"], waehrung, JAHRE_KURZ),
@@ -856,9 +865,15 @@ def dcf_block(sec, av=None, markt=None, fx=None):
     if capex is not None:
         fcf0 = cfo - abs(capex)
         fcf_quelle = "Operativer Cashflow abzueglich Investitionen."
-        fcf_letztes, basis_jahre = fcf0, 1
         r = sec.get("_series") or {}
-        glatt, n = dcf_core.basis_cashflow(r.get("cashFlowOps") or {}, r.get("capex") or {}, r.get("revenue") or {})
+        lohn = r.get("verguetung") or {}
+        verguetung = mio(lohn.get(max(r.get("cashFlowOps") or {"": 0})))
+        if verguetung:
+            fcf0 -= abs(verguetung)
+            fcf_quelle = "Operativer Cashflow abzueglich Investitionen und Verguetung in Aktien."
+        fcf_letztes, basis_jahre = fcf0, 1
+        glatt, n = dcf_core.basis_cashflow(r.get("cashFlowOps") or {}, r.get("capex") or {},
+                                           r.get("revenue") or {}, lohn)
         if n > 1:
             fcf0, basis_jahre = mio(glatt), n
             fcf_quelle += (" Das letzte Jahr lag mindestens ein Fuenftel unter dem Schnitt von drei "
@@ -911,7 +926,12 @@ def dcf_block(sec, av=None, markt=None, fx=None):
         fcf_quelle += " Kein Zinsaufwand ausgewiesen - Cashflow unveraendert uebernommen."
 
     if fcf0 <= 0:
-        return None
+        return {"nicht_anwendbar": True,
+                "grund": "Nach Investitionen%s bleibt kein freier Cashflow, den man fortschreiben "
+                         "könnte. Das kann an einer Investitionswelle liegen und heißt nicht, dass "
+                         "das Unternehmen wertlos ist."
+                         % (" und Vergütung in Aktien" if verguetung else ""),
+                "sic": sec.get("sic"), "branche": sec.get("sicText")}
 
     fremde = mio(sec.get("minderheiten")) or 0.0
     if fremde > 0:
@@ -985,6 +1005,8 @@ def dcf_block(sec, av=None, markt=None, fx=None):
 
     return {
         "basis_fcf_mio": round(fcf0, 1),
+        "verguetung_mio": round(abs(verguetung), 1) if verguetung is not None else None,
+        "verguetung_anteil": round(abs(verguetung) / (cfo - abs(capex)), 3) if verguetung and cfo > abs(capex) else None,
         "basis_jahre": basis_jahre,
         "basis_anstieg": round(fcf0 / (fcf0 - (mio(glatt) - fcf_letztes)) - 1, 3) if basis_jahre > 1 else 0,
         "fcf_quelle": fcf_quelle,

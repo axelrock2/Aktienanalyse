@@ -64,8 +64,8 @@ def faelle():
     aus = []
     for t, x in dateien(*watchlist()):
         w = B.haupt_waehrung(x) or "USD"
-        c, k, r = (B.series_vals(x, B.TAGS[n], w, 30) for n in ("cashFlowOps", "capex", "revenue"))
-        marge = {int(j): (c[j] - abs(k[j])) / r[j] for j in c if j in k and r.get(j, 0) > 0}
+        c, k, r, v = (B.series_vals(x, B.TAGS[n], w, 30) for n in ("cashFlowOps", "capex", "revenue", "verguetung"))
+        marge = {int(j): (c[j] - abs(k[j]) - abs(v[j])) / r[j] for j in c if j in k and j in v and r.get(j, 0) > 0}
         for j in marge:
             if not all(j + i in marge for i in range(-4, 4)):
                 continue
@@ -73,7 +73,7 @@ def faelle():
             if ziel <= 0.005 or marge[j] <= 0.005:
                 continue
             bis = lambda reihe: {a: b for a, b in reihe.items() if int(a) <= j}
-            regel, n = dcf_core.basis_cashflow(bis(c), bis(k), r)
+            regel, n = dcf_core.basis_cashflow(bis(c), bis(k), r, v)
             aus.append((t, j, ziel, {"letztes Jahr": marge[j],
                                      "Schnitt 3 Jahre": st.mean(marge[j - i] for i in range(3)),
                                      "Schnitt 5 Jahre": st.mean(marge[j - i] for i in range(5)),

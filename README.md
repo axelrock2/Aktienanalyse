@@ -604,7 +604,7 @@ Nach einer Prüfung aller Formeln im Dezember 2026 gilt durchgehend:
 - **Zuordnung über den Firmennamen**, nicht durch Abschneiden des Börsenkürzels:
   `MRK.DE` ist die Merck KGaA, nicht Merck & Co.
 - **Altman**: Z (1968) nur für Industrie, sonst Z″ (1995), für Finanzwerte keiner.
-- **DCF**: freier Cashflow nach Investitionen, WACC aus aktuellem Zins und Beta.
+- **DCF**: freier Cashflow nach Investitionen und Vergütung in Aktien, WACC aus aktuellem Zins und Beta.
   Kein Wert bei Banken, fehlendem Zins oder unplausiblem Ergebnis. Dazu die
   Umkehrung: das Wachstum, das der Kurs voraussetzt. Grundlage der Regeln sind
   `scripts/basis_befund.py` (Ausgangsjahr) und `scripts/wachstum_befund.py` (Wachstum).

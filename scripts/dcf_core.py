@@ -58,24 +58,35 @@ def dcf_ungeeignet(sic):
 SCHWACHES_JAHR = 0.80
 
 
-def basis_cashflow(cfo, capex, umsatz):
+def basis_cashflow(cfo, capex, umsatz, verguetung=None):
     """Freier Cashflow, von dem aus fortgeschrieben wird: (Wert, Anzahl Jahre).
 
     cfo, capex, umsatz: {Jahr: Betrag}. Normalerweise zaehlt das letzte
     Geschaeftsjahr. Lag dessen Marge mindestens ein Fuenftel unter dem Schnitt
     der letzten drei Jahre, gilt die Schnittmarge mal letztem Umsatz.
 
-    Warum nicht immer der Schnitt? Gemessen an 347 Firmenjahren von 2011 bis
+    Warum nicht immer der Schnitt? Gemessen an 319 Firmenjahren von 2011 bis
     2023 (scripts/basis_befund.py): Nach einem SCHWACHEN Jahr trifft er die
     folgenden drei Jahre deutlich besser, nach einem STARKEN deutlich schlechter
     - hoehere Margen bleiben meist. Nach einem Jahr mit negativem Cashflow
     erholte sich nur die Haelfte; dort wird nichts geschoent.
+
+    verguetung: Verguetung in Aktien je Jahr. Sie steht im operativen Cashflow
+    als "nicht zahlungswirksam" wieder drin, ist aber Lohn: Bezahlt wird er von
+    den Aktionaeren, deren Anteil schrumpft - oder in bar, wenn die Firma die
+    neuen Aktien zurueckkauft. Das Modell teilt durch die HEUTIGE Aktienzahl,
+    also muss der Aufwand vom Cashflow weg. Nennt das letzte Jahr eine
+    Verguetung, zaehlen nur Jahre, die ebenfalls eine nennen.
     """
     jahre = sorted((int(j) for j in cfo if j in capex), reverse=True)
     if not jahre:
         return None, 0
-    j0 = jahre[0]
-    frei = {j: cfo[str(j)] - abs(capex[str(j)]) for j in jahre}
+    j0, lohn = jahre[0], verguetung or {}
+    if str(j0) in lohn:
+        jahre = [j for j in jahre if str(j) in lohn]
+    else:
+        lohn = {}
+    frei = {j: cfo[str(j)] - abs(capex[str(j)]) - abs(lohn.get(str(j)) or 0) for j in jahre}
     fenster = [j0, j0 - 1, j0 - 2]
     if frei[j0] <= 0 or any(j not in frei or not (umsatz.get(str(j)) or 0) > 0 for j in fenster):
         return frei[j0], 1
@@ -306,6 +317,14 @@ def _selbsttest():
         ist = basis_cashflow({"2025": letztes, "2024": 30.0, "2023": 15.0}, inv, ums)
         if abs(ist[0] - soll[0]) > 1e-9 or ist[1] != soll[1]:
             print("  FEHLER Basisjahr: %s statt %s" % (ist, soll))
+            fehler += 1
+    drei = {"2025": 30.0, "2024": 30.0, "2023": 15.0}
+    for lohn, soll in (({"2025": 4.0, "2024": 4.0, "2023": 2.0}, (16.0, 1)),
+                       ({"2025": 10.0, "2024": 1.0, "2023": 0.0}, (100 * (0.10 + 0.19 + 0.20) / 3, 3)),
+                       ({"2025": 10.0}, (10.0, 1)), ({"2024": 5.0}, (20.0, 1))):
+        ist = basis_cashflow(drei, inv, ums, lohn)
+        if abs(ist[0] - soll[0]) > 1e-9 or ist[1] != soll[1]:
+            print("  FEHLER Aktienverguetung %s: %s statt %s" % (lohn, ist, soll))
             fehler += 1
     if basis_cashflow({"2025": 20.0, "2023": 15.0}, inv, ums) != (10.0, 1):
         print("  FEHLER: Schnitt trotz fehlendem Jahr")

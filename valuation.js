@@ -651,6 +651,10 @@ function vxCollect(item, chart, fund, a, zins) {
     fcfSource = "SEC EDGAR – operativer Cashflow abzüglich Investitionen.";
   }
   if (fcf0 == null) fcfSource = "Bitte eintragen: operativer Cashflow abzüglich Investitionen.";
+  /* Verguetung in Aktien ist Lohn, siehe basis_cashflow() in scripts/dcf_core.py. */
+  const reihen = (sec && sec._series) || {}, letztes = Object.keys(reihen.cashFlowOps || {}).sort().pop();
+  const lohn = M(S(vxNum((reihen.verguetung || {})[letztes])));
+  if (fcf0 != null && lohn) { fcf0 -= Math.abs(lohn); fcfSource += " Vergütung in Aktien abgezogen."; }
 
   /* Ein negativer Cashflow taugt nicht als Basisjahr: Das Modell schriebe ihn
      zehn Jahre fort und lieferte einen negativen Unternehmenswert - eine Zahl,
@@ -658,7 +662,7 @@ function vxCollect(item, chart, fund, a, zins) {
      eigener Finanzsparte vor (Toyota) und in Investitionsspitzen. Feld bleibt
      leer und gelb, mit Begruendung. */
   if (fcf0 != null && fcf0 <= 0) {
-    fcfSource = `Ausgewiesener freier Cashflow ist negativ (${Math.round(fcf0).toLocaleString("de-DE")} Mio ${cur}).`
+    fcfSource = `Freier Cashflow${lohn ? " nach Vergütung in Aktien" : ""} ist negativ (${Math.round(fcf0).toLocaleString("de-DE")} Mio ${cur}).`
               + " Als Basisjahr ungeeignet – bitte einen normalisierten Cashflow eintragen"
               + " (Mittel mehrerer Jahre oder um Sondereffekte bereinigt).";
     fcf0 = null;
@@ -716,7 +720,7 @@ function vxCollect(item, chart, fund, a, zins) {
   if (modell && vxNum(modell.basis_fcf_mio) > 0) {
     fcf0 = modell.basis_fcf_mio * fx;
     fcfSource = (modell.basis_jahre > 1 ? "Dreijahresschnitt der Marge auf den letzten Umsatz, weil das letzte Jahr ungewöhnlich schwach war" : "Letztes Geschäftsjahr")
-              + ": operativer Cashflow abzüglich Investitionen, Zinsen nach Steuern zugerechnet.";
+              + `: operativer Cashflow abzüglich Investitionen${modell.verguetung_mio ? " und Vergütung in Aktien" : ""}, Zinsen nach Steuern zugerechnet.`;
     g1 = modell.wachstum_phase1 / 100; g2 = modell.wachstum_phase2 / 100;
     g1Source = "Umsatzwachstum im Mittel der letzten Jahre, zwischen 0 und 15 %.";
     if (modell.stichtag) {
