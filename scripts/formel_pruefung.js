@@ -67,6 +67,8 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("Zins 4,5 % + Beta 1 · 5,5 % = WACC 10 %, Modellwert gleich Marktwert", nah(d.wacc, 0.1) && nah(d.abstand, 0, 1e-6));
   pruef("ohne passenden Zins kein Ergebnis, sondern ein Grund", !!M.dcfAbstand(firma, null).grund);
   pruef("Dreijahresschnitt wird genannt, sonst das letzte Jahr", /Dreijahresschnitt.*25 %/.test(M.dcfBasisText({ basisJahre: 3, basisAnstieg: 0.25 })) && /letzte Geschäftsjahr/.test(M.dcfBasisText(d)));
+  pruef("Verguetung in Aktien: genannt, wenn abgezogen; als fehlend benannt, wenn nicht gemeldet",
+    /Vergütung in Aktien, zuletzt 24 %/.test(M.dcfBasisText({ basisJahre: 1, verguetung: 0.24 })) && /nicht gemeldet/.test(M.dcfBasisText({ basisJahre: 1, verguetungFehlt: true })) && !/Vergütung/.test(M.dcfBasisText({ basisJahre: 1 })));
   pruef("Spanne umschliesst den Wert", d.tief < d.abstand && d.hoch > d.abstand);
   { const roh = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/fundamentals.json"), "utf8"));
     const T = roh.tickers || roh.titel || roh.data;

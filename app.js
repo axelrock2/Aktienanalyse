@@ -393,6 +393,7 @@ function dcfAbstand(e, rf) {
            vielWachstum: rechenbar ? beiWachstum(g1 + K.wachstumsfehler) : null,
            imKurs: rechenbar ? wachstumImKurs(g => rechne(g, g), mw / 1e6 + netto) : null,
            g1, g2: d.wachstum_phase2 / 100, gt, wachstumQuelle: d.wachstum_quelle,
+           verguetung: d.verguetung_anteil, verguetungFehlt: d.verguetung_mio === null,
            basisJahre: d.basis_jahre || 1, basisAnstieg: d.basis_anstieg || 0 };
 }
 
@@ -433,9 +434,11 @@ const dcfImKursText = d => d.imKurs == null ? "" :
 
 /* Von welchem Cashflow aus gerechnet wurde. Regel und Messung: basis_cashflow()
    in scripts/dcf_core.py. */
-const dcfBasisText = d => d.basisJahre > 1
+const dcfBasisText = d => (d.basisJahre > 1
   ? `Ausgangspunkt ist der Dreijahresschnitt, weil der Cashflow zuletzt ungewöhnlich schwach war; er liegt ${Math.round(d.basisAnstieg * 100)} % über dem letzten Jahr.`
-  : "Ausgangspunkt ist das letzte Geschäftsjahr.";
+  : "Ausgangspunkt ist das letzte Geschäftsjahr.")
+  + (d.verguetung >= 0.01 ? ` Abgezogen ist die Vergütung in Aktien, zuletzt ${Math.round(d.verguetung * 100)} % des freien Cashflows.`
+    : d.verguetungFehlt ? " Eine Vergütung in Aktien ist nicht gemeldet und deshalb nicht abgezogen." : "");
 
 function computeScores(entry, live) {
   if (!entry) return null;
