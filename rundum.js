@@ -60,12 +60,36 @@ function bilanzAdresse(symbol) {
     + `?symbol=${s}&type=${typen.join(",")}&period1=${jetzt - 5 * 366 * 86400}&period2=${jetzt}`;
 }
 
+/* Was keine gewoehnliche Aktie ist, obwohl die Kursquelle "EQUITY" meldet.
+   Vorzugsaktien nach US-Art zahlen eine feste Ausschuettung. Ihr Preis hat mit dem
+   Gewinn der Firma nichts zu tun: Fortis' Vorzugsaktie kam so auf ein KGV von 5,4.
+   Deutsche Vorzuege (BMW, VW) nehmen am Gewinn teil und zaehlen hier nicht dazu.
+   Fonds nur ohne Boersenkuerzel: Japans "Master Fund" sind Immobilienfirmen. */
+function wertpapierArt(symbol, name = "") {
+  if (/-P[A-Z]?(\.TO)?$/.test(symbol)) return "vorzug";
+  if (/\bETF\b|exchange-traded/i.test(name)) return null;
+  if (/preferred (stock|share|unit)/i.test(name)) return "vorzug";
+  if (/\bwarrants?\b/i.test(name)) return "optionsschein";
+  if (/\d%.*\b(notes?|nts|bds|debentures?)\b/i.test(name)) return "anleihe";
+  if (/\bfund\b/i.test(name) && !/\./.test(symbol)) return "fonds";
+  return null;
+}
+const RD_SONDER = {
+  vorzug: "Vorzugsaktie mit fester Ausschüttung. Ihr Preis hängt vor allem am Zinsniveau, nicht am Gewinn der Firma. KGV, KBV und DCF würden hier falsche Schnäppchen zeigen und fehlen deshalb. Qualität und Wachstum gelten für die Firma und zeigen, wie sicher die Ausschüttung ist.",
+  fonds: "Börsennotierter Fonds, keine Firma. Sein Gewinn schwankt mit den Kursen im Bestand, deshalb fehlen KGV, Wachstum und Bilanzkennzahlen. Wichtiger ist der Abstand zwischen Kurs und Fondsvermögen, den der Anbieter veröffentlicht.",
+  anleihe: "Börsennotierte Anleihe, keine Aktie. Firmenkennzahlen sagen über ihren Preis wenig und fehlen deshalb. Entscheidend sind Zins, Laufzeit und Zahlungsfähigkeit.",
+  optionsschein: "Optionsschein, keine Aktie. Firmenkennzahlen sagen über seinen Preis wenig und fehlen deshalb. Er kann wertlos verfallen.",
+};
+const rdArtVon = symbol => wertpapierArt(symbol, (DB.rows.find(r => r[0] === symbol) || [])[1]);
+
 async function ladeBilanz(symbol) {
+  const art = rdArtVon(symbol);
+  if (art && art !== "vorzug") return null;
   const key = "bilanz2." + symbol, da = Cache.get(key, 24 * 3600 * 1000);
-  if (da) return da === "none" ? null : da;
-  const b = leseBilanz(await fetchJson(bilanzAdresse(symbol), d => d && d.timeseries));
-  Cache.set(key, b || "none");
-  return b;
+  const b = da ? (da === "none" ? null : da) : leseBilanz(await fetchJson(bilanzAdresse(symbol), d => d && d.timeseries));
+  if (!da) Cache.set(key, b || "none");
+  /* Nicht mit in den Speicher: Die Regel soll auch fuer schon Gemerktes gelten. */
+  return b && art ? { ...b, ohneBoersenwert: true, evEbitda: null } : b;
 }
 
 /* Bank, Versicherer, Immobilien: Sie gliedern ihre Bilanz nicht nach kurz- und
@@ -78,6 +102,7 @@ const rdFinanz = b => !b.reihen.currentAssets;
    verbrieft (BP: sechs) oder es mehrere Gattungen gibt. Geprueft wird deshalb
    gegen den Unternehmenswert, den Yahoo fuer EV/EBITDA selbst ansetzt. */
 function rdBoersenwert(b, kurs, fx) {
+  if (b.ohneBoersenwert) return null;
   const j = Math.max(...Object.keys(b.reihen.totalAssets).map(Number));
   const w = k => (b.reihen[k] || {})[j];
   const n = w("sharesOutstanding");
@@ -154,13 +179,15 @@ function rdUrteil(k, v) {
  * @param ein.typ     EQUITY, ETF, MUTUALFUND, INDEX, CURRENCY, CRYPTOCURRENCY, FUTURE
  */
 function rundum(ein) {
-  const { lang, bench, eintrag, fund, rf, rfBilanz, typ, kurz } = ein;
+  const { lang, bench, eintrag, fund, rf, rfBilanz, typ, kurz, art } = ein;
   const c = lang.c, kurs = c[c.length - 1], M = [];
   const pz = (v, d = 0) => (v * 100).toFixed(d).replace(".", ",") + " %", zz = (v, d = 1) => v.toFixed(d).replace(".", ",");
   const da = v => v != null && isFinite(v);
   const dazu = (gruppe, name, v, form, urteil, text) =>
     M.push({ gruppe, name, wert: da(v) ? form(v) : null, urteil: da(v) ? urteil : null, text });
 
+  if (art === "vorzug") dazu("Bewertung", "Ausschüttungsrendite", rdFonds(lang).ausschuettung, v => pz(v, 1), 0,
+    "Ausschüttungen der letzten zwölf Monate gemessen am Kurs. Zum Vergleich: der Zins sicherer Anleihen. Eine hohe Rendite ist hier der Preis für Zins- und Ausfallrisiko.");
   if (typ === "EQUITY") {
     const f = fund || {}, s = (eintrag && eintrag.sec) || {}, ser = s._series || {};
     const fin = !!(s.finanz || f.finanz || istFinanzwert(s.sic));
@@ -289,7 +316,7 @@ function rundumFuer(item) {
 async function rdLade(item, st = stand(7)) {
   const lang = await st.folge(loadChart(item.s, "5y"));
   const typ = lang.meta.instrumentType || "EQUITY", w = lang.meta.currency;
-  const kurs = lang.c[lang.c.length - 1];
+  const kurs = lang.c[lang.c.length - 1], art = typ === "EQUITY" ? rdArtVon(item.s) : null;
   const [bench, rf, lokal] = await Promise.all([
     st.folge(typ === "EQUITY" ? cpBenchmark(item.s, w)
       : loadChart("ACWI", "5y").then(x => inWaehrung(x, w, "5y")).then(reihe => ({ reihe, name: "MSCI ACWI (Welt)" })).catch(() => ({ reihe: null, name: "–" }))),
@@ -303,7 +330,8 @@ async function rdLade(item, st = stand(7)) {
     st.weiter();
     rfBilanz = await st.folge(cpRfBilanz(eintrag));
   }
-  const erg = rundum({ lang, bench: bench.reihe, eintrag, fund, rf: rf.wert, rfBilanz, typ, kurz: rf.kurz });
+  const erg = rundum({ lang, bench: bench.reihe, eintrag, fund, rf: rf.wert, rfBilanz, typ, kurz: rf.kurz, art });
+  erg.art = art;
   erg.index = bench.name;
   if (typ === "ETF" || typ === "MUTUALFUND") erg.fonds = rdFonds(lang, bench.reihe);
   return erg;
@@ -322,7 +350,7 @@ function rdPunkte(g) {
 function rundumHtml(e) {
   const gruppen = [...new Set(e.methoden.map(m => m.gruppe))];
   const f = e.fonds, pz = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d).replace(".", ",") + " %";
-  return `${f ? `<div class="kv">
+  return `${RD_SONDER[e.art] ? `<div class="notice">${RD_SONDER[e.art]}</div>` : ""}${f ? `<div class="kv">
       <div class="k"><span>Rendite 1 Jahr</span><b>${pz(f.r1)}</b></div>
       <div class="k"><span>Rendite 3 Jahre p. a.</span><b>${pz(f.r3)}</b></div>
       <div class="k"><span>Rendite 5 Jahre p. a.</span><b>${pz(f.r5)}</b></div>

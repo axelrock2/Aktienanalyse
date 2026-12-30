@@ -35,6 +35,12 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const pence = await M.inWaehrung(reihe([500, 600], null, { currency: "GBp" }), "USD");
   pruef("500 Pence sind bei 0,5 Pfund je Dollar 10 Dollar", nah(pence.c[0], 10));
 
+  console.log("Art des Wertpapiers");
+  const art = M.wertpapierArt;
+  pruef("Vorzugsaktien am Kuerzel oder Namen erkannt", ["FRT-PC", "FTS-PH.TO", "PUK-P"].every(x => art(x) === "vorzug") && art("AGNCL", "AGNC 7.75% Series G Preferred Stock") === "vorzug");
+  pruef("Stammaktien, deutsche Vorzuege und ETFs bleiben unberuehrt", art("BRK-B", "Berkshire Hathaway Inc.") === null && art("BMW3.DE", "Bayerische Motoren Werke AG Pref") === null && art("PFF", "iShares Preferred Stock ETF") === null && art("3462.T", "Nomura Real Estate Master Fund, Inc.") === null);
+  pruef("Fonds, Anleihe und Optionsschein erkannt", art("CSQ", "Calamos Strategic Total Return Fund") === "fonds" && art("BNJ", "Brookfield Finance Inc. 4.50% Perpetual Subordinated Notes") === "anleihe" && art("ROIVW", "Roivant Sciences Ltd. Warrant") === "optionsschein");
+
   console.log("Selten gehandelt");
   const steht = jeder => reihe(Array.from({ length: 300 }, (_, i) => 100 + (i % jeder ? i : i - 1)));
   pruef("jeder fuenfte Tag ohne Aenderung wird gezaehlt und gemeldet", nah(M.stilleTage(steht(5)).anteil, 0.2, 0.01) && /Selten gehandelt/.test(M.stilleTageHinweis(steht(5))));
