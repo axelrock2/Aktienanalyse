@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rechnet die Kernergebnisse der Studien nach, auf die sich das Cockpit beruft:
-im Zeitraum der Studie und danach. Daten: Kenneth French, Robert Shiller.
+im Zeitraum der Studie und danach. Daten: Kenneth French, Robert Shiller,
+Open Source Asset Pricing (Chen & Zimmermann 2022, CC BY 4.0).
 Braucht numpy und Netz, dauert wenige Sekunden:  python3 scripts/studien_befund.py
 Die Ergebnisse stehen im README und in den Erklaerungen in cockpit.js."""
 import io, zipfile, urllib.request, csv, re
@@ -74,3 +75,21 @@ for i in range(1,len(P)): T[i]=T[i-1]*(P[i]+Dv[i]/12)/P[i-1] if P[i]>0 and P[i-1
 for h in (12,120):
     a=np.array([(np.log(K[i]),(T[i+h]/T[i])**(12/h)-1) for i in range(len(P)-h) if K[i]>0 and P[i+h]>0]); r=np.corrcoef(a.T)[0,1]
     print(f"  naechste {h:3d} Monate: r={r:.2f}  erklaert {r*r*100:.0f} %  n={len(a)}")
+
+print("== Nachgebaute Studien an allen US-Aktien, samt verschwundener (Open Source Asset Pricing)")
+import json,time
+def seite(o):
+    u="https://datasets-server.huggingface.co/rows?dataset=OpenSourceAP%2FCrossSection&config=long_short_returns&split=train&length=100&offset="+str(o)
+    for v in range(4):
+        try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Aktien-Cockpit"}),timeout=40))
+        except OSError:
+            if v==3: raise
+            time.sleep(2*(v+1))
+e=seite(0); z=e["rows"]
+for o in range(100,e["num_rows_total"],100): z+=seite(o)["rows"]
+# Kuerzel: Zeitraum der Studie, Jahr der Veroeffentlichung
+for k,n,a,b,v in (("Mom12m","Jegadeesh & Titman",1964,1989,1993),("PS","Piotroski",1976,1996,2000),("High52","George & Hwang",1963,2001,2004),
+                  ("MaxRet","Bali, Cakici & Whitelaw",1962,2005,2011),("ReturnSkew","Bali, Engle & Murray (Schiefe)",1963,2012,2015)):
+    for x,y in ((a,b),(v+1,2099),(2010,2099)):
+        w=np.array([r["row"][k] for r in z if r["row"][k] is not None and x<=int(str(r["row"]["date"])[:4])<=y])
+        print(f"  {n:32s} ab {x}: {w.mean():+.2f} % pro Monat  t={w.mean()/w.std(ddof=1)*len(w)**.5:+.1f}  n={len(w)}")
