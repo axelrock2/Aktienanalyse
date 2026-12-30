@@ -104,6 +104,10 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   for (const x of [titel, markt]) x.t = x.t.map(t => t - 1461 * TAG);      // Kurse aus der Zukunft zaehlen nicht
   const cm = M.cpCapm(titel, markt, 0.03);
   pruef("Eigenkapitalkosten = Zins + (0,67 · Beta + 0,33) · 5,5 %", nah(cm.ekKosten, 0.03 + (0.67 * cm.beta + 0.33) * 0.055));
+  { const b = M.cpAlphaBereich(0.12, 1.5);
+    pruef("Alpha 12 % mit t 1,5 heisst Standardfehler 8 %, also -4 bis +28 %", nah(b.von, -0.04) && nah(b.bis, 0.28) && b.stufe === 0);
+    pruef("Bereich ohne die Null genau dann, wenn |t| ueber 2 liegt", [[0.1, 2.1], [-0.1, -2.5], [0.1, 1.9], [-0.1, -1.2], [0.2, 4]].every(([a, t]) => { const x = M.cpAlphaBereich(a, t); return (x.von > 0 || x.bis < 0) === (Math.abs(t) > 2) && (x.stufe > 0) === (Math.abs(t) > 2); }));
+    pruef("ohne t keine Notiz; Worte je Stufe", M.cpAlphaNotiz(0.1, null) === "" && /nicht von null/.test(M.cpAlphaNotiz(0.1, 1)) && /auffällig/.test(M.cpAlphaNotiz(0.1, 2.5)) && /kaum Zufall/.test(M.cpAlphaNotiz(-0.1, -3.5))); }
   pruef("Ausschuettungen erscheinen als Alpha gegen einen Index ohne sie", cm.alphaJahr > 0.015 && nah(cm.beta, 1, 0.02));
   const heute = Date.UTC(2026, 11, 29);
   pruef("der laufende Monat zaehlt nicht", ![...M.cpMonatsende([heute - 40 * TAG, heute], [1, 2], heute).keys()].includes("2026-12"));
