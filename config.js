@@ -154,8 +154,7 @@ const AK_CONFIG = {
     /** Querschnittswerte des Korbs, aus scripts/build_mover.js. */
     quelleQuer: "data/quer.json",
     /** Fenster der Regression in Monaten. Fuenf Jahre: lang genug fuer sechs
-        Regressoren, kurz genug, um das heutige Unternehmen zu beschreiben.
-        Carhart rechnete mit 36 bis 60 Monaten. */
+        Regressoren, kurz genug, um das heutige Unternehmen zu beschreiben. */
     monate: 60,
     minMonate: 36,
     /** Unter so vielen Vergleichstiteln wird kein Perzentil gezeigt - ein Rang

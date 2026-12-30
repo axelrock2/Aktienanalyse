@@ -725,7 +725,8 @@ function elZonen(level, kurs) {
     return {
       low, high,
       mid: werte.reduce((a, b) => a + b, 0) / werte.length,
-      /* Breite der Zone, in Prozent des Kurses. Kumar (2022) zeigt fuer
+      /* Breite der Zone, in Prozent des Kurses. Tsinaslanidis, Guijarro und
+         Voukelatos (2022) zeigen fuer
          Fibonacci-Zonen: Je breiter die Zone, desto haeufiger wird sie
          "getroffen" - und zufaellig gesetzte Zonen gleicher Breite werden
          genauso oft getroffen. Wer eine Trefferquote nennt, ohne die Breite
@@ -1350,9 +1351,9 @@ function elZeige(out, erg, reihe, item, neuZeichnen, ausSpeicher) {
         <tr><th>Stufe</th><th>Preis</th><th>Abstand</th><th></th></tr>${stufen}
       </table>
       <p class="el-detail">Stufe = Ende − (Ende − Anfang) × Verhältnis. 0 liegt am Ende der
-        Bewegung, 1 an ihrem Anfang. Zeichenhilfe, kein Beleg: Kumar (2022) findet über drei
-        Aktienmärkte, dass die Trefferquote einer Fibonacci-Zone allein mit ihrer Breite steigt
-        und zufällig gesetzte Zonen gleicher Breite genauso oft getroffen werden.
+        Bewegung, 1 an ihrem Anfang. Zeichenhilfe, kein Beleg: Tsinaslanidis, Guijarro &amp; Voukelatos (2022)
+        finden über drei Aktienmärkte, dass Kurse an Fibonacci-Zonen nicht häufiger drehen als an
+        zufällig gesetzten, und dass die Trefferquote mit der Breite der Zone steigt.
         ${drin ? `Der Kurs steht zwischen ${verh(drin.von)} und ${verh(drin.bis)}${
           drin.gold ? " – also in der goldenen Zone" : ""}.`
         : "Der Kurs liegt außerhalb der Leiter."}</p>`;

@@ -155,7 +155,7 @@ nachgeladen.
 | Modul | Quelle | Was dasteht |
 |---|---|---|
 | Risiko | Markowitz (1952) | Volatilität 1 J. und 3 J., maximaler Rückgang samt Erholungsdauer, Korrelation zur Benchmark |
-| Marktrisiko | Sharpe (1964) | Beta roh und nach Blume bereinigt, R², Eigenkapitalkosten, Jensens Alpha mit t-Statistik, Sharpe-Verhältnis |
+| Marktrisiko | Sharpe (1964, 1966), Jensen (1968), Blume (1971) | Beta roh und nach Blume bereinigt, R², Eigenkapitalkosten, Jensens Alpha mit t-Statistik, Sharpe-Verhältnis |
 | Momentum | Jegadeesh & Titman (1993) | 12-1, 6-1, 3 Monate, je Einheit Schwankung, relativ zur Benchmark, Umkehrrisiko über 36 Monate |
 | Verhalten | Kahneman & Tversky (1979) | Hinweise statt Zahlen: Anker am 52-Wochen-Hoch, Lotterie-Profil, starke Kursreaktion |
 
@@ -199,10 +199,10 @@ Rangfolge. Momentum- und Faktoreffekte sind Durchschnitte über viele Aktien;
 auf einen einzelnen Titel angewandt sind sie eine Einordnung, keine Prognose.
 Das steht an jeder Kennzahl.
 
-**Bewertung im Cockpit (Shiller 1981).** Neben dem laufenden KGV steht das
+**Bewertung im Cockpit (Campbell & Shiller 1988).** Neben dem laufenden KGV steht das
 zyklusbereinigte: Marktwert geteilt durch den Zehnjahresschnitt des
-inflationsbereinigten Gewinns. Shillers Befund war, dass Kurse weit stärker
-schwanken, als die späteren Gewinne rechtfertigen; ein KGV auf dem letzten
+inflationsbereinigten Gewinns. Shiller (1981) hatte gezeigt, dass Kurse weit
+stärker schwanken, als die späteren Dividenden rechtfertigen; ein KGV auf dem letzten
 Jahresgewinn misst deshalb vor allem, wo im Konjunkturzyklus dieser Gewinn
 stand. Bei Nvidia liegt das laufende KGV bei 20,6 und das zyklusbereinigte bei
 153,8 — derselbe Titel, je nach Maßstab billig oder sehr teuer.
@@ -272,6 +272,21 @@ Trennschärfe zu zeigen.
 Bei der Investition ist die Leserichtung umgekehrt: Dort war historisch der
 **niedrige** Rang die ertragreichere Seite (verhalten wachsende Unternehmen,
 CMA). Das steht im Tooltip, weil es sonst garantiert falsch gelesen wird.
+
+**Halten die Studien?** `scripts/studien_befund.py` rechnet ihre Kernergebnisse
+mit den Daten von Kenneth French und Robert Shiller nach, im Zeitraum der Studie
+und danach (USA, % pro Monat):
+
+| Studie | veröffentlicht | nachgerechnet | danach |
+|---|---|---|---|
+| Fama & French 1993, Größe | 0,27 | 0,26 | 0,02 (ab 1994) |
+| Fama & French 1993, Wert | 0,40 | 0,38 | 0,16 (ab 1994) |
+| Carhart 1997, Momentum | 0,82 | 0,85 | 0,35 (ab 1994) |
+| Fama & French 2015, Profitabilität | 0,25 | 0,27 | 0,16 (ab 2016) |
+| Fama & French 2015, Investition | 0,33 | 0,32 | 0,04 (ab 2016) |
+
+Keiner der US-Werte in der letzten Spalte ist sicher von null zu unterscheiden.
+In Europa hielten sich Momentum (0,84), Wert (0,37) und Profitabilität (0,27).
 
 **Faktor-Regression (Carhart 1997).** Die monatlichen Überschussrenditen der
 letzten fünf Jahre auf die Faktorrenditen regressiert — Markt, Größe, Wert und
@@ -470,10 +485,10 @@ Spielraum jeder harten Regel, die Fibonacci-Leiter als Zeichenhilfe und – das
 eigentlich Nützliche – die **Invalidierung**: der Preis, ab dem die Zählung
 nicht mehr auslegbar, sondern widerlegt ist. Der gilt ohne Statistik.
 
-Zur Fibonacci-Leiter gehört ein Vorbehalt: Kumar (2022, *Expert Systems with
-Applications*) findet über drei Aktienmärkte, dass die Trefferquote einer
-Fibonacci-Zone allein mit ihrer Breite steigt und zufällig gesetzte Zonen
-gleicher Breite genauso oft getroffen werden. Deshalb steht bei jeder Zone ihre
+Zur Fibonacci-Leiter gehört ein Vorbehalt: Tsinaslanidis, Guijarro und
+Voukelatos (2022, *Expert Systems with Applications* 187) finden über drei
+Aktienmärkte, dass Kurse an Fibonacci-Zonen nicht häufiger drehen als an zufällig
+gesetzten, und dass die Trefferquote mit der Breite der Zone steigt. Deshalb steht bei jeder Zone ihre
 Breite dabei.
 
 **Findet sich keine regelkonforme Zählung, wird das gesagt** – mit Grund, und

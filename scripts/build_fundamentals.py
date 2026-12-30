@@ -533,8 +533,7 @@ def hole_cpi_welt():
 def cape_block(sec, cpi, weitere=None):
     """Inflationsbereinigter Gewinn der letzten Jahre - die Gewinnseite des CAPE.
 
-    Shiller (1981) und Campbell/Shiller: Kurse schwanken weit staerker, als die
-    spaeteren Gewinne rechtfertigen. Das CAPE glaettet den Konjunkturzyklus,
+    Nach Campbell & Shiller (1988). Das CAPE glaettet den Konjunkturzyklus,
     indem es nicht am letzten Gewinn misst, sondern am Mittel von zehn Jahren -
     jedes auf heutige Kaufkraft gebracht.
 
