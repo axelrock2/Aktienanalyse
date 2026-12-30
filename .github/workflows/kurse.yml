@@ -1,0 +1,49 @@
+name: Kurse aktualisieren
+
+on:
+  schedule:
+    # Werktags stuendlich, von kurz nach Boersenschluss in Tokio bis nach New York.
+    - cron: "17 6-21 * * 1-5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kurse
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Bisherigen Stand holen
+        run: |
+          mkdir -p "$RUNNER_TEMP/kurse"
+          if git fetch --depth 1 origin kurse; then
+            git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/kurse"
+          fi
+
+      - name: Kurse holen
+        run: node scripts/build_kurse.js "$RUNNER_TEMP/kurse"
+
+      # Der Zweig "kurse" enthaelt nur Daten und immer genau einen Commit.
+      - name: Zweig kurse ersetzen
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/kurse"
+          git init -q -b kurse
+          git config user.name "kurse-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "Kurse ($(date -u +'%F %H:%M') UTC)"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kurse

@@ -29,7 +29,7 @@ exports.seite = (netz = false) => {
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
   return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
-    stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
+    AK_CONFIG, fxBase: (...a) => fxBase(...a), stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,
     schuldenBilanz, betaBlume, rsi14, dsBoll, vxCollect, buildValuationWorkbook, suchNorm, localSearch, dt, Marken, mkPruefe, mkZahl, cardZone, buildZoneBand, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
 };
