@@ -58,7 +58,7 @@ const Depot = {
   },
 
   save() {
-    try { localStorage.setItem(DEPOT_KEY, JSON.stringify(this.items || [])); return true; }
+    try { localStorage.setItem(DEPOT_KEY, JSON.stringify(this.items || [])); tbBald(); return true; }
     catch (e) { return false; }
   },
   add(p) {

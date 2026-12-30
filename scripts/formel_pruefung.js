@@ -287,6 +287,19 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Protokoll: zu jeder Methode genau ein Urteil", fs.readdirSync(ord + "/protokoll").filter(f => /^\d/.test(f)).every(f => { const x = li("protokoll/" + f); return Object.values(x.titel).every(u => u.length === x.methoden.length && /^[-+0.]+$/.test(u)); }));
     pruef("Anzeige ohne NaN und undefined", !/NaN|undefined|Infinity/.test(M.bilanzHtml(li("bilanz.json")))); }
 
+  console.log("Tagesblick");
+  { /* Schwingender Anstieg; der letzte Kurs wird je Fall gesetzt. */
+    const n = 400, basis = Array.from({ length: n }, (_, i) => 100 + i * 0.1 + 6 * Math.sin(i / 9)), geld = p => p.toFixed(2);
+    const mit = (...ende) => { const c = [...basis, ...ende]; return { meta: {}, t: c.map((_, i) => i * TAG), c, a: c, o: c, h: c.map(x => x * 1.005), l: c.map(x => x * 0.995), v: c.map(() => 1000) }; };
+    const z = M.analyse(mit(150)).zones, arten = (...e) => M.tbKurs(mit(...e), geld).map(x => x.art + x.rang).join();
+    pruef("Kurs faellt in die Zone von gestern", arten(150, z.entryHigh * 0.999).startsWith("zone1"), arten(150, z.entryHigh * 0.999));
+    pruef("Kurs faellt unter den Stop von gestern", arten(150, z.stop * 0.99).startsWith("stop0") && !arten(150, z.stop * 0.99).includes("zone"));
+    pruef("Schon gestern in der Zone: keine Meldung", (y => !M.tbKurs(mit(y, y * 1.0005), geld).some(x => x.art === "zone"))(M.analyse(mit(z.entryHigh * 0.99)).price));
+    pruef("Neues Jahreshoch, ruhiger Tag bleibt still", arten(150, 175).includes("auf4") && arten(150, 150.1) === "", arten(150, 150.1));
+    const j = new Date(2027, 0, 27, 23, 30);
+    pruef("Termine: Tage gezaehlt, geschaetzt benannt, ferne und vergangene weg", M.tbTermine({ z: "2027-01-28", g: 1, d: "2027-02-03" }, j).map(x => x.text).join("; ") === "Quartalszahlen morgen, Termin geschätzt; Dividendenabschlag in 7 Tagen"
+      && !M.tbTermine({ z: "2027-01-26", d: "2027-02-04" }, j).length); }
+
   console.log("Eigene Kursdateien");
   { const { packe, dateiName } = require("./build_kurse.js"), jetzt = Date.UTC(2026, 11, 30, 14), n = 1300;
     const t = Array.from({ length: n }, (_, i) => jetzt - 7 * 36e5 - (n - 1 - i) * TAG), c = t.map((_, i) => 100.123456789 + i / 7);

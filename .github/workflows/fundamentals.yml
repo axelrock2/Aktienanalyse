@@ -34,13 +34,18 @@ jobs:
           ALPHAVANTAGE_KEY: ${{ secrets.ALPHAVANTAGE_KEY }}
         run: python3 scripts/build_fundamentals.py
 
+      # Eigener Schritt: Fehlen die Termine, bleiben die Kennzahlen davon unberuehrt.
+      - name: Termine holen
+        continue-on-error: true
+        run: python3 scripts/build_termine.py
+
       - name: Aenderungen committen
         run: |
           git config user.name "fundamentals-bot"
           git config user.email "actions@users.noreply.github.com"
           # cik_map.json ist die Sicherung der Ticker->CIK-Tabelle: einmal geholt,
           # traegt sie kuenftige Laeufe auch dann, wenn www.sec.gov abweist.
-          git add data/fundamentals.json data/cik_map.json
+          git add data/fundamentals.json data/cik_map.json data/termine.json
           git diff --cached --quiet && echo "Keine Aenderungen." && exit 0
           git commit -m "Fundamentaldaten aktualisiert ($(date -u +%F))"
           # Der Nachrichten-Lauf committet stuendlich in denselben Zweig.

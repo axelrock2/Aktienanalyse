@@ -2130,7 +2130,7 @@ function favStandNeu(n, live) {
   const s = favStand = stand(3 * n);
   s.live = live;
   s.seit = Date.now();
-  s.hoere(() => { if (s !== favStand) return; freshText(); bhLaden(s); if (s.aus) { bhBald(); if (!s.live) favsLive(); } });
+  s.hoere(() => { if (s !== favStand) return; freshText(); bhLaden(s); if (s.aus) { bhBald(); tbBald(); if (!s.live) favsLive(); } });
   return s;
 }
 /* Karten, deren Kurs aus der stuendlichen Datei stammt, einzeln auf den Live-Kurs
@@ -2279,6 +2279,7 @@ async function fillCard(card, f, gesamt, live = false) {
       const c = panel.querySelector(".p-chg"); c.textContent = fmtPct(a.dayChg); c.className = "p-chg " + chgCls(a.dayChg);
     }
     freshText();
+    tbBald();
   } catch (e) {
     /* Kurzer Netzausfall: Der letzte Stand bleibt stehen, die Frische-Anzeige altert. */
     if (card.dataset.t) { freshText(); return; }
@@ -2842,7 +2843,6 @@ async function dsLoadDeep(symbol){
     targetLow:null, targetMean:z(m.targetMean), targetHigh:null,
     recKey:m.recommendation?String(m.recommendation).toLowerCase().replace(/\s+/g,"_"):null,
     numAnalysts:null, recTrend:null,
-    earningsDate:null,
     instHold:z(m.institutionenAnteil)??z(m.instHold),
     insiderHold:z(m.insiderAnteil)??z(m.insiderHold),
     insiderNet:null, epsFwd:null,
@@ -2970,7 +2970,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
     <section class="ds-sec"><h2>2 · Investmentthese ${dsBadge("judge")}</h2>
       <div class="ds-fill">
         <p><b>Warum könnte der Markt falsch liegen?</b> ${dsInterpret(fund&&fund.forwardPE!=null, `Aktuelle Bewertung (KGVe ${fund?fN(fund.forwardPE,1):'–'}) und Wachstum (${fund?P(fund.revGrowth):'–'}) als Ausgangspunkt – Bewertungslücke selbst begründen.`,"","Bewertungsdaten fehlen – These qualitativ formulieren.")}</p>
-        <p><b>Katalysator?</b> ${deep&&deep.earningsDate?`Nächste Quartalszahlen am ${new Date(deep.earningsDate*1000).toLocaleDateString("de-DE")}.`:"Nächsten Auslöser (Zahlen, Produkt, Regulierung) selbst benennen."}</p>
+        <p><b>Katalysator?</b> ${Termine.zahlen(item.s)?`Nächste Quartalszahlen am ${Termine.zahlen(item.s)}.`:"Nächsten Auslöser (Zahlen, Produkt, Regulierung) selbst benennen."}</p>
         <p><b>Wann scheitert die These?</b> <span class="dsblank">zu beantworten</span></p>
         <p><b>Entscheidende Annahmen?</b> <span class="dsblank">zu beantworten</span></p>
       </div>
@@ -3127,7 +3127,7 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
     <!-- 14 Katalysatoren -->
     <section class="ds-sec"><h2>14 · Katalysatoren ${dsBadge("fetch")}</h2>
       <div class="ds-grid2">
-        ${dsRow("Nächste Quartalszahlen",deep&&deep.earningsDate?new Date(deep.earningsDate*1000).toLocaleDateString("de-DE"):"–")}
+        ${dsRow("Nächste Quartalszahlen",Termine.zahlen(item.s)||"–")}
       </div>
       ${news&&news.length?`<div class="ds-news"><div class="ds-news-h">Aktuelle Schlagzeilen</div>
         ${news.map(n=>`<a class="ds-nitem" href="${esc(n.link)}" target="_blank" rel="noopener"><span>${esc(n.title)}</span><i>${esc(n.pub||"")}</i></a>`).join("")}</div>`:
@@ -3178,7 +3178,7 @@ async function openDossier(item){
     const cp = await cpKurz(item, chart, st);
     const [deep, news] = await Promise.all([
       st.folge(dsLoadDeep(item.s).catch(()=>null)),
-      st.folge(dsLoadNews(item.s).catch(()=>[]))
+      st.folge(dsLoadNews(item.s).catch(()=>[])), Termine.load()
     ]);
     await st.folge(fxEnsure(chart.meta.currency));
     /* Bilanzkennzahlen aus der taeglich erzeugten Datei; Scores daraus rechnen */
@@ -3215,4 +3215,5 @@ document.addEventListener("DOMContentLoaded", () => {
   initSuche();
   if (typeof initDepot === "function") initDepot();
   initRefresh();
+  tbBald();
 });
