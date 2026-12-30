@@ -333,7 +333,7 @@ function rundumHtml(e) {
     ${e.methoden.filter(m => m.gruppe === g).map(m => { const [k, z, t] = rdZeichen(m.urteil);
       return `<details class="rd-m"><summary><i class="rd-${k}" title="${t}" aria-label="${t}">${z}</i><span>${esc(m.name)}</span><b>${esc(m.wert ?? "–")}</b></summary><p>${esc(m.text)}</p></details>`; }).join("")}
   </section>`).join("")}</div>
-  <p class="cp-fuss">▲ spricht dafür · ● neutral · ▼ spricht dagegen · – keine Daten. Die Schwellen sind verbreitete Faustregeln, ihre Vorhersagekraft ist hier nicht gemessen. Eine Gesamtnote fehlt mit Absicht: Die Methoden messen Verschiedenes und dürfen sich widersprechen. Vergleich: ${esc(e.index || "–")}. Keine Anlageberatung.</p>`;
+  <p class="cp-fuss">▲ spricht dafür · ● neutral · ▼ spricht dagegen · – keine Daten. Die Schwellen sind verbreitete Faustregeln, ob sie etwas vorhersagen, misst die Trefferbilanz im Bereich Chancen seit dem 30.12.2026. Eine Gesamtnote fehlt mit Absicht: Die Methoden messen Verschiedenes und dürfen sich widersprechen. Vergleich: ${esc(e.index || "–")}. Keine Anlageberatung.</p>`;
 }
 
 function rundumVerdrahte(box) {

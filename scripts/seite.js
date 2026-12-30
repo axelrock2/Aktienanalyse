@@ -19,14 +19,14 @@ exports.seite = (netz = false) => {
     navigator: {}, location: { hash: "", search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ["config.js", "deutsch.js", "app.js", "marken.js", "depot.js", "cockpit.js", "rundum.js", "valuation.js", "nischen.js", "suche.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
+  for (const f of ["config.js", "deutsch.js", "app.js", "marken.js", "depot.js", "cockpit.js", "rundum.js", "bilanz.js", "valuation.js", "nischen.js", "suche.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
   if (netz) vm.runInContext(`fetchDurch = async (url, { alsText, validate } = {}) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
       const d = alsText ? await r.text() : await r.json();
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
   return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
-    leseBilanz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
+    leseBilanz, bilanzHtml, biBefund, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,
     schuldenBilanz, betaBlume, rsi14, dsBoll, vxCollect, buildValuationWorkbook, suchNorm, localSearch, dt, Marken, mkPruefe, mkZahl, cardZone, buildZoneBand, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
 };
