@@ -47,10 +47,21 @@ function bhPlaetze(ys, abstand, hoehe) {
   return aus;
 }
 
+/** Solange noch kein Bild steht: Die Horizontlinie fuellt sich mit dem Fortschritt. */
+function bhLaden(s) {
+  if (bhMasse) return;
+  const box = $("#buehne"), feld = $("#bh-feld");
+  box.hidden = false;
+  if (!feld.querySelector(".bh-lade")) feld.innerHTML = `<div class="bh-lade" role="progressbar" aria-label="Kurse werden geladen" aria-valuemin="0" aria-valuemax="100"><i></i></div>`;
+  const b = feld.firstElementChild; b.setAttribute("aria-valuenow", s.prozent); b.firstElementChild.style.width = s.prozent + "%";
+  bhText([standZahl(s), "Die Kurse deiner Favoriten werden geladen."]);
+}
+
 function bhZeichne(neu) {
   const box = $("#buehne"), alle = Favs.list().slice(0, BH_MAX);
   const titel = alle.map(f => ({ ...f, chart: (analysisCache.get(f.s) || {}).chart })).filter(f => f.chart);
   box.hidden = !alle.length;
+  if (alle.length && !titel.length && favStand && favStand.aus) { $("#bh-feld").innerHTML = ""; bhMasse = null; bhText(["Gerade keine Kurse.", "Die freien Datenwege antworten nicht. Versuche es in ein paar Minuten noch einmal."]); }
   if (!alle.length || !titel.length) return;
   const [tage, , wann] = BH_ZEIT[bhWahl], jetzt = Date.now(), reihen = bhReihen(titel, tage, jetzt);
   if (!reihen.length) return;
@@ -98,12 +109,11 @@ function bhRuhe() {
   bhText(bhSatz(m.reihen, m.wann)); $("#buehne h1").style.minHeight = "";
 }
 /** Die Karten werden nacheinander fertig. Beim ersten Mal warten, bis alle da sind,
-    sonst zaehlte die Schlagzeile hoch - aber hoechstens fuenf Sekunden. */
-const bhStart = Date.now();
+    sonst zaehlte die Schlagzeile hoch - aber hoechstens 15 Sekunden je Durchgang. */
 function bhBald() {
   clearTimeout(bhTimer);
-  const da = Favs.list().slice(0, BH_MAX).every(f => analysisCache.has(f.s));
-  bhTimer = setTimeout(() => bhZeichne(!bhMasse), bhMasse || da ? 120 : Math.max(120, bhStart + 5000 - Date.now()));
+  const da = Favs.list().slice(0, BH_MAX).every(f => analysisCache.has(f.s)) || (favStand && favStand.aus);
+  bhTimer = setTimeout(() => bhZeichne(!bhMasse), bhMasse || da ? 120 : Math.max(120, ((favStand && favStand.seit) || 0) + 15000 - Date.now()));
 }
 
 function initBuehne() {

@@ -287,6 +287,19 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Protokoll: zu jeder Methode genau ein Urteil", fs.readdirSync(ord + "/protokoll").filter(f => /^\d/.test(f)).every(f => { const x = li("protokoll/" + f); return Object.values(x.titel).every(u => u.length === x.methoden.length && /^[-+0.]+$/.test(u)); }));
     pruef("Anzeige ohne NaN und undefined", !/NaN|undefined|Infinity/.test(M.bilanzHtml(li("bilanz.json")))); }
 
+  console.log("Fortschritt");
+  { const s = M.stand(4), z = []; s.hoere(x => z.push(x.prozent));
+    const t = s.stueck(3); t.weiter(); t.weiter(); t.ende(); t.ende(); s.weiter(); s.weiter();
+    pruef("Zaehlt erledigte Schritte, nie zurueck und nie ueber 100", z.join() === "0,25,50,75,100,100" && s.aus);
+    const f = M.stand(3); f.folge(Promise.reject(new Error("x"))).catch(() => {}); f.folge(Promise.resolve(1)); await new Promise(r => setTimeout(r, 5));
+    pruef("Auch ein gescheiterter Abruf ist erledigt, 100 erst am Ende", f.prozent === 66 && !f.aus);
+    const a = M.stand(2), b = M.stand(4); a.weiter(); b.binde(a, 2); const v = b.prozent; a.weiter();
+    pruef("Gebundener Stand zaehlt anteilig mit", v === 25 && b.prozent === 50);
+    const g = M.stand(2); g.schaetze(new Promise(r => setTimeout(r, 5)), "test", 100); const w = M.standZahl(g); await new Promise(r => setTimeout(r, 20));
+    pruef("Geschaetztes ist als solches gekennzeichnet", w === "etwa 0 %" && g.prozent === 50);
+    const d = M.stand(1), p = []; d.hoere(x => p.push(x.prozent)); const j = await M.ladeJson("data/tickers.json", d, 1832183);
+    pruef("Grosse Datei: Verlauf nach Datenmenge, Inhalt unveraendert", j.length > 20000 && p.length > 5 && p.every((x, i) => !i || x >= p[i - 1]) && p[p.length - 1] === 100 && p[p.length - 2] < 100, `${p.length} Meldungen`); }
+
   console.log("Horizont");
   { const jetzt = Date.UTC(2026, 5, 30), ch = (...a) => ({ t: a.map((_, i) => jetzt - (a.length - 1 - i) * 10 * TAG), a });
     const R = M.bhReihen([{ s: "A", n: "Alpha SE", chart: ch(50, 100, 110, 120) }, { s: "B", n: "Beta N.V.", chart: ch(80, 100, 90, 95) }], 15, jetzt);

@@ -414,10 +414,10 @@ function costPerShare(p, cur) {
 }
 
 /* Positionen mit aktuellen Kursen anreichern */
-async function depotBuildRows() {
+async function depotBuildRows(st) {
   const items = Depot.list();
   if (!items.length) return { rows: [], charts: new Map() };
-  await depotEnsureFx(items.map(p => p.cur));
+  await st.folge(depotEnsureFx(items.map(p => p.cur)));
 
   /* Kursspanne am aeltesten Kaufdatum ausrichten. Mit der Standardspanne von
      zwei Jahren wurde ein laengerer Haltezeitraum stillschweigend abgeschnitten:
@@ -433,17 +433,19 @@ async function depotBuildRows() {
   await Promise.all(items.map(p => new Promise(resolve => {
     Queue.push(async () => {
       let chart = null, a = null;
+      const teil = st.stueck(3);
       try {
-        chart = await loadChart(p.sym, spanne);
+        chart = await teil.folge(loadChart(p.sym, spanne));
         charts.set(p.sym, chart);
-        const bench = await loadBenchmark(chart.meta && chart.meta.currency);
+        const bench = await teil.folge(loadBenchmark(chart.meta && chart.meta.currency));
         /* Fundamentaldaten mitgeben. Zuvor stand hier fest null - dadurch blieb
            der Qualitaets-Score im Depot grundsaetzlich leer, auch fuer Titel,
            deren Kennzahlen laengst vorlagen. */
-        const fund = await loadFundamentals(p.sym, chart.meta && chart.meta.currency)
-                             .catch(() => null);
+        const fund = await teil.folge(loadFundamentals(p.sym, chart.meta && chart.meta.currency)
+                             .catch(() => null));
         a = analyse(chart, fund, bench);
       } catch (e) { /* Kurs nicht verfügbar */ }
+      teil.ende();
       const cur = (chart && chart.meta.currency) || p.cur || "";
       const rate = depotRate(cur);
       const price = chart ? chart.c[chart.c.length - 1] : null;
@@ -463,7 +465,7 @@ async function depotBuildRows() {
         ok: !!chart,
       });
       resolve();
-    });
+    }, "depot");
   })));
   rows.sort((x, y) => (y.value ?? -1) - (x.value ?? -1));
   return { rows, charts, spanne };
@@ -495,20 +497,22 @@ async function renderDepot() {
   if (DepotUI.busy) return;
   DepotUI.busy = true;
   /* Beim Aktualisieren bleibt der alte Stand stehen, bis der neue fertig ist. */
-  if (!box.querySelector(".dp-cards")) box.innerHTML = `<div class="dp-loading"><span class="spin"></span> Depot wird berechnet …</div>`;
+  /* Waehrungen, je Position drei Abrufe und eine Umrechnung, Weltindex, dessen Umrechnung. */
+  const lade = stand(items.length * 4 + 3);
+  if (!box.querySelector(".dp-cards")) { box.innerHTML = `<div class="dp-loading"></div>`; zeigeStand(box.firstElementChild, lade, "Depot wird berechnet"); }
 
   let rows = [], charts = new Map(), series = null, spanne = "5y";
   try {
-    ({ rows, charts, spanne } = await depotBuildRows());
+    ({ rows, charts, spanne } = await depotBuildRows(lade));
     /* Vergleichsindex ueber dieselbe Spanne wie die Positionen holen. */
     /* Alles in die Anzeigewaehrung, Tag fuer Tag. Zuvor lief der Welt-Index in
        Dollar neben einem Depot in Euro, und die Depotkurve rechnete jeden
        vergangenen Tag zum HEUTIGEN Wechselkurs um. */
-    const welt = await loadChart("ACWI", spanne || "5y").catch(() => loadBenchmark());
-    const bench = await inWaehrung(welt, depotCur(), spanne || "5y");
+    const welt = await lade.folge(loadChart("ACWI", spanne || "5y").catch(() => loadBenchmark()));
+    const bench = await lade.folge(inWaehrung(welt, depotCur(), spanne || "5y"));
     const umgerechnet = new Map();
     await Promise.all([...charts].map(async ([sym, ch]) => {
-      const u = await inWaehrung(ch, depotCur(), spanne || "5y").catch(() => null);
+      const u = await lade.folge(inWaehrung(ch, depotCur(), spanne || "5y").catch(() => null));
       if (u) umgerechnet.set(sym, u);
     }));
     charts = umgerechnet;
@@ -1117,9 +1121,10 @@ function dpOpenForm(existing) {
   };
 
   const loadMarket = async sym => {
-    note.innerHTML = `<span class="spin"></span> Kurs wird geladen …`;
+    const st = stand(2);
+    note.textContent = ""; textStand(note, st, "Kurs wird geladen …");
     try {
-      const ch = await loadChart(sym);
+      const ch = await st.folge(loadChart(sym));
       picked.cur = ch.meta.currency || "";
       market = ch.c[ch.c.length - 1];
       if (picked.cur) await depotEnsureFx([picked.cur]);

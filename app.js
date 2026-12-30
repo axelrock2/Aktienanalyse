@@ -883,7 +883,8 @@ function freshText() {
   const box = $("#freshness");
   if (!box) return;
   if (!Favs.list().length) { box.textContent = ""; return; }
-  if (Fresh.oldest == null) { box.innerHTML = "Kursdaten <b>werden geladen</b>"; box.classList.remove("stale"); return; }
+  if (favStand && !favStand.aus) { box.innerHTML = `Kursdaten laden <b>${standZahl(favStand)}</b>`; box.classList.remove("stale"); return; }
+  if (Fresh.oldest == null) { box.innerHTML = "Kursdaten <b>nicht erreichbar</b>"; box.classList.remove("stale"); return; }
   const min = Math.floor((Date.now() - Fresh.oldest) / 60000);
   const txt = min < 1 ? "gerade eben" : min < 60 ? "vor " + min + " Min" : "vor " + Math.floor(min / 60) + " Std";
   box.innerHTML = "Kursdaten <b>" + txt + "</b>";
@@ -1953,9 +1954,9 @@ const DB = { rows: [], norm: [], ready: false };
 async function initDB() {
   const state = $("#dbstate");
   try {
-    const res = await fetch("data/tickers.json", { cache: "force-cache" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    DB.rows = await res.json();
+    const st = stand(1);
+    textStand(state, st, "Datenbank lädt");
+    DB.rows = await ladeJson("data/tickers.json", st, 1832183, { cache: "force-cache" });
     DB.norm = DB.rows.map(r => suchNorm(r[0] + " " + r[1]));
     DB.ready = true;
     /* Der Chancenraum steht oft schon, bevor die Namen da sind - dann traegt er
@@ -2053,15 +2054,29 @@ const Favs = {
 };
 
 /* ---------- Lade-Warteschlange (max. 2 parallel, schont die Datenquelle) ---------- */
+/* Hoechstens zwei Auftraege zugleich. Zuerst kommt, was zum sichtbaren Bereich
+   gehoert, und dafuer gibt es notfalls einen dritten Platz: Wer das Depot oeffnet,
+   wartet nicht auf die Karten der Uebersicht. */
 const Queue = (() => {
-  let active = 0; const q = [];
-  const next = () => { if (active >= 2 || !q.length) return; active++; const job = q.shift();
-    job().finally(() => { active--; next(); }); };
-  return { push(job) { q.push(job); next(); } };
+  const active = [], q = [];
+  const next = () => {
+    const hier = document.body && document.body.dataset.ansicht, i = q.findIndex(x => x.fuer === hier);
+    if (!q.length || active.length >= (i >= 0 && !active.some(x => x.fuer === hier) ? 3 : 2)) return;
+    const x = q.splice(Math.max(0, i), 1)[0]; active.push(x);
+    x.job().finally(() => { active.splice(active.indexOf(x), 1); next(); }); };
+  return { push(job, fuer = "heute") { q.push({ job, fuer }); next(); } };
 })();
 
 /* ---------- Dashboard ---------- */
 const analysisCache = new Map();
+/* Fortschritt ueber alle Karten: je Titel Kurs, Vergleichsindex, Kennzahlen. */
+let favStand = null;
+function favStandNeu(n) {
+  const s = favStand = stand(3 * n);
+  s.seit = Date.now();
+  s.hoere(() => { if (s !== favStand) return; freshText(); bhLaden(s); if (s.aus) bhBald(); });
+  return s;
+}
 /* still: vorhandene Karten behalten und nur ihre Werte erneuern. Sonst blitzte
    bei jedem Takt die ganze Uebersicht als leeres Geruest auf. */
 function renderFavs(still) {
@@ -2070,7 +2085,8 @@ function renderFavs(still) {
   if (still === true && favs.length) {
     const karten = [...area.querySelectorAll(".card")];
     if (karten.length === favs.length && karten.every((k, i) => k.dataset.sym === favs[i].s)) {
-      karten.forEach((k, i) => Queue.push(() => fillCard(k, favs[i])));
+      const st = favStandNeu(favs.length);
+      karten.forEach((k, i) => Queue.push(() => fillCard(k, favs[i], st)));
       return;
     }
   }
@@ -2085,13 +2101,14 @@ function renderFavs(still) {
   }
   const grid = el("div", "grid");
   area.append(grid);
+  const st = favStandNeu(favs.length);
   favs.forEach(f => {
     const card = el("article", "card");
     card.dataset.sym = f.s;
     card.innerHTML = cardSkeleton(f);
     card.addEventListener("click", ev => { if (ev.target.closest(".rm") || ev.target.closest(".retry")) return; openDetail(f); });
     grid.append(card);
-    Queue.push(() => fillCard(card, f));
+    Queue.push(() => fillCard(card, f, st));
   });
 }
 /* Kompaktes Zonenband für die Übersichtskarte.
@@ -2159,14 +2176,17 @@ function cardSkeleton(f) {
     <div class="c-priceline"><span class="c-price skel">0000,00</span><span class="c-chg skel">+0,0 %</span></div>
     <div class="cb skel"></div>
     <div class="cz"><div class="cz-track"></div><div class="cz-lab"><span class="skel">Zone</span><b class="skel">Ziel</b></div></div>
-    <div class="c-foot">lädt …</div><span class="ampel a-n"></span>`;
+    <div class="c-foot">wartet …</div><span class="ampel a-n"></span>`;
 }
-async function fillCard(card, f) {
+async function fillCard(card, f, gesamt) {
   card.querySelector(".rm").onclick = () => Favs.remove(f.s);
+  const eigen = stand(3), alle = (gesamt || stand(3)).stueck(3), fuss = card.querySelector(".c-foot");
+  const zaehl = p => alle.folge(eigen.folge(p));
+  if (!card.dataset.t && fuss) textStand(fuss, eigen, "lädt");
   try {
-    const chart = await loadChart(f.s);
-    const bench = await loadBenchmark(chart.meta.currency);
-    const fund = await loadFundamentals(f.s, chart.meta && chart.meta.currency).catch(() => null);
+    const chart = await zaehl(loadChart(f.s));
+    const bench = await zaehl(loadBenchmark(chart.meta.currency));
+    const fund = await zaehl(loadFundamentals(f.s, chart.meta && chart.meta.currency).catch(() => null));
     const a = analyse(chart, fund, bench);
     analysisCache.set(f.s, { chart, fund, a, t: Date.now() });
     const cur = chart.meta.currency || "";
@@ -2199,7 +2219,7 @@ async function fillCard(card, f) {
       <button class="retry">Erneut versuchen</button><span class="ampel a-n"></span>`;
     card.querySelector(".rm").onclick = () => Favs.remove(f.s);
     card.querySelector(".retry").onclick = ev => { ev.stopPropagation(); card.classList.remove("err"); card.innerHTML = cardSkeleton(f); Queue.push(() => fillCard(card, f)); };
-  }
+  } finally { alle.ende(); }
 }
 
 /* ---------- Suche: UI ---------- */
@@ -2300,16 +2320,17 @@ async function openDetail(item) {
     <div class="p-top"><button class="p-close" aria-label="Schließen">✕</button>
       <div class="p-title"><h2>${esc(item.n)}</h2>
         <div class="p-sub"><span class="sg-sym">${esc(item.s)}</span>${item.e ? `<span class="tag">${esc(dtBoerse(item.e))}</span>` : ""}${item.c ? `<span class="tag">${esc(dt(item.c))}</span>` : ""}</div></div></div>
-    <p style="margin-top:26px;color:var(--muted)"><span class="spin"></span>&nbsp; Kursdaten und Kennzahlen werden geladen …</p></div>`;
+    <div class="p-lade"></div></div>`;
   panel.querySelector(".p-close").onclick = closeDetail;
   try {
-    const cached = analysisCache.get(item.s);
+    const cached = analysisCache.get(item.s), st = stand(4);
+    zeigeStand(panel.querySelector(".p-lade"), st, "Kurse und Kennzahlen werden geladen");
     let chart, fund, a;
     if (cached && Date.now() - cached.t < 10 * 60 * 1000) ({ chart, fund, a } = cached);
     else {
-      chart = await loadChart(item.s);
-      const bench = await loadBenchmark(chart.meta.currency);
-      fund = istAktie(chart) ? await loadFundamentals(item.s, chart.meta.currency).catch(() => null) : null;
+      chart = await st.folge(loadChart(item.s));
+      const bench = await st.folge(loadBenchmark(chart.meta.currency));
+      fund = await st.folge(istAktie(chart) ? loadFundamentals(item.s, chart.meta.currency).catch(() => null) : null);
       a = analyse(chart, fund, bench);
       analysisCache.set(item.s, { chart, fund, a, t: Date.now() });
     }
@@ -2318,6 +2339,7 @@ async function openDetail(item) {
     renderDetail(item, chart, fund, a);
   } catch (e) {
     if (currentItem !== item) return;
+    const lade = panel.querySelector(".p-lade"); if (lade) lade.remove();
     panel.querySelector(".p-in").innerHTML += `<div class="notice">Daten für <b>${esc(item.s)}</b> sind gerade nicht erreichbar. Das passiert gelegentlich bei den kostenlosen Datenwegen – bitte in ein paar Sekunden erneut öffnen.</div>`;
   }
 }
@@ -2387,7 +2409,7 @@ function renderDetail(item, chart, fund, a) {
 
     <div class="blk" id="rd-blk">
       <h3>Rundum-Blick</h3>
-      <div id="rd-out"><p class="cp-leer"><span class="spin"></span> Alle Methoden werden gerechnet …</p></div>
+      <div id="rd-out"></div>
     </div>
 
     <div class="blk">
@@ -3069,24 +3091,26 @@ function buildDossier(item,chart,fund,a,deep,news,cp,demo,scores){
 /* Dossier öffnen (nutzt vorhandene Analyse, holt Zusatzdaten) */
 async function openDossier(item){
   panel.scrollTop = 0;
-  panel.innerHTML = `<div class="p-in"><div class="ds-loading"><span class="spin"></span><br><br>Dossier wird erstellt – Kennzahlen werden berechnet und Marktdaten abgerufen …</div></div>`;
+  panel.innerHTML = `<div class="p-in"><div class="ds-loading"></div></div>`;
   try{
     const cached = analysisCache.get(item.s);
     let chart, fund, a;
-    if(cached && Date.now() - cached.t < 10 * 60 * 1000){ ({chart,fund,a} = cached); }
+    const da = cached && Date.now() - cached.t < 10 * 60 * 1000, st = stand(da ? 7 : 10);
+    zeigeStand(panel.querySelector(".ds-loading"), st, "Dossier wird erstellt");
+    if(da){ ({chart,fund,a} = cached); }
     else{
-      chart = await loadChart(item.s);
-      const bench = await loadBenchmark(chart.meta.currency);
-      fund = await loadFundamentals(item.s, chart.meta && chart.meta.currency).catch(()=>null);
+      chart = await st.folge(loadChart(item.s));
+      const bench = await st.folge(loadBenchmark(chart.meta.currency));
+      fund = await st.folge(loadFundamentals(item.s, chart.meta && chart.meta.currency).catch(()=>null));
       a = analyse(chart, fund, bench);
       analysisCache.set(item.s,{chart,fund,a,t:Date.now()});
     }
-    const cp = await cpKurz(item, chart);
+    const cp = await cpKurz(item, chart, st);
     const [deep, news] = await Promise.all([
-      dsLoadDeep(item.s).catch(()=>null),
-      dsLoadNews(item.s).catch(()=>[])
+      st.folge(dsLoadDeep(item.s).catch(()=>null)),
+      st.folge(dsLoadNews(item.s).catch(()=>[]))
     ]);
-    await fxEnsure(chart.meta.currency);
+    await st.folge(fxEnsure(chart.meta.currency));
     /* Bilanzkennzahlen aus der taeglich erzeugten Datei; Scores daraus rechnen */
     let scores = null;
     try {

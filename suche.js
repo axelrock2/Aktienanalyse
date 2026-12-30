@@ -33,8 +33,8 @@ function suBaue(zeilen) {
   return { zeilen, post, laenge, mittel: summe / zeilen.length };
 }
 function suLade() {
-  if (!SU.prom) SU.prom = fetch("data/suchindex.json")
-    .then(r => r.ok ? r.json() : Promise.reject(new Error("Suchindex nicht erreichbar")))
+  if (!SU.prom) SU.prom = ladeJson("data/suchindex.json", SU.stand = stand(1), 6729370)
+    .catch(() => { throw new Error("Suchindex nicht erreichbar"); })
     .then(j => (SU.idx = suBaue(j.zeilen)))
     .catch(e => { SU.prom = null; throw e; });
   return SU.prom;
@@ -222,11 +222,13 @@ function suPutzePlan(p) {
   return plan;
 }
 
-/** Ganze Suche. meld(text) nennt den Stand. */
-async function suSuche(frage, anbieter, meld) {
-  const modell = { claude: suClaude, qwen: suQwen }[anbieter];
+/** Ganze Suche. meld(text) nennt den Schritt, st zaehlt mit: Index 1, Modell zweimal 2. */
+async function suSuche(frage, anbieter, meld, st) {
+  const roher = { claude: suClaude, qwen: suQwen }[anbieter], name = anbieter === "claude" ? suEinst.lies("modell", "claude-opus-5-6") : anbieter;
+  const modell = roher && ((was, inhalt, schema) => st.schaetze(roher(was, inhalt, schema), name + (schema === SU_PLAN ? ".plan" : ".wahl"), anbieter === "qwen" ? 30000 : 8000, 2));
+  const index = suLade(); st.binde(SU.stand);
   meld(modell ? "Die Beschreibung wird gedeutet …" : "Der Index wird durchsucht …");
-  const [idx, plan] = await Promise.all([suLade(), modell ? modell(SU_FRAGE_PLAN, frage, SU_PLAN).then(suPutzePlan) : suOhneModell(frage)]);
+  const [idx, plan] = await Promise.all([index, modell ? modell(SU_FRAGE_PLAN, frage, SU_PLAN).then(suPutzePlan) : suOhneModell(frage)]);
   let roh = suFinde(idx, plan, 40);
   if (plan.ohneLand && plan.ohneLand.length) roh = roh.filter(([i]) => !plan.ohneLand.includes(idx.zeilen[i][2]));
   /* Zu enge Filter: lieber ohne Laenderwunsch zeigen und das sagen als nichts. */
@@ -297,19 +299,23 @@ function initSuche() {
 }
 
 async function suLos() {
-  const frage = $("#su-q").value.trim(), stand = $("#su-stand"), erg = $("#su-erg");
+  const frage = $("#su-q").value.trim(), ort = $("#su-stand"), erg = $("#su-erg");
   if (frage.length < 3) return;
   const lauf = ++SU.lauf, anbieter = suEinst.lies("anbieter", "ohne");
-  const meld = t => { if (lauf === SU.lauf) stand.innerHTML = `<p class="su-hinweis"><span class="spin"></span> ${esc(t)}</p>`; };
+  let st, text;
+  const neu = n => { st = stand(n); text = null; };
+  const meld = t => { if (lauf !== SU.lauf) return; if (text) text(t); else text = zeigeStand(ort, st, t); };
   erg.innerHTML = "";
   let e, fehler = "";
-  try { e = await suSuche(frage, anbieter, meld); }
+  neu(anbieter === "ohne" ? 1 : 5);
+  try { e = await suSuche(frage, anbieter, meld, st); }
   catch (err) {
     fehler = err.message === "QWEN" ? "Qwen ist nicht verbunden." : err.message;
-    try { e = await suSuche(frage, "ohne", meld); } catch (e2) { fehler = e2.message; }
+    neu(1);
+    try { e = await suSuche(frage, "ohne", meld, st); } catch (e2) { fehler = e2.message; }
   }
   if (lauf !== SU.lauf) return;
-  stand.innerHTML = (fehler ? `<p class="su-hinweis su-warn">${esc(fehler)}${e ? " Gesucht wurde deshalb ohne KI." : ""}</p>` : "")
+  ort.innerHTML = (fehler ? `<p class="su-hinweis su-warn">${esc(fehler)}${e ? " Gesucht wurde deshalb ohne KI." : ""}</p>` : "")
     + (e ? `<p class="su-deutung">${esc(e.plan.deutung)}</p>${e.hinweis ? `<p class="su-hinweis">${esc(e.hinweis)}</p>` : ""}` : "");
   if (!e) return;
   if (!e.treffer.length) { erg.innerHTML = `<p class="ch-leer">Nichts Passendes gefunden. Beschreibe das Geschäft der Unternehmen genauer${anbieter === "ohne" ? " oder lass die Beschreibung von Qwen oder Claude deuten" : ""}.</p>`; return; }
