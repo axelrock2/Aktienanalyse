@@ -946,13 +946,13 @@ function dpDrawLine(s) {
           time: { unit: "month", tooltipFormat: "dd.MM.yyyy",
                   displayFormats: { month: "MMM yy", year: "yyyy" } },
           ticks: { color: faint, maxTicksLimit: 6, autoSkip: true,
-                   maxRotation: 0, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
+                   maxRotation: 0, font: { family: "Archivo, system-ui, sans-serif", size: 10 } },
           grid: { display: false },
           border: { color: linie },
         },
         y: {
           ticks: { color: faint, maxTicksLimit: 6, padding: 6,
-                   font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 },
+                   font: { family: "Archivo, system-ui, sans-serif", size: 10 },
                    callback: v => dpAchsenZahl(v) },
           grid: { color: linie, drawTicks: false },
           border: { display: false },
@@ -962,7 +962,7 @@ function dpDrawLine(s) {
           afterFit(achse) {
             const c = achse.chart.ctx;
             c.save();
-            c.font = '10px "IBM Plex Mono"';
+            c.font = '10px Archivo';
             let breit = 0;
             for (const t of achse.ticks) {
               breit = Math.max(breit, c.measureText(dpAchsenZahl(t.value)).width);
@@ -977,7 +977,7 @@ function dpDrawLine(s) {
   });
 
   /* Noch einmal umbrechen, sobald die Schriften da sind. Die Achsenbreite wird
-     durch Ausmessen der Beschriftung bestimmt; laeuft das, bevor "IBM Plex Mono"
+     durch Ausmessen der Beschriftung bestimmt; laeuft das, bevor Archivo
      geladen ist, misst der Browser die Ersatzschrift und die Achse faellt zu
      schmal aus - fuenfstellige Betraege wurden dadurch links angeschnitten. */
   if (document.fonts && document.fonts.ready) {
@@ -1007,7 +1007,7 @@ function dpDrawPie(rows) {
       responsive: true, maintainAspectRatio: false, animation: false, cutout: "58%",
       plugins: {
         legend: { position: "right", labels: { color: dpFarbe("--muted", "#93A0B0"),
-                  boxWidth: 11, padding: 8, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
+                  boxWidth: 11, padding: 8, font: { family: "Archivo, system-ui, sans-serif", size: 11 } } },
         tooltip: {
           backgroundColor: dpFarbe("--surface", "#202833"),
           borderColor: dpFarbe("--line", "#313B49"), borderWidth: 1,
