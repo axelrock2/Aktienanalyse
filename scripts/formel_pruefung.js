@@ -35,6 +35,12 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const pence = await M.inWaehrung(reihe([500, 600], null, { currency: "GBp" }), "USD");
   pruef("500 Pence sind bei 0,5 Pfund je Dollar 10 Dollar", nah(pence.c[0], 10));
 
+  console.log("Selten gehandelt");
+  const steht = jeder => reihe(Array.from({ length: 300 }, (_, i) => 100 + (i % jeder ? i : i - 1)));
+  pruef("jeder fuenfte Tag ohne Aenderung wird gezaehlt und gemeldet", nah(M.stilleTage(steht(5)).anteil, 0.2, 0.01) && /Selten gehandelt/.test(M.stilleTageHinweis(steht(5))));
+  pruef("jeder zwanzigste Tag loest keinen Hinweis aus", M.stilleTage(steht(20)).tage > 5 && M.stilleTageHinweis(steht(20)) === "");
+  pruef("Schwelle in Seite und Chancenliste gleich", Number(/SELTEN_AB = ([0-9.]+)/.exec(require("fs").readFileSync(require("path").join(__dirname, "chancen_core.py"), "utf8"))[1]) === M.AK_CONFIG.handel.seltenAb);
+
   console.log("Altman Z");
   const bilanz = { waehrung: "USD", totalAssets: 1000, totalLiabilities: 500, currentAssets: 400, currentLiabilities: 200,
     retainedEarnings: 300, ebit: 100, revenue: 900, equity: 500 };

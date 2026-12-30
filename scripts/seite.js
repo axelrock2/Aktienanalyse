@@ -28,7 +28,7 @@ exports.seite = (netz = false) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
       const d = alsText ? await r.text() : await r.json();
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
-  return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
+  return vm.runInContext(`({ stilleTage, stilleTageHinweis, analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
     siAbdruck, siLage, dpSumme, dpPlanTag, dpPlanKaeufe, dpJahresrendite, dpKaeufeSauber, dpKaeufePruefe, dpPlanNachtrag, Depot, tbKurs, tbTermine, tbInTagen, Termine, packeAus, kursSchnitt, KursDatei, setQuelle: q => { KURS_QUELLE = q; KursDatei.prom = null; }, fxFetchPair, AK_CONFIG, fxBase: (...a) => fxBase(...a), stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,

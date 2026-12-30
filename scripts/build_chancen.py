@@ -214,6 +214,7 @@ def main():
                 "ziel2": round(z["ziel2"], 4) if z["ziel2"] else None,
                 "crv": round(z["crv"], 2) if z["crv"] else None,
                 "trend_auf": z["trend_auf"],
+                "selten": chancen_core.selten_gehandelt(schluss),
                 "punkte": b["punkte"],
                 "lage": b["lage"],
                 "risiko_prozent": b["risiko_prozent"],
