@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1/dist/chartjs-adapter-luxon.umd.min.js"></script>
@@ -21,7 +21,7 @@
   <button data-zu="chancen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/></svg><span>Chancen</span></button>
   <button data-zu="depot"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 13h18"/></svg><span>Depot</span></button>
   <div class="nav-fuss">
-    <button id="nav-sichern">Daten sichern</button>
+    <button id="nav-sichern">Daten sichern<small class="si-stand"></small></button>
     <button id="nav-einlesen">Daten einlesen</button>
   </div>
 </nav>
@@ -47,6 +47,7 @@
   </div>
 </header>
 
+<div id="si-hinweis" role="status" hidden></div>
 <main>
   <section id="buehne" data-ansicht="heute" aria-label="Favoriten im Vergleich" hidden>
     <h1><span id="bh-laut">Kurse werden geladen.</span> <em id="bh-leise"></em></h1>
@@ -154,10 +155,11 @@
 <script src="config.js?v=5"></script>
 <script src="fortschritt.js?v=1"></script>
 <script src="deutsch.js?v=1"></script>
-<script src="app.js?v=45"></script>
-<script src="marken.js?v=1"></script>
-<script src="depot.js?v=34"></script>
+<script src="app.js?v=46"></script>
+<script src="marken.js?v=2"></script>
+<script src="depot.js?v=35"></script>
 <script src="depotkauf.js?v=1"></script>
+<script src="sicherung.js?v=1"></script>
 <script src="valuation.js?v=28"></script>
 <script src="elliott.js?v=28"></script>
 <!-- Nach app.js: haengt seine Erklaerungen in INFO und INFO_LABELS ein. -->

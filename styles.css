@@ -995,7 +995,12 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
   #nav [data-zu]{flex:1;flex-direction:column;gap:3px;padding:9px 4px 8px;font-size:11px;justify-content:center}
   .dbstate{display:none}
 }
-@media print{#nav{display:none}body{padding:0}}
+.nav-fuss small{display:block;font-size:11px;color:var(--faint);opacity:.85}
+#si-hinweis{max-width:1140px;margin:14px auto 0;padding:13px 18px;background:var(--surface);border:1px solid var(--warn);border-radius:14px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;font-size:13.5px;color:var(--muted)}
+#si-hinweis[hidden]{display:none}#si-hinweis p{flex:1 1 340px}#si-hinweis b{color:var(--ink)}
+@media(max-width:1230px){#si-hinweis{margin:14px 20px 0}}
+.dp-acts .si-stand{align-self:center;font-size:12px;color:var(--faint)}
+@media print{#nav,#si-hinweis{display:none}body{padding:0}}
 /* Neben der Seitenleiste ist weniger Platz: feste Spalten, damit die Knoepfe in der Zeile bleiben. */
 @media(min-width:901px) and (max-width:1240px){.ch-row{grid-template-columns:44px minmax(0,1fr) minmax(216px,1.2fr) repeat(3,57px) 84px;gap:11px}.ch-akt{justify-content:flex-end}}
 @media(max-width:620px){.sect-h{flex-wrap:wrap;row-gap:4px}.sect-tools{flex-wrap:wrap}}

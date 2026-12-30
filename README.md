@@ -92,6 +92,11 @@ Haltebeginn werden daraus abgeleitet und mitgespeichert, ältere Sicherungen
 bleiben lesbar. Ein laufender Sparplan trägt fällige Käufe beim Öffnen des
 Depots selbst nach, zum Schlusskurs des Ausführungstags und ohne Gebühren.
 
+**Sicherung.** `sicherung.js` erinnert nach 30 Tagen ohne Sicherung, sofern sich
+seither etwas geändert hat. Die Datei enthält Depot, Favoriten, Kursmarken und
+eigene Gewichte der Punktzahl. Vom Sparplan berechnete Käufe gelten nicht als
+Änderung.
+
 **Depot-Vergleich braucht ein Kaufdatum.** Der Vergleich gegen den Welt-Index
 erscheint nur, wenn bei allen Positionen ein „gehalten seit" eingetragen ist.
 Ohne dieses Datum ist der Haltezeitraum unbekannt – die eigene Rendite liefe
