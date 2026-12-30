@@ -1,103 +1,103 @@
 {
   "stand": "2026-12-29",
-  "erzeugt": "2026-12-29T14:55:49.213Z",
+  "erzeugt": "2026-12-30T14:10:55.065Z",
   "grundmenge": 108,
   "woche_tage": 5,
   "tag": [
     {
-      "sym": "GPT.AX",
-      "name": "The GPT Group",
-      "kurs": 5.04,
-      "cur": "AUD",
-      "wert": 1.82,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "FTNT",
-      "name": "Fortinet, Inc.",
-      "kurs": 206.26,
+      "sym": "CAMT",
+      "name": "Camtek Ltd.",
+      "kurs": 79.58,
       "cur": "USD",
-      "wert": 1.71,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "HEIO.AS",
-      "name": "Heineken Holding N.V.",
-      "kurs": 77.75,
-      "cur": "EUR",
-      "wert": -1.71,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "EGLN.L",
-      "name": "iShares Physical Gold ETC",
-      "kurs": 64.92,
-      "cur": "EUR",
-      "wert": -1.62,
+      "wert": -3.13,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "BIP-PA",
       "name": "Brookfield Infrastructure Partners Inc",
-      "kurs": 14.35,
+      "kurs": 14.76,
       "cur": "USD",
-      "wert": -1.51,
-      "stichtag": "2026-12-28"
-    },
-    {
-      "sym": "CE.MI",
-      "name": "Credito Emiliano S.p.A.",
-      "kurs": 21.52,
-      "cur": "EUR",
-      "wert": 1.51,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "CAMT",
-      "name": "Camtek Ltd.",
-      "kurs": 80.94,
-      "cur": "USD",
-      "wert": -1.47,
+      "wert": 2.86,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "HAFN",
       "name": "Hafnia Limited",
-      "kurs": 9.03,
+      "kurs": 9.14,
       "cur": "USD",
-      "wert": 1.36,
+      "wert": 2.58,
+      "stichtag": "2026-12-29"
+    },
+    {
+      "sym": "FTNT",
+      "name": "Fortinet, Inc.",
+      "kurs": 208.01,
+      "cur": "USD",
+      "wert": 2.57,
+      "stichtag": "2026-12-29"
+    },
+    {
+      "sym": "GPT.AX",
+      "name": "The GPT Group",
+      "kurs": 4.92,
+      "cur": "AUD",
+      "wert": -2.38,
+      "stichtag": "2026-12-30"
+    },
+    {
+      "sym": "GDS",
+      "name": "GDS Holdings Limited",
+      "kurs": 13.1,
+      "cur": "USD",
+      "wert": -2.31,
+      "stichtag": "2026-12-29"
+    },
+    {
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 115.26,
+      "cur": "USD",
+      "wert": -2.08,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "CSCO",
       "name": "Cisco Systems, Inc.",
-      "kurs": 133.97,
+      "kurs": 134.95,
       "cur": "USD",
-      "wert": 1.34,
+      "wert": 2.08,
       "stichtag": "2026-12-29"
     },
     {
-      "sym": "OR.PA",
-      "name": "L'Oréal S.A.",
-      "kurs": 451.2,
-      "cur": "EUR",
-      "wert": -1.14,
+      "sym": "7203.T",
+      "name": "Toyota Motor Corporation",
+      "kurs": 3627,
+      "cur": "JPY",
+      "wert": 2.05,
+      "stichtag": "2026-12-30"
+    },
+    {
+      "sym": "1199.HK",
+      "name": "COSCO SHIPPING Ports Limited",
+      "kurs": 7.39,
+      "cur": "HKD",
+      "wert": 1.93,
+      "stichtag": "2026-12-30"
+    },
+    {
+      "sym": "BABA",
+      "name": "Alibaba Group Holding Limited",
+      "kurs": 81.68,
+      "cur": "USD",
+      "wert": -1.9,
       "stichtag": "2026-12-29"
     },
     {
-      "sym": "XOM",
-      "name": "ExxonMobil Holdings Corporation",
-      "kurs": 163.07,
+      "sym": "DNTH",
+      "name": "Dianthus Therapeutics, Inc.",
+      "kurs": 97.51,
       "cur": "USD",
-      "wert": 1.03,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "CVX",
-      "name": "Chevron Corporation",
-      "kurs": 215.34,
-      "cur": "USD",
-      "wert": 1,
+      "wert": -1.82,
       "stichtag": "2026-12-29"
     }
   ],
@@ -105,98 +105,98 @@
     {
       "sym": "CAMT",
       "name": "Camtek Ltd.",
-      "kurs": 80.94,
+      "kurs": 79.58,
       "cur": "USD",
-      "wert": -9.6,
+      "wert": -11.12,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "1199.HK",
       "name": "COSCO SHIPPING Ports Limited",
-      "kurs": 7.25,
+      "kurs": 7.39,
       "cur": "HKD",
-      "wert": 9.52,
-      "stichtag": "2026-12-29"
+      "wert": 9.81,
+      "stichtag": "2026-12-30"
     },
     {
-      "sym": "CE.MI",
-      "name": "Credito Emiliano S.p.A.",
-      "kurs": 21.52,
-      "cur": "EUR",
-      "wert": 7.82,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "6666.HK",
-      "name": "Evergrande Property Services Group Limited",
-      "kurs": 0.95,
-      "cur": "HKD",
-      "wert": -7.77,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "MBG.DE",
-      "name": "Mercedes-Benz Group AG",
-      "kurs": 39.56,
-      "cur": "EUR",
-      "wert": 7.3,
-      "stichtag": "2026-12-29"
-    },
-    {
-      "sym": "BMW.DE",
-      "name": "Bayerische Motoren Werke Aktiengesellschaft",
-      "kurs": 62.36,
-      "cur": "EUR",
-      "wert": 6.53,
+      "sym": "GDS",
+      "name": "GDS Holdings Limited",
+      "kurs": 13.1,
+      "cur": "USD",
+      "wert": -7.03,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "HAFN",
       "name": "Hafnia Limited",
-      "kurs": 9.03,
+      "kurs": 9.14,
       "cur": "USD",
-      "wert": 5.76,
+      "wert": 7.03,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "FTNT",
       "name": "Fortinet, Inc.",
-      "kurs": 206.26,
+      "kurs": 208.01,
       "cur": "USD",
-      "wert": 5.7,
+      "wert": 6.6,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "ASX",
       "name": "ASE Technology Holding Co., Ltd.",
-      "kurs": 31.13,
+      "kurs": 30.85,
       "cur": "USD",
-      "wert": -5.64,
+      "wert": -6.49,
       "stichtag": "2026-12-29"
     },
     {
-      "sym": "SHEL.L",
-      "name": "Shell plc",
-      "kurs": 3870.5,
-      "cur": "GBp",
-      "wert": 5.61,
+      "sym": "CE.MI",
+      "name": "Credito Emiliano S.p.A.",
+      "kurs": 21.58,
+      "cur": "EUR",
+      "wert": 6.2,
+      "stichtag": "2026-12-30"
+    },
+    {
+      "sym": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "kurs": 476.95,
+      "cur": "USD",
+      "wert": -5.54,
       "stichtag": "2026-12-29"
     },
     {
       "sym": "CVX",
       "name": "Chevron Corporation",
-      "kurs": 215.34,
+      "kurs": 215.13,
       "cur": "USD",
-      "wert": 5.41,
+      "wert": 5.31,
       "stichtag": "2026-12-29"
     },
     {
-      "sym": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "kurs": 479.57,
+      "sym": "MBG.DE",
+      "name": "Mercedes-Benz Group AG",
+      "kurs": 39.9,
+      "cur": "EUR",
+      "wert": 4.89,
+      "stichtag": "2026-12-30"
+    },
+    {
+      "sym": "ORCL",
+      "name": "Oracle Corporation",
+      "kurs": 115.26,
       "cur": "USD",
-      "wert": -5.02,
+      "wert": -4.73,
       "stichtag": "2026-12-29"
+    },
+    {
+      "sym": "BMW.DE",
+      "name": "Bayerische Motoren Werke Aktiengesellschaft",
+      "kurs": 62.74,
+      "cur": "EUR",
+      "wert": 4.57,
+      "stichtag": "2026-12-30"
     }
   ]
 }
