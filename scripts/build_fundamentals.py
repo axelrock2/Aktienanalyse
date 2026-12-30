@@ -597,6 +597,13 @@ def cape_block(sec, cpi, weitere=None):
     }
 
 
+def umsatz_tags(facts, waehrung):
+    """Die Umsatz-Tags dieses Unternehmens ohne solche, die nur einen Teil melden."""
+    gewinne = [series_vals(facts, TAGS[k], waehrung) for k in ("grossProfit", "netIncome")]
+    return [t for t in TAGS["revenue"]
+            if not dcf_core.ist_teilumsatz(series_vals(facts, [t], waehrung), *gewinne)]
+
+
 def from_sec(cik):
     facts = http_json(FACTS.format(cik=cik))
     if not facts:
@@ -620,7 +627,8 @@ def from_sec(cik):
     if bilanz:
         out["stichtag"] = bilanz[1]
     veraltet = []
-    for key, tags in TAGS.items():
+    kennzahlen = {**TAGS, "revenue": umsatz_tags(facts, waehrung)}
+    for key, tags in kennzahlen.items():
         # Anteile werden in Stueck gemeldet, nicht in Waehrung
         einheit = "shares" if key == "sharesOutstanding" else waehrung
         fund = latest_val(facts, tags, unit_hint=einheit, mit_stichtag=True)
@@ -659,7 +667,7 @@ def from_sec(cik):
     JAHRE_KURZ, JAHRE_LANG = 6, 12
     out["_series"] = {
         "netIncome": series_vals(facts, TAGS["netIncome"], waehrung, JAHRE_LANG),
-        "revenue": series_vals(facts, TAGS["revenue"], waehrung, JAHRE_KURZ),
+        "revenue": series_vals(facts, kennzahlen["revenue"], waehrung, JAHRE_KURZ),
         "cashFlowOps": series_vals(facts, TAGS["cashFlowOps"], waehrung, JAHRE_KURZ),
         "capex": series_vals(facts, TAGS["capex"], waehrung, JAHRE_KURZ),
         "verguetung": series_vals(facts, TAGS["verguetung"], waehrung, JAHRE_KURZ),
@@ -682,7 +690,7 @@ def from_sec(cik):
                                  key=lambda r: (max(r, default=""), len(r))),
     }
     # Bilanzjahr mitschreiben, damit im Dossier sichtbar ist, wie alt die Zahlen sind
-    jahre = [j for j in (out["_series"].get("revenue") or {})]
+    jahre = list(out["_series"].get("revenue") or out["_series"].get("totalAssets") or {})
     if jahre:
         out["geschaeftsjahr"] = max(jahre)
 

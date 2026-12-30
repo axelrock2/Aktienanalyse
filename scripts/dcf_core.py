@@ -273,6 +273,22 @@ def matrix(fcf0, wacc_mitte, terminal_mitte, g1, g2,
     }
 
 
+def ist_teilumsatz(umsatz, *gewinne):
+    """Ist diese Umsatzreihe nur ein Teilbetrag?
+
+    Autohome meldet unter "Revenues" den Umsatz mit nahestehenden Firmen (0,3
+    Milliarden), der ganze (6,5) steht unter einem anderen Namen. Ein Umsatz, der
+    in den meisten Jahren kleiner ist als Rohgewinn oder Gewinn, kann nicht der
+    ganze sein. Den groessten Wert zu nehmen waere falsch: Bei Mastercard ist das
+    der Umsatz vor Rabatten. Reihen sind {Jahr: Wert}.
+    """
+    for g in gewinne:
+        jahre = [j for j in umsatz if g.get(j) is not None and umsatz[j] > 0]
+        if len(jahre) >= 2 and 2 * sum(g[j] > umsatz[j] for j in jahre) > len(jahre):
+            return True
+    return False
+
+
 def _selbsttest():
     """Prueft die Rechnung gegen von Hand nachvollziehbare Werte."""
     fehler = 0
@@ -369,6 +385,17 @@ def _selbsttest():
     elif not all(mitte[i] > mitte[i + 1] for i in range(6)):
         print("  FEHLER: Matrix faellt nicht monoton mit steigendem WACC")
         fehler += 1
+
+    # Teilumsatz: Autohome und eine Bank fallen auf, Mastercard und ein
+    # einzelnes Jahr mit Sondergewinn nicht
+    for soll, umsatz, *gewinne in (
+            (True, {"2024": 306, "2025": 326}, {"2024": 5556, "2025": 4668}, {"2024": 1600, "2025": 1443}),
+            (True, {"2024": 65, "2025": 66, "2026": 81}, {}, {"2024": 450, "2025": 433, "2026": 490}),
+            (False, {"2020": 15301, "2021": 18884}, {}, {"2020": 6411, "2021": 8687}),
+            (False, {"2023": 100, "2024": 100, "2025": 100}, {}, {"2023": 9, "2024": 140, "2025": 8})):
+        if ist_teilumsatz(umsatz, *gewinne) != soll:
+            print("  FEHLER: Teilumsatz falsch erkannt: %s" % umsatz)
+            fehler += 1
 
     print("Selbsttest bestanden." if not fehler else "%d Fehler." % fehler)
     return fehler == 0

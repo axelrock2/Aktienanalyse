@@ -190,7 +190,9 @@ function rundum(ein) {
 
     dazu("Qualität", "Eigenkapitalrendite", f.roe, v => pz(v, 1), rdUrteil("roe", f.roe), "Gewinn je Euro Eigenkapital. Stark ab 15 %, schwach unter 5 %.");
     const mg = i => w("operatingIncome", i) != null && w("revenue", i) > 0 ? w("operatingIncome", i) / w("revenue", i) : null;
-    const dm = !fin && mg(0) != null && mg(2) != null ? mg(0) - mg(2) : null;
+    /* Bei kaum Umsatz ist die Marge keine Groesse mehr: Compagnie du Cambodge kam
+       auf -8712 Prozentpunkte. Ueber 100 % vom Umsatz gibt es deshalb keinen Trend. */
+    const dm = !fin && mg(0) != null && mg(2) != null && Math.abs(mg(0)) <= 1 && Math.abs(mg(2)) <= 1 ? mg(0) - mg(2) : null;
     dazu("Qualität", "Margentrend", dm, v => (v > 0 ? "+" : "") + zz(v * 100) + " Pp", rdUrteil("marge", dm), "Veränderung der operativen Marge über zwei Jahre.");
     const fs = sc.piotroskiMax ? sc.piotroski / sc.piotroskiMax : null;
     dazu("Qualität", "Piotroski", fs, () => `${sc.piotroski} von ${sc.piotroskiMax}`, rdUrteil("fscore", fs), "Neun Ja-Nein-Fragen an die Bilanz: Wird das Unternehmen gesünder?");
