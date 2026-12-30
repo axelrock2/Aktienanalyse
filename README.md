@@ -511,6 +511,11 @@ einer gemeinsamen Nulllinie, dem Kurs zu Beginn des Zeitraums. Die Schlagzeile
 wird aus denselben Zahlen gebildet und geht mit, wenn man in die Vergangenheit
 fährt. Kein zusätzlicher Kursabruf: Es sind die Kurse der Karten.
 
+**Ladeanzeige.** `fortschritt.js` zählt erledigte Abrufe, bei den großen Dateien
+die empfangenen Daten. Innerhalb eines laufenden Abrufs wächst die Zahl nach der
+üblichen Dauer, aber höchstens um 80 % dieses einen Schritts: Hängt ein Abruf,
+bleibt auch die Zahl stehen. Bei Sprachmodellen steht „etwa“ davor.
+
 **Trefferbilanz.** Unter dem Chancenraum steht, was aus seinen Plänen geworden
 ist. `scripts/build_bilanz.js` läuft werktags über `.github/workflows/bilanz.yml`:
 

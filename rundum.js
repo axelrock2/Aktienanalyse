@@ -274,30 +274,32 @@ async function rdBilanzEintrag(item, chart) {
   return b ? rdEintrag(b, chart.c[chart.c.length - 1], w, await rdFx(b.waehrung, w)) : null;
 }
 
-const rdFertig = new Map();
+const rdFertig = new Map(), rdStaende = new Map();
 function rundumFuer(item) {
   if (!rdFertig.has(item.s)) {
-    const p = rdLade(item);
+    const st = stand(7), p = rdLade(item, st);
+    rdStaende.set(item.s, st);
     rdFertig.set(item.s, p);
     p.catch(() => rdFertig.delete(item.s));
   }
   return rdFertig.get(item.s);
 }
-async function rdLade(item) {
-  const lang = await loadChart(item.s, "5y");
+async function rdLade(item, st = stand(7)) {
+  const lang = await st.folge(loadChart(item.s, "5y"));
   const typ = lang.meta.instrumentType || "EQUITY", w = lang.meta.currency;
   const kurs = lang.c[lang.c.length - 1];
   const [bench, rf, lokal] = await Promise.all([
-    typ === "EQUITY" ? cpBenchmark(item.s, w)
-      : loadChart("ACWI", "5y").then(x => inWaehrung(x, w, "5y")).then(reihe => ({ reihe, name: "MSCI ACWI (Welt)" })).catch(() => ({ reihe: null, name: "–" })),
-    cpRfFuer(w), typ === "EQUITY" ? Fundamentals.marktKennzahlen(item.s, w).catch(() => null) : null]);
+    st.folge(typ === "EQUITY" ? cpBenchmark(item.s, w)
+      : loadChart("ACWI", "5y").then(x => inWaehrung(x, w, "5y")).then(reihe => ({ reihe, name: "MSCI ACWI (Welt)" })).catch(() => ({ reihe: null, name: "–" }))),
+    st.folge(cpRfFuer(w)), st.folge(typ === "EQUITY" ? Fundamentals.marktKennzahlen(item.s, w).catch(() => null) : null)]);
   let eintrag = null, rfBilanz = null, fund = lokal;
   if (typ === "EQUITY") {
-    eintrag = await rdBilanzEintrag(item, lang);
+    eintrag = await st.folge(rdBilanzEintrag(item, lang));
     /* Nicht ueber loadFundamentals: das holte die Kurse ein zweites Mal, und die
        freie Quelle laesst nur wenige Abrufe je Minute zu. */
     if (!fund) { const b = await ladeBilanz(item.s).catch(() => null); if (b) fund = rdKennzahlen(b, kurs, w, await rdFx(b.waehrung, w)); }
-    rfBilanz = await cpRfBilanz(eintrag);
+    st.weiter();
+    rfBilanz = await st.folge(cpRfBilanz(eintrag));
   }
   const erg = rundum({ lang, bench: bench.reihe, eintrag, fund, rf: rf.wert, rfBilanz, typ, kurz: rf.kurz });
   erg.index = bench.name;
@@ -350,7 +352,9 @@ async function rundumZeige(item) {
   const box = document.getElementById("rd-out");
   if (!box) return;
   try {
-    const e = await rundumFuer(item);
+    const p = rundumFuer(item);
+    zeigeStand(box, rdStaende.get(item.s), "Alle Methoden werden gerechnet");
+    const e = await p;
     if (currentItem !== item || !box.isConnected) return;
     box.className = ""; box.innerHTML = rundumHtml(e); rundumVerdrahte(box);
   } catch (err) {
@@ -378,15 +382,15 @@ function rundumTabelle(box, zeilen, laden = 4) {
   const offen = reihen.filter(r => !r.z.erg);
   const weiter = n => {
     offen.splice(0, n).forEach(r => {
-      const zelle = r.tr.querySelector(".rd-na"); zelle.innerHTML = `<span class="spin"></span> wird gerechnet …`;
+      const zelle = r.tr.querySelector(".rd-na"); zelle.textContent = "wartet …";
       Queue.push(async () => {
         if (!r.tr.isConnected) return;
-        try { const e = await rundumFuer(r.z); zelle.remove(); r.tr.insertAdjacentHTML("beforeend", inhalt(e)); }
+        try { const p = rundumFuer(r.z); textStand(zelle, rdStaende.get(r.z.s), "wird gerechnet …"); const e = await p; zelle.remove(); r.tr.insertAdjacentHTML("beforeend", inhalt(e)); }
         catch (err) {
           zelle.innerHTML = `Die freie Datenquelle bremst gerade. <button class="ch-btn">Erneut versuchen</button>`;
           zelle.querySelector("button").onclick = () => { offen.unshift(r); weiter(1); };
         }
-      });
+      }, "entdecken");
     });
     mehr.hidden = !offen.length;
     mehr.textContent = `Weitere ${Math.min(4, offen.length)} Titel rechnen`;

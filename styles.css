@@ -1051,3 +1051,15 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
 .bi-spanne::before{content:"";z-index:1;position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--faint)}
 .bi-spanne u{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--muted)}
 .bi-spanne i{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink)}
+
+/* ---------- Fortschritt: der Horizont fuellt sich ---------- */
+.lade{max-width:420px;padding:18px 0}
+.lade p{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 0 10px;font-size:14px;color:var(--muted)}
+.lade b{font:700 22px/1 var(--disp);font-stretch:110%;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lade i{display:block;height:3px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.lade u{display:block;height:100%;width:0;border-radius:3px;background:var(--ink);transition:width .35s ease-out}
+.ds-loading .lade,.dp-loading .lade{margin:0 auto;text-align:left}
+.p-lade{margin-top:26px}
+.bh-lade{position:absolute;left:0;right:0;top:50%;height:2px;background:var(--surface2)}
+.bh-lade i{display:block;height:100%;width:0;background:var(--ink);transition:width .35s ease-out}
+@media (prefers-reduced-motion:reduce){.lade u,.bh-lade i{transition:none}}

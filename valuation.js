@@ -764,12 +764,14 @@ function vxCollect(item, chart, fund, a, zins) {
 async function vxExport(item, chart, fund, a, btn) {
   const old = btn ? btn.textContent : "";
   try {
-    if (btn) { btn.disabled = true; btn.textContent = "Tabelle wird erstellt …"; }
-    const Lib = await vxLoadLib();
-    const zins = await cpRfFuer(chart && chart.meta && chart.meta.currency).catch(() => null);
+    const st = stand(4);
+    if (btn) { btn.disabled = true; textStand(btn, st, "Tabelle wird erstellt …"); }
+    const Lib = await st.folge(vxLoadLib());
+    const zins = await st.folge(cpRfFuer(chart && chart.meta && chart.meta.currency).catch(() => null));
     const data = vxCollect(item, chart, fund, a, zins && zins.wert);
     const wb = buildValuationWorkbook(Lib, data);
-    const buf = await wb.xlsx.writeBuffer();
+    st.weiter();
+    const buf = await st.folge(wb.xlsx.writeBuffer());
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

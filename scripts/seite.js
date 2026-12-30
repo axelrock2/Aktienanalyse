@@ -5,13 +5,16 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const WURZEL = path.join(__dirname, "..");
 const lies = f => fs.readFileSync(path.join(WURZEL, f), "utf8");
 
+/* In Stuecken wie aus dem Netz, damit auch der Ladeverlauf pruefbar ist. */
+const haeppchen = b => new ReadableStream({ start(c) { for (let i = 0; i < b.length; i += 65536) c.enqueue(new Uint8Array(b.subarray(i, i + 65536))); c.close(); } });
+
 exports.seite = (netz = false) => {
   const el = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => "" : el(), apply: () => el(), set: () => true });
   const speicher = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: () => null, length: 0 }; };
-  const ctx = { console, setTimeout, clearTimeout, setInterval: () => 0, AbortController, URL, Intl,
+  const ctx = { console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval, TextDecoder, AbortController, URL, Intl,
     localStorage: speicher(), sessionStorage: speicher(),
     fetch: async (u, o) => {
-      if (!/^https?:/.test(u)) return new Response(lies(String(u).split("?")[0]));
+      if (!/^https?:/.test(u)) return new Response(haeppchen(Buffer.from(lies(String(u).split("?")[0]))));
       if (!netz) throw new Error("kein Netz");
       return fetch(u, { ...o, headers: { "User-Agent": "Mozilla/5.0" } });
     },
@@ -19,14 +22,14 @@ exports.seite = (netz = false) => {
     navigator: {}, location: { hash: "", search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ["config.js", "deutsch.js", "app.js", "marken.js", "depot.js", "cockpit.js", "rundum.js", "bilanz.js", "buehne.js", "valuation.js", "nischen.js", "suche.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
+  for (const f of ["config.js", "fortschritt.js", "deutsch.js", "app.js", "marken.js", "depot.js", "cockpit.js", "rundum.js", "bilanz.js", "buehne.js", "valuation.js", "nischen.js", "suche.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
   if (netz) vm.runInContext(`fetchDurch = async (url, { alsText, validate } = {}) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
       const d = alsText ? await r.text() : await r.json();
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
   return vm.runInContext(`({ analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
-    bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
+    stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,
     schuldenBilanz, betaBlume, rsi14, dsBoll, vxCollect, buildValuationWorkbook, suchNorm, localSearch, dt, Marken, mkPruefe, mkZahl, cardZone, buildZoneBand, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
 };

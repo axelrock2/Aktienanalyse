@@ -1119,11 +1119,11 @@ async function cpBenchmark(symbol, waehrung) {
 
 /** Was das Dossier vom Cockpit braucht: Zins, Beta, Korrelation, und der Zins
     in der Waehrung der BILANZ fuer den DCF. */
-async function cpKurz(item, chart) {
+async function cpKurz(item, chart, st = stand(3)) {
   const w = (chart.meta && chart.meta.currency) || "";
   const [bench, rf, lang] = await Promise.all([
-    cpBenchmark(item.s, w), cpRfFuer(w),
-    loadChart(item.s, AK_CONFIG.benchmark.jahre).catch(() => chart)]);
+    st.folge(cpBenchmark(item.s, w)), st.folge(cpRfFuer(w)),
+    st.folge(loadChart(item.s, AK_CONFIG.benchmark.jahre).catch(() => chart))]);
   return {
     rf, name: bench.name,
     capm: cpCapm(lang, bench.reihe, rf.wert, rf.kurz), korr: cpRisiko(lang, bench.reihe).korr,
@@ -1170,7 +1170,7 @@ function cpScoreDazu(erg, roh, fund, gewichte) {
 function cpAbschnitt() {
   return `<div class="blk cp-blk" id="cp-blk">
     <h3>Analyse-Cockpit</h3>
-    <div id="cp-out" class="cp-laedt">wird gerechnet …</div>
+    <div id="cp-out" class="cp-laedt"></div>
   </div>`;
 }
 
@@ -1737,15 +1737,16 @@ async function cpVerdrahte(item, chart, fund) {
   if (!out) return;
   cpOffen = false; cpStand = null;
   try {
-    const waehrung = (chart.meta && chart.meta.currency) || "";
+    const waehrung = (chart.meta && chart.meta.currency) || "", st = stand(7);
+    zeigeStand(out, st, "Risiko und Faktoren werden gerechnet");
     const [bench, rf, faktoren, quer] = await Promise.all([
-      cpBenchmark(item.s, waehrung), cpRfFuer(waehrung), cpFaktoren(), cpQuer()]);
+      st.folge(cpBenchmark(item.s, waehrung)), st.folge(cpRfFuer(waehrung)), st.folge(cpFaktoren()), st.folge(cpQuer())]);
     /* Fuenf Jahre statt der zwei des Charts: Beta braucht 36 Monate, die
        Drei-Jahres-Volatilitaet 756 Handelstage. Scheitert der Abruf, wird mit
        der vorhandenen Reihe gerechnet - dann fehlen einzelne Werte, statt
        dass der ganze Abschnitt ausfaellt. */
     let lang = chart;
-    try { lang = await loadChart(item.s, AK_CONFIG.benchmark.jahre); } catch (e) {}
+    try { lang = await st.folge(loadChart(item.s, AK_CONFIG.benchmark.jahre)); } catch (e) {}
     /* Die Datei selbst anfordern, statt sich darauf zu verlassen, dass das
        Detailfenster sie schon geholt hat. Genau das stand hier vorher - und
        es stimmt nicht: loadFundamentals() kehrt bei einem Treffer im
@@ -1756,11 +1757,11 @@ async function cpVerdrahte(item, chart, fund) {
     let roh = null;
     try {
       if (typeof Fundamentals === "object") {
-        await Fundamentals.load();
+        await st.folge(Fundamentals.load());
         roh = Fundamentals.get(item.s);
       }
     } catch (err) { /* ohne Datei einfach kein CAPE und kein Profil */ }
-    const inDollar = await inWaehrung(lang, "USD", AK_CONFIG.benchmark.jahre).catch(() => lang);
+    const inDollar = await st.folge(inWaehrung(lang, "USD", AK_CONFIG.benchmark.jahre).catch(() => lang));
     const erg = cpRechne(lang, bench.reihe, rf.wert, roh, fund, faktoren, item.s, quer, inDollar, rf.kurz);
     cpScoreDazu(erg, roh, fund, cpGewichte());
     cpStand = { erg, bench, rf, lang, item, roh, fund };
