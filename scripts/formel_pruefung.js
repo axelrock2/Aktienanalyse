@@ -276,6 +276,11 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("woechentliche Aufnahmen: jede vierte zaehlt, unter acht kein Urteil", wert(28).urteil === "zu frueh" && wert(28).frei === 7 && wert(29).frei === 8);
     const g = (u, o, n = 9) => M.biBefund({ bereich: [u, o], wochen: n }, 8).art;
     pruef("Befund erst, wenn der Bereich die Null nicht enthaelt", g(-0.1, 0.2) === "neutral" && g(0.1, 0.2) === "fuer" && g(-0.2, -0.1) === "gegen" && g(0.1, 0.2, 3) === "neutral");
+    const zl = f => Array.from({ length: 40 }, (_, i) => ({ punkte: i % 2 ? 90 : 60, w: i >> 2, r: (i % 2 ? f : 0) + (i % 4 < 2 ? 0.3 : -0.3), vr: 0 }));
+    const u0 = B.punkteUnterschied(zl(0)), u1 = B.punkteUnterschied(zl(1));
+    pruef("Punktzahl: Unterschied hoch minus niedrig", nah(u0.wert, 0) && nah(u1.wert, 1) && u1.bereich[0] > 0 && B.punkteUnterschied(zl(0).filter(z => z.punkte > 80)) === null);
+    const satz = (a, o, w = 9) => (M.biPunkteSatz({ regeln: { minWochen: 8 }, chancen: { punkte: { wert: (a + o) / 2, bereich: [a, o], wochen: w } } }).match(/rd-(\w+)/) || [])[1];
+    pruef("Satz im Chancenraum folgt dem Bereich, ohne Daten bleibt er weg", satz(0.1, 0.3) === "fuer" && satz(-0.3, -0.1) === "gegen" && satz(-0.1, 0.3) === "neutral" && satz(0.1, 0.3, 4) === "neutral" && M.biPunkteSatz(null) === "");
     const fs = require("fs"), ord = require("path").join(__dirname, "..", "data"), li = f => JSON.parse(fs.readFileSync(ord + "/" + f, "utf8"));
     const P = li("protokoll/plaene.json");
     pruef(`Protokoll: ${P.length} Plaene, jeder einmalig, Stop < Zone < Ziel`, new Set(P.map(p => p.s + p.am)).size === P.length && P.every(p => p.stop < p.ein && p.ein < p.ziel));
