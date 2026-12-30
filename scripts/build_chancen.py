@@ -20,6 +20,7 @@ Aufruf:
 import datetime
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -37,23 +38,25 @@ AUFBEWAHRUNG_TAGE = 30
 # Wie viele Titel hoechstens in die Datei kommen - deckelt sie nach oben.
 MAX_TITEL = 60
 
-# BEWUSST OHNE User-Agent: Der Textleser antwortet mit 403, sobald sich die
-# Anfrage als Browser ausgibt, und mit 200, wenn sie es laesst. Nachgemessen -
-# derselbe Aufruf, einziger Unterschied ist die Kennung.
-KOPF = {"x-respond-with": "text"}
-# Yahoo sperrt Rechenzentrums-Adressen zeitweise mit 429; ueber den Textleser
-# kommen die Kurse zuverlaessig an - derselbe Weg, den auch die Seite im
-# Browser nutzt.
-QUELLE = ("https://r.jina.ai/https://query1.finance.yahoo.com"
-          "/v8/finance/chart/{sym}?range=2y&interval=1d")
+# Zuerst direkt, dann ueber den Textleser. Bis zum 30.12.2026 lief alles ueber den
+# Textleser; an dem Tag lieferte er nichts, und die Liste war leer.
+# Beim Textleser BEWUSST OHNE User-Agent: Er antwortet mit 403, sobald sich die
+# Anfrage als Browser ausgibt, und mit 200, wenn sie es laesst.
+YAHOO = ("https://query1.finance.yahoo.com"
+         "/v8/finance/chart/{sym}?range=2y&interval=1d")
+WEGE = [(YAHOO, {"User-Agent": "Mozilla/5.0"}),
+        ("https://r.jina.ai/" + YAHOO, {"x-respond-with": "text"})]
+# Unter diesem Anteil gelieferter Kurse bleibt die alte Datei stehen.
+MINDESTANTEIL = 0.7
 
 
 def hole_kurse(symbol, versuche=3):
     """Tageskurse als (schluss, hoch, tief). None, wenn nichts zu holen ist."""
-    url = QUELLE.format(sym=urllib.parse.quote(symbol, safe=""))
     for i in range(versuche):
+        quelle, kopf = WEGE[i % len(WEGE)]
         try:
-            req = urllib.request.Request(url, headers=KOPF)
+            req = urllib.request.Request(
+                quelle.format(sym=urllib.parse.quote(symbol, safe="")), headers=kopf)
             with urllib.request.urlopen(req, timeout=45) as r:
                 roh = r.read().decode("utf-8", "replace")
             start = roh.find("{")
@@ -161,12 +164,13 @@ def main():
     stamm = lade_stammdaten()
     print("%d Titel im Korb (%d Stammdatensaetze)" % (len(symbole), len(stamm)))
 
-    treffer = []
+    treffer, geliefert = [], 0
     for i, sym in enumerate(symbole, 1):
         daten = hole_kurse(sym)
         if not daten:
             print("  [%d/%d] %-10s -" % (i, len(symbole), sym))
             continue
+        geliefert += 1
         schluss, hoch, tief, waehrung = daten
         z = chancen_core.zonen(schluss, hoch, tief)
         b = chancen_core.bewerte(z) if z else None
@@ -204,7 +208,11 @@ def main():
                   % (i, len(symbole), sym, b["punkte"], b["lage"],
                      b["naehe_prozent"], b["chance_prozent"],
                      b["risiko_prozent"], z["crv"]))
-        time.sleep(0.8)          # hoeflich gegenueber dem Textleser bleiben
+        time.sleep(0.3)          # hoeflich gegenueber der Quelle bleiben
+
+    if geliefert < MINDESTANTEIL * len(symbole):
+        sys.exit("Nur %d von %d Kursreihen geliefert - die alte Datei bleibt stehen."
+                 % (geliefert, len(symbole)))
 
     treffer.sort(key=lambda x: -x["punkte"])
     treffer = treffer[:MAX_TITEL]
