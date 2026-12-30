@@ -181,8 +181,9 @@ const AK_CONFIG = {
 
   /* ---------- Gesamt-Score ----------
      Bewusst abschaltbar und bewusst mit sichtbaren Gewichten. Die Zahlen hier
-     sind eine ENTSCHEIDUNG, keine Messung - niemand hat gemessen, dass
-     Momentum ein Viertel wiegen sollte. Wer sie aendert, aendert das
+     sind eine ENTSCHEIDUNG. Geprueft mit scripts/gewicht_befund.py (30.12.2026):
+     Vier andere Gewichtungen, bestimmt aus frueheren Jahren, schlugen sie
+     danach nicht verlaesslich - deshalb blieben sie. Wer sie aendert, aendert das
      Ergebnis, und genau das soll sichtbar sein. */
   score: {
     /** Standardgewichte der Bausteine. Fehlt ein Baustein, wird ueber die

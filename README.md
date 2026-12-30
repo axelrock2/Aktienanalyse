@@ -386,6 +386,31 @@ anzuwenden wäre ein Blick in die eigenen Karten. Der Korb ist heute
 zusammengestellt, verschwundene Titel fehlen darin (Überlebensverzerrung). Und
 Gebühren sind nicht abgezogen.
 
+**Sind die Gewichte richtig?** `scripts/gewicht_befund.py` prüft sie an US-Daten
+seit 1972, samt verschwundener Firmen. Je Baustein steht eine Studienreihe, gutes
+minus schlechtes Fünftel, hier ab 2000 in % pro Monat:
+
+| Baustein | Gewicht | Spanne (t) | um das Marktrisiko bereinigt (t) |
+|---|---|---|---|
+| Momentum | 25 % | 0,16 (0,4) | 0,56 (1,5) |
+| Ruhe | 15 % | 0,22 (0,5) | 0,90 (2,6) |
+| Bilanzqualität | 25 % | 0,56 (1,1) | 0,83 (1,7) |
+| Bewertung | 20 % | 0,19 (0,8) | 0,10 (0,4) |
+| Profitabilität | 15 % | 0,57 (2,7) | 0,61 (2,9) |
+| **Mischung** | | **0,33 (1,5)** | **0,59 (2,9)** |
+
+Vier andere Gewichtungen wurden nur aus früheren Jahren bestimmt und danach
+geprüft, mit sieben Trennjahren von 1985 bis 2015. Die Regel stand vorher fest:
+Geändert wird nur, was die heutigen Gewichte gesichert schlägt. „Gleiches Risiko
+je Baustein" und „rechnerisch optimal" lagen jedes Mal vorn, die strengere
+Schwelle für mehrere Versuche nahm aber nur die erste, und nur ab 2015. Die Gewichte blieben deshalb. Die Tabelle
+selbst als Vorlage zu nehmen wäre ein Fehler: Vor 2000 lag Momentum weit vorn
+und Profitabilität hinten, danach umgekehrt. Ab 2010 allein ist auch der bereinigte
+Wert der Mischung (0,36; t = 1,6) nicht mehr gesichert.
+
+Grenzen: Die Mischung nähert den Score nur an, die Reihe zur Bilanzqualität
+umfasst nur günstig bewertete Aktien, Kosten fehlen, und es sind nur US-Titel.
+
 Beim Schreiben des Rückrechners lief der erste Durchgang ins Leere („zu wenige
 Stichtage"): Yahoo meldet je Börse die Eröffnungszeit in UTC — Hongkong 01:30,
 New York 14:30. Rohe Zeitstempel treffen sich über Börsen hinweg deshalb nie.
