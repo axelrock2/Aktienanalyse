@@ -93,7 +93,7 @@ const schlaf = ms => new Promise(r => setTimeout(r, ms));
 
 /** Rendite ueber [monate] Monate ohne die letzten [aus] Monate, in Prozent.
     Der letzte Monat bleibt aussen vor: kurzfristig wirkt ein Umkehreffekt,
-    der das Signal sonst verwaessert (Jegadeesh & Titman 1993). */
+    der das Signal sonst verwaessert (Jegadeesh 1990). */
 function fenster(c, monate, aus) {
   const ende = c.length - 1 - aus * MONAT;
   const start = ende - (monate - aus) * MONAT;

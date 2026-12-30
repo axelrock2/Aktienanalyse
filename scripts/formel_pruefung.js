@@ -41,6 +41,13 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const mitSic = (sic, extra) => M.computeScores({ sec: { ...bilanz, sic, ...extra }, markt: { marketCap: 1500, kursWaehrung: "USD" } });
   pruef("Industrie: Z = 1,2·0,2 + 1,4·0,3 + 3,3·0,1 + 0,6·3 + 0,9 = 3,69", nah(mitSic("3711").altmanZ, 3.69, 1e-6));
   pruef("Dienstleister: Z″ = 6,56·0,2 + 3,26·0,3 + 6,72·0,1 + 1,05·1 = 4,012", nah(mitSic("7372").altmanZ, 4.012, 1e-6));
+  /* Altman (2000), Tabelle 1: Gruppenmittel der Stichprobe von 1968. Er nennt als
+     mittleres Z −0,29 und +5,02; aus den gerundeten Mitteln folgt −0,26 und 4,89. */
+  const altman = x => M.computeScores({ fx: 1, markt: { marketCap: x[3] * 100, kursWaehrung: "USD" }, sec: { waehrung: "USD", sic: "3500",
+    totalAssets: 100, totalLiabilities: 100, currentAssets: 100, currentLiabilities: 100 - x[0] * 100, retainedEarnings: x[1] * 100, ebit: x[2] * 100, revenue: x[4] * 100 } });
+  const pleite = altman([-0.061, -0.626, -0.318, 0.401, 1.5]), gesund = altman([0.414, 0.355, 0.154, 2.477, 1.9]);
+  pruef("Altmans eigene Stichprobe: insolvente Firmen kritisch, gesunde sicher",
+    nah(pleite.altmanZ, -0.2584, 1e-3) && pleite.altmanZone === "kritisch" && nah(gesund.altmanZ, 4.888, 1e-3) && gesund.altmanZone === "sicher");
   pruef("Bank: kein Z", mitSic("6021").altmanZ == null);
   pruef("fehlt ein Glied, gibt es keinen Wert", mitSic("7372", { retainedEarnings: undefined }).altmanZ == null);
 

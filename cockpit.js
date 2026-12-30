@@ -379,8 +379,9 @@ function cpZinsIm(kurz, monat, sonst) {
 
 /**
  * Rendite ueber [monate] Monate, ohne die letzten [aus] Monate.
- * Das Auslassen ist nicht Geschmack, sondern Teil des Befunds: Auf
- * Monatssicht wirkt ein Umkehreffekt, der das Signal sonst verwaessert.
+ * Auf Monatssicht wirkt ein Umkehreffekt (Jegadeesh 1990), der das Signal sonst
+ * verwaessert. Jegadeesh & Titman (1993) selbst liessen nur eine WOCHE aus; der
+ * ganze Monat ist die spaetere Uebereinkunft (u. a. Carhart 1997).
  */
 function cpFensterLage(n, monate, aus, d = AK_CONFIG.momentum.handelstageMonat) {
   const ende = n - 1 - Math.round(aus * d);
@@ -453,9 +454,9 @@ function cpVerhalten(chart) {
       art: "anker", titel: "Nahe am 52-Wochen-Hoch",
       wert: abstand,
       text: "Das 52-Wochen-Hoch wirkt als Anker: Viele zögern, darüber zu kaufen. "
-          + "George & Hwang (2004) finden, dass neue Hochs deshalb verzögert eingepreist werden – "
-          + "weder ein Kauf- noch ein Verkaufsgrund, aber eine Stelle, an der Kursbewegungen "
-          + "häufiger aus Psychologie als aus Zahlen entstehen.",
+          + "George & Hwang (2004) finden, dass gute Nachrichten dort verzögert eingepreist werden und "
+          + "Aktien nahe am Hoch in den Monaten danach im Durchschnitt besser liefen. "
+          + "Ein Durchschnitt über viele Aktien, keine Aussage über diesen Titel.",
     });
   }
 
@@ -471,9 +472,10 @@ function cpVerhalten(chart) {
       wert: schiefe,
       text: `Die Renditeverteilung ist rechtsschief (${schiefe.toFixed(2).replace(".", ",")}) `
           + `bei ${(vola * 100).toFixed(0)} % Schwankung: viele kleine Verluste, selten ein großer `
-          + "Sprung. Genau dieses Profil wird im Durchschnitt überbewertet, weil kleine "
-          + "Wahrscheinlichkeiten übergewichtet werden – und rentiert danach schwächer "
-          + "(Bali, Cakici & Whitelaw 2011). Ein Durchschnitt über viele Aktien, keine Aussage "
+          + "Sprung. Solche Titel gelten als im Durchschnitt überbewertet, weil kleine "
+          + "Wahrscheinlichkeiten übergewichtet werden. Gemessen haben das Bali, Cakici & Whitelaw (2011), "
+          + "allerdings am größten Tagesgewinn des Vormonats: Solche Aktien rentierten danach schwächer. "
+          + "Die Schiefe hier ist ein verwandtes Maß, nicht dasselbe. Ein Durchschnitt über viele Aktien, keine Aussage "
           + "über diesen Titel.",
     });
   }
@@ -632,14 +634,15 @@ function cpPortfolio(positionen, charts) {
 }
 
 /* =====================================================================
-   Modul 7 - Zyklusbereinigtes KGV (Shiller 1981, Campbell/Shiller)
+   Modul 7 - Zyklusbereinigtes KGV (Campbell & Shiller 1988)
    ===================================================================== */
 
 /**
  * CAPE = Marktwert / Zehnjahresmittel des inflationsbereinigten Gewinns.
  *
- * Shillers Befund: Kurse schwanken weit staerker, als die spaeteren Gewinne
- * rechtfertigen. Ein KGV auf dem letzten Jahresgewinn misst deshalb vor allem,
+ * Shiller (1981) zeigte, dass Kurse weit staerker schwanken, als die spaeteren
+ * DIVIDENDEN rechtfertigen. Den langen Gewinnschnitt als Massstab fuehrten
+ * Campbell & Shiller (1988) ein. Ein KGV auf dem letzten Jahresgewinn misst deshalb vor allem,
  * wo im Konjunkturzyklus dieser Gewinn stand - am Zyklushoch sieht alles
  * guenstig aus, am Tief alles teuer. Der Zehnjahresschnitt nimmt das heraus.
  *
@@ -882,8 +885,8 @@ function cpQuerRang(symbol, quer) {
  *
  * Wichtig fuer die Lesart: Ein hoher Wert-Rang heisst "guenstig bewertet
  * gemessen am Buchwert", nicht "guenstig". Und die Praemien sind Durchschnitte
- * ueber viele Aktien und lange Zeitraeume - die Wertpraemie war von etwa 2007
- * bis 2020 schwach.
+ * ueber viele Aktien und lange Zeitraeume - die Wertpraemie war von 2007
+ * bis 2020 negativ.
  */
 function cpProfil(symbol, alle) {
   if (!alle) return null;
@@ -1186,7 +1189,7 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpKorr: ["Korrelation zur Benchmark",
       "Wie gleichförmig sich Titel und Index bewegen, auf Monatsbasis. 1 heißt im Gleichschritt, 0 heißt unabhängig, −1 heißt gegenläufig.\n\nDas ist Markowitz' eigentlicher Punkt: Nicht die Schwankung eines Titels entscheidet über das Portfoliorisiko, sondern sein Zusammenspiel mit dem Rest. Zwei schwankungsreiche Titel mit niedriger Korrelation ergeben zusammen ein ruhigeres Depot.\n\nVorsicht: In Krisen steigen Korrelationen – genau dann, wenn man die Streuung bräuchte."],
     cpBeta: ["Beta",
-      "Wie stark der Titel auf Marktbewegungen reagiert. β = Cov(Ri, Rm) / Var(Rm), die Steigung der Regression gegen den Index.\n\nβ = 1,3 heißt: Bewegt sich der Index um 10 %, bewegt sich der Titel im Schnitt um 13 %.\n\nGerechnet aus Monatsrenditen über fünf Jahre, und nur über Monate, die beide Reihen haben. Tagesrenditen wären verzerrt, weil Börsen nicht gleichzeitig handeln.\n\nDas bereinigte Beta nach Blume (1971) zieht den Wert Richtung 1: β_adj = 0,67 × β + 0,33. Betas wandern über die Zeit zur Eins, und die rohe Schätzung übertreibt die Abweichung.\n\nSharpe (1964), CAPM. Empirisch ist der Zusammenhang zwischen Beta und Rendite flacher als das Modell vorhersagt (Low-Beta-Anomalie)."],
+      "Wie stark der Titel auf Marktbewegungen reagiert. β = Cov(Ri, Rm) / Var(Rm), die Steigung der Regression gegen den Index.\n\nβ = 1,3 heißt: Bewegt sich der Index um 10 %, bewegt sich der Titel im Schnitt um 13 %.\n\nGerechnet aus Monatsrenditen über fünf Jahre, und nur über Monate, die beide Reihen haben. Tagesrenditen wären verzerrt, weil Börsen nicht gleichzeitig handeln.\n\nDas bereinigte Beta nach Blume (1971) zieht den Wert Richtung 1: β_adj = 0,67 × β + 0,33. Betas wandern über die Zeit zur Eins, und die rohe Schätzung übertreibt die Abweichung. Nachgerechnet an 49 US-Branchen seit 1963 lag das bereinigte Beta näher am Wert der folgenden fünf Jahre (mittlerer Fehler 0,21 statt 0,24).\n\nSharpe (1964), CAPM. Empirisch ist der Zusammenhang zwischen Beta und Rendite flacher als das Modell vorhersagt (Low-Beta-Anomalie)."],
     cpR2: ["Bestimmtheitsmaß (R²)",
       "Welcher Anteil der Kursbewegung sich durch den Index erklären lässt. 0,47 heißt: 47 % durch den Markt, 53 % titelspezifisch.\n\nWichtig für die Einordnung des Betas: Bei niedrigem R² ist das Beta eine schlecht bestimmte Zahl, egal wie präzise es aussieht."],
     cpEk: ["Eigenkapitalkosten",
@@ -1196,23 +1199,23 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpSharpe: ["Sharpe-Verhältnis",
       "Überrendite je Einheit Schwankung: Mittelwert der monatlichen Überschussrenditen × 12, geteilt durch ihre Streuung × √12. Abgezogen wird der Geldmarktzins des jeweiligen Monats. Zähler und Nenner stammen aus denselben Monaten, Ausschüttungen sind enthalten.\n\nDie daneben genannte Rendite p. a. ist die tatsächliche Wertentwicklung (geometrisch) und liegt deshalb etwas unter dem Mittelwert.\n\nNegativ heißt: Der Titel hat weniger gebracht als risikoloses Anlegen, bei vollem Risiko."],
     cpMom: ["Momentum (12-1)",
-      "Die Rendite der letzten zwölf Monate ohne den jüngsten Monat.\n\nDer letzte Monat bleibt bewusst außen vor: kurzfristig wirkt ein Umkehreffekt, der das Signal sonst verwässert. Das ist Teil des Befunds von Jegadeesh & Titman (1993), nicht Geschmack.\n\nSie fanden rund 1 % Überrendite pro Monat für das obere gegen das untere Dezil. Wichtig: Das ist ein Querschnittseffekt über viele Aktien. Auf einen einzelnen Titel angewandt ist es eine Einordnung, keine Prognose – und Momentum kann abrupt drehen, besonders nach Crashs."],
+      "Die Rendite der letzten zwölf Monate ohne den jüngsten Monat.\n\nDer letzte Monat bleibt bewusst außen vor: kurzfristig wirkt ein Umkehreffekt, der das Signal sonst verwässert. Jegadeesh & Titman (1993) ließen dafür eine Woche aus, spätere Arbeiten wie Carhart (1997) den ganzen Monat.\n\nSie fanden für 1965 bis 1989 rund 1 % Überrendite pro Monat für das obere gegen das untere Zehntel. Nachgerechnet mit den Daten von Kenneth French kommt für die USA dasselbe heraus. Seit 1994 ist der dortige Momentum-Faktor aber von 0,85 auf 0,35 % pro Monat gefallen und nicht mehr sicher von null zu unterscheiden; in Europa hielt er sich mit 0,84 %. Wichtig: Das ist ein Querschnittseffekt über viele Aktien. Auf einen einzelnen Titel angewandt ist es eine Einordnung, keine Prognose – und Momentum kann abrupt drehen, besonders nach Crashs."],
     cpUmkehr: ["Umkehrrisiko (36 Monate)",
       "Momentum dreht nach etwa zwölf Monaten teilweise: In den Jahren zwei und drei schneiden frühere Gewinner im Durchschnitt schlechter ab (Jegadeesh & Titman 1993, De Bondt & Thaler 1985).\n\nDer Hinweis erscheint ab einer Verdopplung über drei Jahre. Er sagt nicht, dass der Kurs fällt – er sagt, dass die historische Grundlage für „läuft weiter“ an dieser Stelle dünn wird."],
     cpLotterie: ["Lotterie-Profil",
-      "Rechtsschiefe Renditeverteilung bei hoher Schwankung: viele kleine Verluste, selten ein großer Sprung.\n\nKahneman & Tversky (1979) zeigen, dass kleine Wahrscheinlichkeiten übergewichtet werden. Titel mit Lotteriecharakter werden deshalb im Durchschnitt zu teuer gehandelt und rentieren danach schwächer (Bali, Cakici & Whitelaw 2011).\n\nEin Durchschnitt über viele Aktien – keine Aussage über diesen Titel."],
+      "Rechtsschiefe Renditeverteilung bei hoher Schwankung: viele kleine Verluste, selten ein großer Sprung.\n\nKahneman & Tversky (1979) zeigen, dass kleine Wahrscheinlichkeiten übergewichtet werden. Titel mit Lotteriecharakter gelten deshalb als im Durchschnitt zu teuer.\n\nBali, Cakici & Whitelaw (2011) haben das am größten Tagesgewinn des Vormonats gemessen: Solche Aktien rentierten danach schwächer. Die Schiefe, die hier steht, ist ein verwandtes Maß, nicht dasselbe.\n\nEin Durchschnitt über viele Aktien – keine Aussage über diesen Titel."],
     cpAnker: ["Anker 52-Wochen-Hoch",
-      "Anleger zögern, über ein früheres Hoch hinaus zu kaufen – das Hoch wirkt als Referenzpunkt. George & Hwang (2004) finden, dass neue Hochs deshalb verzögert eingepreist werden.\n\nDas ist weder Kauf- noch Verkaufsgrund. Es markiert eine Stelle, an der Kursbewegungen häufiger aus Psychologie als aus Zahlen entstehen."],
+      "Anleger zögern, über ein früheres Hoch hinaus zu kaufen – das Hoch wirkt als Referenzpunkt. George & Hwang (2004) finden, dass gute Nachrichten dort deshalb verzögert eingepreist werden und Aktien nahe am Hoch in den Monaten danach im Durchschnitt besser liefen.\n\nDas gilt im Durchschnitt über viele Aktien und ist weder Kauf- noch Verkaufsgrund für diesen Titel."],
   });
   Object.assign(INFO, {
     cpGroesse: ["Faktor Größe (SMB)",
-      "Perzentilrang der Marktkapitalisierung im eigenen Vergleichskorb, logarithmiert. 100 heißt: der größte Titel des Korbs.\n\nFama & French (1993) fanden, dass kleine Unternehmen systematisch höher rentierten als große – der Faktor heißt SMB für „small minus big“.\n\nEin Durchschnitt über viele Aktien und Jahrzehnte, keine Aussage über diesen Titel. Die Größenprämie war in den Jahren nach 2000 deutlich schwächer als davor."],
+      "Perzentilrang der Marktkapitalisierung im eigenen Vergleichskorb, logarithmiert. 100 heißt: der größte Titel des Korbs.\n\nFama & French (1993) fanden, dass kleine Unternehmen systematisch höher rentierten als große – der Faktor heißt SMB für „small minus big“.\n\nEin Durchschnitt über viele Aktien und Jahrzehnte, keine Aussage über diesen Titel. Nachgerechnet für die USA: 0,26 % pro Monat von 1963 bis 1991, seit 1994 nur noch 0,02 %."],
     cpWert: ["Faktor Wert (HML)",
-      "Buchwert des Eigenkapitals geteilt durch den Marktwert, als Perzentilrang. Hoch heißt: günstig gemessen am Eigenkapital.\n\nFama & French (1993): Aktien mit hohem Buch-zu-Marktwert rentierten höher – HML für „high minus low“.\n\nZwei Vorbehalte. Erstens heißt „günstig zum Buchwert“ nicht „günstig“: Ein niedriger Buchwert kann auch heißen, dass das Geschäft auf immateriellen Werten beruht, die in keiner Bilanz stehen. Zweitens war die Wertprämie von etwa 2007 bis 2020 schwach. Bei Banken und Versicherungen ist der Buchwert ohnehin nur eingeschränkt vergleichbar."],
+      "Buchwert des Eigenkapitals geteilt durch den Marktwert, als Perzentilrang. Hoch heißt: günstig gemessen am Eigenkapital.\n\nFama & French (1993): Aktien mit hohem Buch-zu-Marktwert rentierten höher – HML für „high minus low“.\n\nZwei Vorbehalte. Erstens heißt „günstig zum Buchwert“ nicht „günstig“: Ein niedriger Buchwert kann auch heißen, dass das Geschäft auf immateriellen Werten beruht, die in keiner Bilanz stehen. Zweitens hielt die Prämie nicht: Nachgerechnet für die USA waren es 0,38 % pro Monat von 1963 bis 1991, von 2007 bis 2020 aber minus 0,44 %. Bei Banken und Versicherungen ist der Buchwert ohnehin nur eingeschränkt vergleichbar."],
     cpProfit: ["Faktor Profitabilität (RMW)",
-      "Bruttogewinn je Einheit Bilanzsumme, als Perzentilrang.\n\nDas ist das Maß von Novy-Marx (2013): Profitable Unternehmen rentierten besser als wenig profitable. Fama & French (2015) nahmen den Gedanken als Faktor RMW („robust minus weak“) auf, teilen aber den operativen Gewinn durch das Eigenkapital.\n\nBanken und Versicherungen weisen keinen Bruttogewinn aus; für sie bleibt die Zeile leer, statt eine andere Größe hineinzurechnen."],
+      "Bruttogewinn je Einheit Bilanzsumme, als Perzentilrang.\n\nDas ist das Maß von Novy-Marx (2013): Profitable Unternehmen rentierten besser als wenig profitable. Fama & French (2015) nahmen den Gedanken als Faktor RMW („robust minus weak“) auf, teilen aber den operativen Gewinn durch das Eigenkapital. Nachgerechnet für die USA brachte RMW bis 2013 0,27 % pro Monat, seit 2016 0,16 % – zu wenig, um es sicher von null zu unterscheiden.\n\nBanken und Versicherungen weisen keinen Bruttogewinn aus; für sie bleibt die Zeile leer, statt eine andere Größe hineinzurechnen."],
     cpInvest: ["Faktor Investition (CMA)",
-      "Wachstum der Bilanzsumme gegenüber dem Vorjahr, als Perzentilrang.\n\nFama & French (2015): Unternehmen, die ihre Bilanz verhalten ausweiten, schnitten besser ab als stark investierende – CMA für „conservative minus aggressive“.\n\nAchtung bei der Leserichtung: Hier ist der NIEDRIGE Rang die historisch ertragreichere Seite. Bei allen anderen Faktoren ist es der hohe."],
+      "Wachstum der Bilanzsumme gegenüber dem Vorjahr, als Perzentilrang.\n\nFama & French (2015): Unternehmen, die ihre Bilanz verhalten ausweiten, schnitten besser ab als stark investierende – CMA für „conservative minus aggressive“. Nachgerechnet für die USA: bis 2013 0,32 % pro Monat, seit 2016 nur 0,04 %.\n\nAchtung bei der Leserichtung: Hier ist der NIEDRIGE Rang die historisch ertragreichere Seite. Bei allen anderen Faktoren ist es der hohe."],
     cpLadung: ["Faktorladung",
       "Wie stark der Titel auf einen Faktor reagiert – die Steigung in der Mehrfachregression der monatlichen Überschussrenditen.\n\nEine Ladung von 0,8 auf Wert (HML) heißt: Der Titel bewegt sich wie ein Portfolio mit kräftigem Value-Charakter. Negative Ladungen sind die Gegenseite – minus auf HML heißt Wachstumscharakter.\n\nEntscheidend ist die t-Statistik daneben. Unter |t| = 2 ist die Ladung nicht von null zu unterscheiden; die Zahl steht trotzdem da, aber zurückgenommen."],
     cpR2adj: ["Erklärte Varianz (bereinigtes R²)",
@@ -1377,8 +1380,9 @@ function cpZeige(out, erg, bench, rf, chart, item) {
         <p>Du hältst diesen Titel. Für die Frage, was der Kurs als Nächstes tut, ist dein
         Einstand ohne Bedeutung – der Markt kennt ihn nicht. Kahneman &amp; Tversky (1979)
         zeigen, dass Menschen Ergebnisse trotzdem an diesem Referenzpunkt messen und Verluste
-        etwa doppelt so schwer gewichten wie gleich große Gewinne. Daraus folgt der
-        Dispositionseffekt: Gewinner zu früh verkaufen, Verlierer zu lange halten.</p>
+        schwerer gewichten als gleich große Gewinne, nach ihrer Messung von 1992 etwa doppelt so
+        schwer. Dazu passt der Dispositionseffekt (Shefrin &amp; Statman 1985): Gewinner zu früh
+        verkaufen, Verlierer zu lange halten.</p>
       </div>`;
     }
   } catch (err) { /* ohne Depot einfach nichts */ }
@@ -1386,7 +1390,7 @@ function cpZeige(out, erg, bench, rf, chart, item) {
   /* --- 7 Bewertung --- */
   const capeHtml = !cape ? "" : `
     <div class="cp-teil">
-      <h4>Bewertung <span class="cp-q">Shiller 1981</span></h4>
+      <h4>Bewertung <span class="cp-q">Campbell &amp; Shiller 1988</span></h4>
       ${cpZeile("Zyklusbereinigtes KGV", cpZ(cape.wert, 1),
          `Marktwert geteilt durch den Gewinnschnitt von ${cape.jahre} Jahren`
          + (cape.vollstaendig ? "" : " – weniger als zehn, die Glättung ist schwächer"))}
@@ -1399,8 +1403,9 @@ function cpZeige(out, erg, bench, rf, chart, item) {
         nicht je Aktie: Ein Aktiensplit ändert den Gewinn je Aktie, ohne dass sich am
         Unternehmen etwas ändert – Nvidias 10:1-Teilung 2024 ließ ihn von 12,08 auf 2,98
         fallen. Marktwert und Gesamtgewinn sind beide Aggregate und dagegen unempfindlich.
-        <br><b>Kein Zeitpunktsignal.</b> Ein hohes CAPE ging historisch mit niedrigeren
-        Renditen der folgenden zehn Jahre einher und sagt über die nächsten Monate nichts.
+        <br><b>Kein Zeitpunktsignal.</b> Nachgerechnet am US-Gesamtmarkt seit 1881: Das CAPE erklärt
+        rund ein Viertel der Unterschiede in der Rendite der folgenden zehn Jahre, aber nur 4 % beim
+        nächsten Jahr. Untersucht ist das für den Gesamtmarkt, nicht für einzelne Aktien.
         Bei Unternehmen ohne lange Gewinnhistorie oder nach einem Geschäftsmodellwechsel
         vergleicht der Zehnjahresschnitt zwei verschiedene Firmen miteinander.</p>
     </div>`;
