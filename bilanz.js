@@ -14,6 +14,18 @@ function biBefund(g, minWochen) {
   return { art: "neutral", text: "Bisher kein Vorteil nachweisbar: Eine beliebige andere Aktie der Liste hätte ungefähr dasselbe gebracht." };
 }
 
+/** Ein Satz fuer den Chancenraum: Hat eine hohe Punktzahl bisher etwas bedeutet? */
+let biDaten = null;
+function biPunkteSatz(b = biDaten) {
+  const p = b && b.chancen.punkte;
+  if (!p || !p.bereich) return "";
+  const [art, text] = p.wochen < b.regeln.minWochen ? ["neutral", "Ob eine hohe Punktzahl etwas bedeutet, lässt sich noch nicht sagen."]
+    : p.bereich[0] > 0 ? ["fuer", `Titel ab 80 Punkten liefen bisher besser als die übrigen.`]
+    : p.bereich[1] < 0 ? ["gegen", `Titel ab 80 Punkten liefen bisher schlechter als die übrigen.`]
+    : ["neutral", `Die Punktzahl sagt bisher nichts Nachweisbares: Titel ab 80 Punkten liefen nicht erkennbar besser als die übrigen.`];
+  return `<p class="bi-hinweis"><i class="rd-${art}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[art]}</i> ${text} <button data-zurbilanz>Zur Trefferbilanz</button></p>`;
+}
+
 function biUrteile(u) {
   if (!u || !u.wochen) return "";
   const ab = n => biD(new Date(Date.parse(u.von) + n * 864e5).toISOString().slice(0, 10));
@@ -42,7 +54,7 @@ function bilanzHtml(b) {
     ${k("Vorteil der Auswahl", biR(g.vorteil), g.bereich ? `wahrscheinlich ${biR(g.bereich[0])} bis ${biR(g.bereich[1])}` : "")}
   </div>
   <p class="cp-fuss">1 R ist das geplante Risiko: der Abstand von der Einstiegszone zum Stop. +1 R heißt, der Plan hat so viel gebracht, wie er höchstens kosten sollte.
-    Vorteil bei hoher Bewertung (ab 80 Punkten): ${bew(c.hoch)}. Darunter: ${bew(c.niedrig)}.</p>
+    Vorteil bei hoher Bewertung (ab 80 Punkten): ${bew(c.hoch)}. Darunter: ${bew(c.niedrig)}.${c.punkte && c.punkte.bereich ? ` Unterschied: ${biR(c.punkte.wert)} (${biR(c.punkte.bereich[0])} bis ${biR(c.punkte.bereich[1])}).` : ""}</p>
   ${c.letzte.length ? `<details class="bi-mehr"><summary>Zuletzt beendete Pläne</summary><div class="rd-tw"><table class="rd-t"><thead><tr><th>Aktie</th><th>Einstieg</th><th>Ende</th><th>Ausgang</th><th class="r">Ergebnis</th></tr></thead><tbody>
     ${c.letzte.map(z => `<tr><td><button class="rd-open" data-bi="${esc(z.s)}"><b>${esc(z.s)}</b></button></td><td>${biD(z.auf)}</td><td>${biD(z.ab)}</td><td class="rd-${BI_ART[z.art][0]}">${BI_ART[z.art][1]}</td><td class="r">${biR(z.r)}</td></tr>`).join("")}
   </tbody></table></div></details>` : ""}
@@ -62,6 +74,8 @@ async function initBilanz() {
     const r = await fetch("data/bilanz.json?v=" + Date.now());
     if (!r.ok) throw new Error("HTTP " + r.status);
     const b = await r.json();
+    biDaten = b;
+    if (Chancen.daten) renderChancen();        // der Chancenraum steht oft schon
     meta.textContent = `${b.chancen.plaene} Pläne seit ${biD(b.chancen.von)} · Stand ${biD(b.stand)}`;
     box.innerHTML = bilanzHtml(b);
     box.querySelectorAll("[data-bi]").forEach(k => { k.onclick = () => openDetail({ s: k.dataset.bi, n: k.dataset.bi }); });

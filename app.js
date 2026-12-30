@@ -1179,7 +1179,7 @@ const INFO = {
   dividendenrendite: ["Dividendenrendite",
     "Die Dividende der letzten zwölf Monate im Verhältnis zum aktuellen Kurs.\n\nEine hohe Rendite entsteht auch dadurch, dass der Kurs gefallen ist – prüfe, ob die Ausschüttung aus dem freien Cashflow gedeckt ist."],
   chancenpunkte: ["Bewertung im Chancenraum",
-    "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Nähe wiegt schwerer, weil sie das eigentliche Kriterium ist – ein gutes Verhältnis kann auch ein weit entfernter Titel vorweisen. Bewertet wird das Verhältnis, nicht die Chance allein: Eine Chance ohne Blick auf das Risiko ist nur die halbe Aussage.\n\nAufgenommen wird nur, wessen Chance mindestens so groß ist wie sein Risiko (C/R ab 1,0). Die Skalen sind an 151 Titeln über drei Größenklassen geeicht."],
+    "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Nähe wiegt schwerer, weil sie das eigentliche Kriterium ist – ein gutes Verhältnis kann auch ein weit entfernter Titel vorweisen. Bewertet wird das Verhältnis, nicht die Chance allein: Eine Chance ohne Blick auf das Risiko ist nur die halbe Aussage.\n\nAufgenommen wird nur, wessen Chance mindestens so groß ist wie sein Risiko (C/R ab 1,0). Die Skalen sind an 151 Titeln über drei Größenklassen geeicht.\n\nDie Punktzahl beschreibt die Lage im Chart, sie ist keine Erfolgsaussicht. Ob hohe Werte später besser laufen, misst die Trefferbilanz unter dem Chancenraum."],
   vergleichsindex: ["Vergleich mit dem Welt-Index",
     "Deine Beträge zu deinen Kaufzeitpunkten, angelegt im Welt-Index statt in deinen Titeln – verglichen werden die beiden Endwerte.\n\nDadurch unabhängig davon, wie lange und wie gestaffelt du gekauft hast. Braucht ein „gehalten seit“ bei jeder Position."],
 };
@@ -1538,6 +1538,7 @@ function renderChancen() {
   body.innerHTML = `
     <div class="nb-chips">${chips}</div>
     <div class="ch-sortzeile"><span>Sortieren:</span>${sortChips}</div>
+    ${typeof biPunkteSatz === "function" ? biPunkteSatz() : ""}
     <div class="ch-list">${zeilen || '<div class="ch-leer">Kein Titel in dieser Lage.</div>'}</div>
     ${gefiltert.length > KURZ && !Chancen.alle ? `<button class="nb-more" data-mehr>Alle ${gefiltert.length} Titel zeigen</button>` : ""}
     <p class="ch-fuss"><b>Chance und Risiko werden beide ab der Mitte der Einstiegszone gemessen</b> – also ab dem Kurs, zu dem man kaufen würde, nicht ab dem heutigen. Nur so ist ihr
@@ -1550,6 +1551,8 @@ function renderChancen() {
 
   const mehr = body.querySelector("[data-mehr]");
   if (mehr) mehr.onclick = () => { Chancen.alle = true; renderChancen(); };
+  const zurBilanz = body.querySelector("[data-zurbilanz]");
+  if (zurBilanz) zurBilanz.onclick = () => $("#bilanzbox").scrollIntoView({ behavior: "smooth", block: "start" });
   body.querySelectorAll("[data-lage]").forEach(b => {
     b.onclick = () => { Chancen.lage = b.dataset.lage; renderChancen(); };
   });

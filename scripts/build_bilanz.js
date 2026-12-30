@@ -98,19 +98,29 @@ function vergleich(e, t, k) {
   return { art: a.art, r: (a.aus - ein) / (e.geo.risiko * atr) };
 }
 
-/** 95-%-Bereich des Mittels; gezogen werden ganze Wochen, weil Kaeufe einer Woche zusammen laufen. */
-function bereich(werte, wochen, ziehungen = 4000) {
+/** 95-%-Bereich einer Kennzahl (sonst des Mittels); gezogen werden ganze Wochen, weil Kaeufe einer Woche zusammen laufen. */
+function bereich(werte, wochen, kennzahl = mittel, ziehungen = 4000) {
   const je = {}; werte.forEach((w, i) => (je[wochen[i]] ||= []).push(w));
   const W = Object.values(je); let saat = 1;
   if (W.length < 2) return null;
   const z = () => (saat = (saat * 16807) % 2147483647) / 2147483647, m = [];
   for (let d = 0; d < ziehungen; d++) {
-    let s = 0, n = 0;
-    for (let i = 0; i < W.length; i++) for (const x of W[Math.floor(z() * W.length)]) { s += x; n++; }
-    m.push(s / n);
+    const zug = [];
+    for (let i = 0; i < W.length; i++) for (const x of W[Math.floor(z() * W.length)]) zug.push(x);
+    const v = kennzahl(zug); if (v != null) m.push(v);
   }
   m.sort((a, b) => a - b);
-  return [m[Math.floor(ziehungen * 0.025)], m[Math.floor(ziehungen * 0.975)]];
+  return m.length < ziehungen / 2 ? null : [m[Math.floor(m.length * 0.025)], m[Math.floor(m.length * 0.975)]];
+}
+
+/** Vorteil der Plaene ab 80 Punkten minus Vorteil der uebrigen: Taugt die Punktzahl als Rangfolge?
+    Beide Gruppen werden gemeinsam gezogen, weil sie dieselben Wochen durchlaufen. */
+function punkteUnterschied(zeilen) {
+  const k = Z => { const h = Z.filter(z => z.punkte >= 80), n = Z.filter(z => z.punkte < 80), v = X => mittel(X.map(z => z.r - z.vr));
+    return h.length && n.length ? v(h) - v(n) : null; };
+  const wert = k(zeilen), w = X => new Set(X.map(z => z.w)).size;
+  return wert == null ? null : { wert, bereich: bereich(zeilen, zeilen.map(z => z.w), k),
+    wochen: Math.min(w(zeilen.filter(z => z.punkte >= 80)), w(zeilen.filter(z => z.punkte < 80))) };
 }
 
 const woche = t => Math.floor((t / TAG + 3) / 7);            // Montag bis Sonntag
@@ -138,7 +148,7 @@ function werteChancenAus(plaene, kurse) {
       r: mittel(Z.map(z => z.r)), rVergleich: mittel(Z.map(z => z.vr)), vorteil: mittel(d), bereich: bereich(d, w) };
   };
   return { ...zahl, von: plaene.length ? datum(Math.min(...plaene.map(p => p.am))) : null,
-    alle: gruppe(zeilen), hoch: gruppe(zeilen.filter(z => z.punkte >= 80)), niedrig: gruppe(zeilen.filter(z => z.punkte < 80)),
+    alle: gruppe(zeilen), hoch: gruppe(zeilen.filter(z => z.punkte >= 80)), niedrig: gruppe(zeilen.filter(z => z.punkte < 80)), punkte: punkteUnterschied(zeilen),
     letzte: zeilen.filter(z => z.art !== "offen").sort((a, b) => b.ab - a.ab).slice(0, 10)
       .map(z => ({ s: z.s, art: z.art, r: z.r, auf: datum(z.auf), ab: datum(z.ab) })) };
 }
@@ -200,7 +210,7 @@ function neuePlaene(plaene, liste, kurse) {
   return neu;
 }
 
-module.exports = { spiele, halte, vergleich, bereich, werteChancenAus, werteUrteileAus, neuePlaene, renditeAb, atrVor };
+module.exports = { spiele, halte, vergleich, bereich, punkteUnterschied, werteChancenAus, werteUrteileAus, neuePlaene, renditeAb, atrVor };
 
 /* ---------- Lauf ---------- */
 async function lauf() {
