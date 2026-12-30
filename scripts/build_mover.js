@@ -160,6 +160,10 @@ async function main() {
     });
   }
 
+  if (alle.length < korb.length * 0.7) {
+    console.error(`Nur ${alle.length} von ${korb.length} Titeln geliefert - die alten Dateien bleiben stehen.`); process.exit(1);
+  }
+
   // Groesster Ausschlag zuerst, Richtung egal.
   const stark = (feld) => alle.slice()
     .sort((a, b) => Math.abs(b[feld]) - Math.abs(a[feld]))
