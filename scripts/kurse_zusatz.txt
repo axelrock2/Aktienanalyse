@@ -1,0 +1,26 @@
+# Zusaetzliche Titel fuer die eigene Kursversorgung (scripts/build_kurse.js).
+# Der Korb des Chancenraums, die Bilanzliste, alle Vergleichsindizes und
+# Wechselkurse kommen automatisch dazu. Hier stehen verbreitete ETFs.
+#
+# Diese Liste ist oeffentlich. Sie ist kein Depot und soll keines abbilden.
+EUNL.DE
+VWCE.DE
+VGWL.DE
+SXR8.DE
+IUSQ.DE
+IS3N.DE
+IUSN.DE
+VUAA.DE
+VUSA.DE
+XDWD.DE
+XDEM.DE
+QDVE.DE
+SXRV.DE
+EXSA.DE
+EXS1.DE
+SPYI.DE
+SPYD.DE
+VOO
+VTI
+QQQ
+VT
