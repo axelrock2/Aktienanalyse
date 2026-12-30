@@ -876,7 +876,7 @@ function elKurz(v) {
  * weil dort sowohl die Invalidierungslinie als auch der juengste Pivot sitzen.
  */
 function elSchild(c, text, x, y, ausrichtung, farbe) {
-  c.font = '600 9.5px "IBM Plex Mono", monospace';
+  c.font = '600 9.5px Archivo, monospace';
   c.textAlign = ausrichtung; c.textBaseline = "bottom";
   const br = c.measureText(text).width;
   const links = ausrichtung === "right" ? x - br : x;
@@ -1004,7 +1004,7 @@ const elOverlay = {
     }
 
     // --- Wellenlabels an den Pivots ---
-    c.font = '600 10px "IBM Plex Mono", monospace';
+    c.font = '600 10px Archivo, monospace';
     c.textAlign = "center"; c.textBaseline = "middle";
     const linien = [];
     for (const m of elCurrent.marken || []) {

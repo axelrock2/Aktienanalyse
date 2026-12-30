@@ -287,6 +287,18 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Protokoll: zu jeder Methode genau ein Urteil", fs.readdirSync(ord + "/protokoll").filter(f => /^\d/.test(f)).every(f => { const x = li("protokoll/" + f); return Object.values(x.titel).every(u => u.length === x.methoden.length && /^[-+0.]+$/.test(u)); }));
     pruef("Anzeige ohne NaN und undefined", !/NaN|undefined|Infinity/.test(M.bilanzHtml(li("bilanz.json")))); }
 
+  console.log("Horizont");
+  { const jetzt = Date.UTC(2026, 5, 30), ch = (...a) => ({ t: a.map((_, i) => jetzt - (a.length - 1 - i) * 10 * TAG), a });
+    const R = M.bhReihen([{ s: "A", n: "Alpha SE", chart: ch(50, 100, 110, 120) }, { s: "B", n: "Beta N.V.", chart: ch(80, 100, 90, 95) }], 15, jetzt);
+    pruef("Bezug ist der letzte Schluss vor Beginn des Zeitraums", nah(R[0].r, 0.2) && nah(R[1].r, -0.05) && R[0].p[0][0] === jetzt - 15 * TAG);
+    const s = M.bhSatz(R, "seit einer Woche");
+    pruef("Schlagzeile zaehlt und nennt Ersten und Letzten", s[0] === "Einer von zwei im Plus." && /Alpha vorn, Beta hinten/.test(s[1]) && /\+7,5/.test(s[1]));
+    const z = (...r) => M.bhSatz(r.map(x => ({ n: "X", r: x })), "")[0];
+    pruef("Sonderfaelle der Schlagzeile", z(1, 1, 1) === "Alle drei im Plus." && z(-1, -1, 0) === "Keiner von drei im Plus." && z(1, 1) === "Beide im Plus." && z(-1) === "X im Minus." && z(1, 1, -1) === "Zwei von drei im Plus.");
+    const pl = M.bhPlaetze([100, 102, 101, 5, 198], 20, 200), so = [...pl].sort((a, b) => a - b);
+    pruef("Namen ueberdecken sich nicht, Reihenfolge und Rand bleiben", so.every((y, i) => !i || y - so[i - 1] >= 20 - 1e-9) && pl[0] < pl[2] && pl[2] < pl[1] && so[0] >= 0 && so[4] <= 190 + 1e-9);
+    pruef("Rechtsformen fallen weg", M.bhKurz("SAP SE") === "SAP" && M.bhKurz("Tesla, Inc.") === "Tesla" && M.bhKurz("Ericsson (publ)") === "Ericsson"); }
+
   console.log("Nischen");
   const N = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "nischen.json"), "utf8"));
   pruef("jede Tatsache hat Quelle, Adresse und Datum", N.nischen.every(n => n.fakten.length && n.fakten.every(x => x.q && /^https:/.test(x.u) && /^\d{4}-\d\d-\d\d$/.test(x.d))));

@@ -32,12 +32,18 @@ function biUrteile(u) {
   const kopf = `<h3 class="bi-h">Einzelurteile im Rundum-Blick</h3>`;
   const da = u.methoden.filter(m => m.monat);
   if (!da.length) return `${kopf}<p class="cp-fuss">Seit ${biD(u.von)} wird jede Woche mitgeschrieben, was die ${u.methoden.length} Methoden zu jeder Aktie der Liste sagen.
-    Erste Zahlen gibt es ab etwa ${ab(30)}. Ein Urteil je Methode braucht mindestens acht getrennte Zeiträume von je vier Wochen, also frühestens ab ${ab(226)}.</p>`;
+    Erste Zahlen gibt es ab etwa ${ab(34)}. Ein Urteil je Methode braucht mindestens acht getrennte Zeiträume von je vier Wochen, also frühestens ab ${ab(230)}.</p>`;
   const wort = { "zu frueh": "noch zu früh", trennt: "trennt gute von schlechten", verkehrt: "lag verkehrt herum", "nicht belegt": "nichts nachweisbar" };
   const zelle = h => !h ? `<td class="r">–</td>` : `<td class="r">${h.spanne > 0 ? "+" : ""}${(h.spanne * 100).toFixed(1).replace(".", ",")} %</td>`;
   return `${kopf}<div class="rd-tw"><table class="rd-t"><thead><tr><th>Methode</th><th class="r">nach 4 Wochen</th><th class="r">nach 12 Wochen</th><th>Befund</th></tr></thead><tbody>
     ${[...da].sort((a, b) => b.monat.spanne - a.monat.spanne).map(m => `<tr><td>${esc(m.name)}</td>${zelle(m.monat)}${zelle(m.quartal)}<td>${wort[m.monat.urteil]} (${m.monat.frei} getrennte${m.monat.frei === 1 ? "r Zeitraum" : " Zeiträume"})</td></tr>`).join("")}
   </tbody></table></div><p class="cp-fuss">Rendite der Aktien mit ▲ minus Rendite der Aktien mit ▼. Weil viele Methoden zugleich geprüft werden, gilt eine erst als belegt, wenn der Unterschied sehr deutlich ist (t über 3).</p>`;
+}
+
+/** Der wahrscheinliche Bereich als Balken, der Strich in der Mitte ist die Null. */
+function biSpanne(g) {
+  const w = Math.max(...g.bereich.map(Math.abs)) * 1.15 || 1, x = v => (50 + v / w * 50).toFixed(1);
+  return `<span class="bi-spanne" aria-hidden="true"><u style="left:${x(g.bereich[0])}%;width:${(x(g.bereich[1]) - x(g.bereich[0])).toFixed(1)}%"></u><i style="left:${x(g.vorteil)}%"></i></span>`;
 }
 
 function bilanzHtml(b) {
@@ -51,7 +57,7 @@ function bilanzHtml(b) {
     ${k("Ziel 1 zuerst erreicht", biP(g.ziel), `andere Aktien: ${biP(g.zielVergleich)}`)}
     ${k("Stop zuerst erreicht", biP(g.stop), `${g.n - g.offen} beendete Pläne`)}
     ${k("Ergebnis je Plan", biR(g.r), `andere Aktien: ${biR(g.rVergleich)}`)}
-    ${k("Vorteil der Auswahl", biR(g.vorteil), g.bereich ? `wahrscheinlich ${biR(g.bereich[0])} bis ${biR(g.bereich[1])}` : "")}
+    ${k("Vorteil der Auswahl", biR(g.vorteil), g.bereich ? biSpanne(g) + `wahrscheinlich ${biR(g.bereich[0])} bis ${biR(g.bereich[1])}` : "")}
   </div>
   <p class="cp-fuss">1 R ist das geplante Risiko: der Abstand von der Einstiegszone zum Stop. +1 R heißt, der Plan hat so viel gebracht, wie er höchstens kosten sollte.
     Vorteil bei hoher Bewertung (ab 80 Punkten): ${bew(c.hoch)}. Darunter: ${bew(c.niedrig)}.${c.punkte && c.punkte.bereich ? ` Unterschied: ${biR(c.punkte.wert)} (${biR(c.punkte.bereich[0])} bis ${biR(c.punkte.bereich[1])}).` : ""}</p>

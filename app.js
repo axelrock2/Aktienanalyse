@@ -1474,6 +1474,14 @@ function chStamm(sym) {
 }
 const chNameFuer = sym => chStamm(sym).n;
 
+/** Vom Stop (links) bis Ziel 1 (rechts), massstaeblich: Wo steht der Kurs, wo die Zone? */
+function chLeiter(t) {
+  const lo = t.stop, sp = Math.max(t.ziel1, t.kurs) - lo, x = v => clamp((v - lo) / sp * 100, 0, 100).toFixed(1);
+  return `<div class="ch-leiter"><div class="ch-werte"><span>Risiko${infoIcon("risiko")} <b class="neg">−${fmtNum(t.risiko_prozent, "", 1)} %</b></span>
+      <span>Chance${infoIcon("chance")} <b class="pos">+${fmtNum(t.chance_prozent, "", 1)} %</b></span></div>
+    <div class="ch-bahn" title="Links der Stop, rechts Ziel 1. Türkis: Einstiegszone, Strich: Kurs."><u style="left:${x(t.einstieg_tief)}%;width:${Math.max(2, x(t.einstieg_hoch) - x(t.einstieg_tief)).toFixed(1)}%"></u><i style="left:${x(t.kurs)}%"></i></div></div>`;
+}
+
 function renderChancen() {
   const body = $("#chancenbody"), meta = $("#chancenmeta");
   if (!body) return;
@@ -1518,19 +1526,17 @@ function renderChancen() {
     return `<div class="ch-row" data-sym="${esc(t.sym)}">
       <div class="ch-pkt">${t.punkte}${infoIcon("chancenpunkte")}</div>
       <div class="ch-titel">
-        <b>${esc(chNameFuer(t.sym))}</b>
+        <button data-oeffnen="${esc(t.sym)}" title="Analyse öffnen">${esc(chNameFuer(t.sym))}</button>
         <i>${esc(t.sym)} · <span class="ch-lage ch-${t.lage}">${CH_LAGEN[t.lage] || t.lage}</span>${
           t.trend_auf ? "" : ' · <span class="ch-warn">unter GD 200</span>'}</i>
       </div>
+      ${chLeiter(t)}
       <div class="ch-zahl"><span>Kurs</span><b>${moneyNum(t.kurs, w, t.kurs < 10 ? 2 : 1)}</b></div>
-      <div class="ch-zahl"><span>zur Basis${infoIcon("zonenbasis")}</span><b class="up">+${fmtNum(t.naehe_prozent, "", 1)} %</b></div>
-      <div class="ch-zahl"><span>Chance${infoIcon("chance")}</span><b class="up">+${fmtNum(t.chance_prozent, "", 1)} %</b></div>
-      <div class="ch-zahl"><span>Risiko${infoIcon("risiko")}</span><b class="down">−${fmtNum(t.risiko_prozent, "", 1)} %</b></div>
+      <div class="ch-zahl"><span>zur Basis${infoIcon("zonenbasis")}</span><b>+${fmtNum(t.naehe_prozent, "", 1)} %</b></div>
       <div class="ch-zahl"><span>C/R${infoIcon("crv")}</span><b>${t.crv != null ? fmtNum(t.crv, "", 1) : "–"}</b></div>
       <div class="ch-akt">
         <button class="ch-btn ch-merk${gemerkt ? " on" : ""}" data-merk="${esc(t.sym)}"
           title="${gemerkt ? "Aus der Merkliste entfernen" : "Zur Merkliste hinzufügen"}">${gemerkt ? "Gemerkt" : "+ Merken"}</button>
-        <button class="ch-btn" data-oeffnen="${esc(t.sym)}" title="Analyse öffnen">Ansehen</button>
       </div>
     </div>`;
   }).join("");
@@ -2070,6 +2076,7 @@ function renderFavs(still) {
   }
   $("#favcount").textContent = favs.length ? favs.length + (favs.length === 1 ? " Titel" : " Titel") : "";
   area.innerHTML = "";
+  bhBald();
   if (!favs.length) {
     area.append(el("div", "empty",
       `<h3>Noch keine Favoriten</h3>
@@ -2090,7 +2097,20 @@ function renderFavs(still) {
 /* Kompaktes Zonenband für die Übersichtskarte.
    Nutzt ausschließlich bereits berechnete Werte aus analyse() – kein Nachladen.
    Alle Angaben in Prozent, daher unabhängig von der eingestellten Anzeigewährung. */
-function cardZone(a) {
+/** Kurs der letzten sechs Monate, dahinter Einstiegszone, Ziel und Stop als Flaechen. */
+function cardBild(c, z) {
+  const k = c.slice(-126), werte = [...k, z.stop, z.entryLow, z.t1 ?? z.entryHigh], lo = Math.min(...werte), hi = Math.max(...werte), sp = hi - lo;
+  if (!(sp > 0) || k.length < 20) return "";
+  const y = v => 3 + (hi - v) / sp * 94, hoehe = (a, b) => Math.max(1.6, y(a) - y(b));
+  const flaeche = (art, von, bis) => `<rect class="cb-${art}" width="100" y="${y(bis).toFixed(1)}" height="${hoehe(von, bis).toFixed(1)}"/>`;
+  return `<div class="cb"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      ${flaeche("zone", z.entryLow, z.entryHigh)}
+      ${z.t1 != null ? `<path class="cb-ziel" d="M0 ${y(z.t1).toFixed(1)}H100"/>` : ""}<path class="cb-stop" d="M0 ${y(z.stop).toFixed(1)}H100"/>
+      <path class="cb-kurs" d="M${k.map((v, i) => (i / (k.length - 1) * 98.5).toFixed(2) + " " + y(v).toFixed(1)).join("L")}"/></svg>
+      <i style="top:${y(k[k.length - 1]).toFixed(1)}%"></i></div>`;
+}
+
+function cardZone(a, chart) {
   const z = a.zones, p = a.price;
   /* z.t1 ist null, wenn ueber dem Kurs kein belastbares Niveau liegt, etwa am
      Hoch. Stop und Einstiegszone gibt es dann trotzdem. */
@@ -2125,9 +2145,10 @@ function cardZone(a) {
   const segEntry = `<span class="cz-seg cz-entry" style="left:${pos(z.entryLow)}%;width:${Math.max(1.5, pos(z.entryHigh) - pos(z.entryLow))}%"></span>`;
   const segTarget = !ziel ? "" : `<span class="cz-seg cz-target" style="left:${pos(z.t1)}%;width:${100 - pos(z.t1)}%"></span>`;
 
-  return `<div class="cz" title="Band: Stop · Einstiegszone · aktueller Kurs · Zielbereich. Links: Abstand des Kurses zur Zonenbasis (Unterstützung bzw. gleitender Durchschnitt) bzw. zur Zonenobergrenze. Rechts: Abstand bis Ziel 1.">
-      <div class="cz-track">${segStop}${segEntry}${segTarget}
-        <i class="cz-price" style="left:calc(${pos(p)}% - 1px)"></i></div>
+  const bild = chart && isFinite(z.entryHigh) ? cardBild(chart.c, z) : "";
+  return `<div class="cz" title="${bild ? "Kurs der letzten sechs Monate. Türkis: Einstiegszone, grün: Ziel 1, rot: Stop." : "Band: Stop · Einstiegszone · aktueller Kurs · Zielbereich."} Links: Abstand des Kurses zur Zonenbasis (Unterstützung bzw. gleitender Durchschnitt) bzw. zur Zonenobergrenze. Rechts: Abstand bis Ziel 1.">
+      ${bild || `<div class="cz-track">${segStop}${segEntry}${segTarget}
+        <i class="cz-price" style="left:calc(${pos(p)}% - 1px)"></i></div>`}
       <div class="cz-lab">${left}${right}</div>
     </div>`;
 }
@@ -2136,10 +2157,7 @@ function cardSkeleton(f) {
   return `<button class="rm" title="Aus Favoriten entfernen" aria-label="Entfernen">✕</button>
     <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(dtBoerse(f.e)) : ""}</div>
     <div class="c-priceline"><span class="c-price skel">0000,00</span><span class="c-chg skel">+0,0 %</span></div>
-    <div class="c-scores">
-      <div class="scr"><span>Timing</span><div class="bar"><i style="width:0"></i></div><b class="skel">00</b></div>
-      <div class="scr"><span>Qualität</span><div class="bar"><i style="width:0"></i></div><b class="skel">00</b></div>
-    </div>
+    <div class="cb skel"></div>
     <div class="cz"><div class="cz-track"></div><div class="cz-lab"><span class="skel">Zone</span><b class="skel">Ziel</b></div></div>
     <div class="c-foot">lädt …</div><span class="ampel a-n"></span>`;
 }
@@ -2158,16 +2176,13 @@ async function fillCard(card, f) {
       <div class="c-name">${esc(f.n)}</div><div class="c-sym">${esc(f.s)}${f.e ? " · " + esc(dtBoerse(f.e)) : ""}</div>
       <div class="c-priceline"><span class="c-price">${money(a.price, cur)}</span>
         <span class="c-chg ${chgCls(a.dayChg)}">${fmtPct(a.dayChg)}</span></div>
-      <div class="c-scores">
-        <div class="scr"><span>Timing</span><div class="bar"><i style="width:${a.timing ?? 0}%"></i></div><b>${a.timing ?? "–"}</b></div>
-        <div class="scr"><span>Qualität</span><div class="bar"><i style="width:${a.quality ?? 0}%;${a.quality==null?"background:var(--faint)":""}"></i></div><b>${a.quality ?? "–"}</b></div>
-      </div>
-      ${cardZone(a)}${mkKarte(f.s, cur)}
-      <div class="c-foot">${a.trendUp ? "Aufwärtstrend" : "Kein Aufwärtstrend"}</div>
-      <span class="ampel a-${a.ampel}" title="Gesamteinschätzung"></span>`;
+      ${cardZone(a, chart)}${mkKarte(f.s, cur)}
+      <div class="c-foot"><span title="Gesamteinschätzung"><i class="ampel a-${a.ampel}"></i>${a.trendUp ? "Aufwärtstrend" : "Kein Aufwärtstrend"}</span>
+        <span>Timing <b>${a.timing ?? "–"}</b></span><span>Qualität <b>${a.quality ?? "–"}</b></span></div>`;
     card.querySelector(".rm").onclick = () => Favs.remove(f.s);
     card.classList.remove("err");
     card.dataset.t = Date.now();
+    bhBald();
     /* Ist der Titel gerade geoeffnet, laeuft sein Kurs oben mit. */
     if (currentItem && currentItem.s === f.s && panel.classList.contains("open") && panel.querySelector(".p-price")) {
       panel.querySelector(".p-price").textContent = money(a.price, cur);
@@ -2529,9 +2544,10 @@ function drawChart(chart, a, days, mode = "candle") {
   const cv = $("#cv");
   if (chartObj) chartObj.destroy();
 
-  const gd = "#93A0B0", grid = "rgba(49,59,73,.5)", axis = "#6B7787";
-  const tooltip = { backgroundColor: "#202833", borderColor: "#313B49", borderWidth: 1,
-                    titleColor: "#E9EDF3", bodyColor: "#93A0B0" };
+  const f = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const gd = f("--muted"), grid = f("--surface2"), axis = f("--faint");
+  const tooltip = { backgroundColor: f("--surface2"), borderColor: f("--line"), borderWidth: 1,
+                    titleColor: f("--ink"), bodyColor: f("--muted") };
 
   /* Kerzenmodus: echtes OHLC je Handelstag. Financial-Erweiterung + Zeitachse. */
   if (mode === "candle" && chart.o && chart.o.length) {
@@ -2557,9 +2573,10 @@ function drawChart(chart, a, days, mode = "candle") {
       type: "candlestick",
       data: { datasets: [
         { label: "Kurs", data: ohlc,
-          color: { up: "#4FB8AC", down: "#D66A6A", unchanged: "#93A0B0" },
-          borderColor: { up: "#4FB8AC", down: "#D66A6A", unchanged: "#93A0B0" } },
-        { type: "line", label: "GD 50", data: smaPoints(50), borderColor: "#E0B45C",
+          color: { up: f("--up"), down: f("--down"), unchanged: gd },
+          borderColor: { up: f("--up"), down: f("--down"), unchanged: gd },
+          backgroundColors: { up: f("--up"), down: f("--down"), unchanged: gd }, borderColors: { up: f("--up"), down: f("--down"), unchanged: gd } },
+        { type: "line", label: "GD 50", data: smaPoints(50), borderColor: f("--warn"),
           borderWidth: 1.2, pointRadius: 0, borderDash: [5, 4], spanGaps: true },
         { type: "line", label: "GD 200", data: smaPoints(200), borderColor: "#8AA0C0",
           borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3], spanGaps: true },
@@ -2567,7 +2584,7 @@ function drawChart(chart, a, days, mode = "candle") {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: "index", intersect: false },
-        plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
+        plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Archivo, system-ui, sans-serif", size: 11 } } },
           tooltip: { ...tooltip, callbacks: {
             /* Die Erweiterung liefert "O: 215.53 H: ..." im englischen
                Zahlenformat. In einer sonst durchgehend deutschen Oberflaeche
@@ -2588,9 +2605,9 @@ function drawChart(chart, a, days, mode = "candle") {
         },
         scales: {
           x: { type: "time", time: { unit: days > 300 ? "month" : "week" },
-               ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
+               ticks: { color: axis, maxTicksLimit: 8, font: { family: "Archivo, system-ui, sans-serif", size: 10 } },
                grid: { display: false } },
-          y: { ticks: { color: axis, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } },
+          y: { ticks: { color: axis, font: { family: "Archivo, system-ui, sans-serif", size: 10 } },
                grid: { color: grid } },
         },
       },
@@ -2604,18 +2621,18 @@ function drawChart(chart, a, days, mode = "candle") {
   chartObj = new Chart(cv, {
     type: "line",
     data: { labels, datasets: [
-      { label: "Kurs", data: chart.c.slice(from), borderColor: "#E9EDF3", borderWidth: 1.7, pointRadius: 0, tension: .15 },
-      { label: "GD 50", data: smaSeries(50), borderColor: "#4FB8AC", borderWidth: 1.2, pointRadius: 0, borderDash: [5, 4] },
-      { label: "GD 200", data: smaSeries(200), borderColor: "#E0B45C", borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3] },
+      { label: "Kurs", data: chart.c.slice(from), borderColor: f("--ink"), borderWidth: 1.7, pointRadius: 0, tension: .15 },
+      { label: "GD 50", data: smaSeries(50), borderColor: f("--accent"), borderWidth: 1.2, pointRadius: 0, borderDash: [5, 4] },
+      { label: "GD 200", data: smaSeries(200), borderColor: f("--warn"), borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3] },
     ]},
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Inter, system-ui, sans-serif", size: 11 } } },
+      plugins: { legend: { labels: { color: gd, boxWidth: 18, font: { family: "Archivo, system-ui, sans-serif", size: 11 } } },
         tooltip },
       scales: {
-        x: { ticks: { color: axis, maxTicksLimit: 8, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } }, grid: { display: false } },
-        y: { ticks: { color: axis, font: { family: "IBM Plex Mono, ui-monospace, monospace", size: 10 } }, grid: { color: grid } },
+        x: { ticks: { color: axis, maxTicksLimit: 8, font: { family: "Archivo, system-ui, sans-serif", size: 10 } }, grid: { display: false } },
+        y: { ticks: { color: axis, font: { family: "Archivo, system-ui, sans-serif", size: 10 } }, grid: { color: grid } },
       },
     },
   });

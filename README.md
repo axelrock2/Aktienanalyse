@@ -501,6 +501,16 @@ unter". Drei Lagen: **In der Zone** (bis 3,5 % über der Basis), **Nahe** (bis
 Titel mit unter 5 % Luft bis Ziel 1. Die Bewertung gewichtet Nähe zur Basis mit
 60 % und Luft bis Ziel mit 40 %.
 
+**Gestaltung.** Farbe hat eine feste Bedeutung: Türkis ist die Einstiegszone,
+Grün und Rot sind Gewinn und Verlust, Weiß ist alles Gewählte und Drückbare. Die
+Werte stehen als Variablen am Anfang von `styles.css`; die Diagramme lesen sie
+von dort. Es gibt nur eine Schrift (Archivo), betont wird über Stärke und Breite.
+
+Oben auf der Übersicht steht der **Horizont** (`buehne.js`): alle Favoriten auf
+einer gemeinsamen Nulllinie, dem Kurs zu Beginn des Zeitraums. Die Schlagzeile
+wird aus denselben Zahlen gebildet und geht mit, wenn man in die Vergangenheit
+fährt. Kein zusätzlicher Kursabruf: Es sind die Kurse der Karten.
+
 **Trefferbilanz.** Unter dem Chancenraum steht, was aus seinen Plänen geworden
 ist. `scripts/build_bilanz.js` läuft werktags über `.github/workflows/bilanz.yml`:
 
