@@ -16,7 +16,23 @@ function zeigeAnsicht(a) {
   window.dispatchEvent(new Event("resize"));
 }
 
+/* Dunkel ist die Vorgabe. Die Wahl steht schon im Kopf von index.html, damit die
+   Seite nicht erst dunkel aufblitzt. */
+function setzeThema(hell) {
+  if (hell) document.documentElement.dataset.thema = "hell"; else delete document.documentElement.dataset.thema;
+  try { if (hell) localStorage.setItem("ak.thema", "hell"); else localStorage.removeItem("ak.thema"); } catch (e) {}
+  $("#thema").setAttribute("aria-label", hell ? "Dunkle Darstellung" : "Helle Darstellung");
+  $("#thema").title = hell ? "Dunkle Darstellung" : "Helle Darstellung";
+  $("#themafarbe").content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  /* Diagramme lesen ihre Farben beim Zeichnen; der Rest folgt dem Stylesheet. */
+  if (themaMalen && $("#cv")) themaMalen();
+  if (DepotUI.series && $("#dpline")) dpDrawLine(DepotUI.series);
+  if (DepotUI.rows.length && $("#dppie")) dpDrawPie(DepotUI.rows);
+}
+
 function initAnsicht() {
+  setzeThema(document.documentElement.dataset.thema === "hell");
+  $("#thema").onclick = () => setzeThema(document.documentElement.dataset.thema !== "hell");
   document.querySelectorAll("#nav [data-zu]").forEach(b => b.onclick = () => zeigeAnsicht(b.dataset.zu));
   $("#nav-sichern").onclick = dpExport;
   $("#nav-einlesen").onclick = dpImport;

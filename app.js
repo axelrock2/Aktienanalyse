@@ -2563,7 +2563,7 @@ function renderDetail(item, chart, fund, a) {
   if (typeof cpVerdrahte === "function") cpVerdrahte(item, chart, fund);
   rundumZeige(item);
   let curDays = 252, curMode = "candle";
-  const draw = () => drawChart(chart, a, Math.round(curDays * kerzenJahr(chart) / 252), curMode);
+  const draw = themaMalen = () => drawChart(chart, a, Math.round(curDays * kerzenJahr(chart) / 252), curMode);
   panel.querySelectorAll(".rbtn").forEach(b => b.onclick = () => {
     panel.querySelectorAll(".rbtn").forEach(x => x.classList.remove("on"));
     b.classList.add("on"); curDays = +b.dataset.d; draw();
@@ -2633,6 +2633,7 @@ function buildZoneBand(a, cur) {
 }
 
 /* Chart */
+let themaMalen = null;                   // zeichnet den offenen Kursverlauf neu
 function drawChart(chart, a, days, mode = "candle") {
   const n = chart.c.length, from = Math.max(0, n - days);
   const cv = $("#cv");
@@ -2672,7 +2673,7 @@ function drawChart(chart, a, days, mode = "candle") {
           backgroundColors: { up: f("--up"), down: f("--down"), unchanged: gd }, borderColors: { up: f("--up"), down: f("--down"), unchanged: gd } },
         { type: "line", label: "GD 50", data: smaPoints(50), borderColor: f("--warn"),
           borderWidth: 1.2, pointRadius: 0, borderDash: [5, 4], spanGaps: true },
-        { type: "line", label: "GD 200", data: smaPoints(200), borderColor: "#8AA0C0",
+        { type: "line", label: "GD 200", data: smaPoints(200), borderColor: f("--info"),
           borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3], spanGaps: true },
       ]},
       options: {

@@ -84,6 +84,7 @@ final class Melder: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UNUserNotificationCenterDelegate {
+    private var thema: NSKeyValueObservation?
     /// Haelt den Takt auch bei verdecktem Fenster; der Mac darf trotzdem schlafen.
     let wach = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Kursmarken pruefen")
     var fenster: NSWindow!
@@ -117,6 +118,13 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         fenster.minSize = NSSize(width: 420, height: 480)
         fenster.isReleasedWhenClosed = false
         fenster.contentView = web
+        /* Die Seite nennt ihre Hintergrundfarbe (hell oder dunkel); das Fenster zieht mit. */
+        thema = web.observe(\.themeColor) { [weak self] w, _ in
+            guard let self, let f = w.themeColor?.usingColorSpace(.sRGB) else { return }
+            self.fenster.backgroundColor = f
+            w.underPageBackgroundColor = f
+            self.fenster.appearance = NSAppearance(named: f.brightnessComponent > 0.5 ? .aqua : .darkAqua)
+        }
         fenster.center()
         fenster.setFrameAutosaveName("Hauptfenster")
         vorne(UserDefaults.standard.bool(forKey: "vorne"))
