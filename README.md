@@ -159,8 +159,10 @@ Wechselkurs und Zeitzone. Für 0700.HK steigt das R² gegen den Hang Seng auf
 
 *Jede Schätzung bekommt ihre Unsicherheit mitgeliefert.* Neben dem Beta steht
 das R² und bei Werten unter 0,20 der Hinweis, dass das Beta dort schlecht
-bestimmt ist. Neben dem Alpha steht die t-Statistik: Erst ab etwa |t| > 2 ist
-es von null zu unterscheiden. Auf 13 Titeln über fünf Jahre erreicht das kein
+bestimmt ist. Neben dem Alpha steht der Bereich, in dem es mit rund 95 %
+Sicherheit liegt: Schließt er die Null ein (|t| unter 2), ist es nicht von Zufall
+zu unterscheiden. Der einfache Standardfehler ist dafür richtig geeicht, und ein
+auffälliges Alpha schrumpft danach deutlich (`scripts/alpha_befund.js`). Auf 13 Titeln über fünf Jahre erreicht das kein
 einziger – was genau dem Befund von Carhart (1997) entspricht.
 
 Der risikofreie Zins kommt aus `^TNX`, der 10-jährigen US-Staatsanleihe, über

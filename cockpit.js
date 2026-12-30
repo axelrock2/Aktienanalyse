@@ -1192,7 +1192,7 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpEk: ["Eigenkapitalkosten",
       "Die Rendite, die ein Anleger für dieses Risiko verlangen sollte: E(R) = Rf + β × Marktrisikoprämie.\n\nRf ist die heutige Rendite einer zehnjährigen Staatsanleihe in der Währung der Aktie, die Marktrisikoprämie eine Annahme (Standard 5,5 %, einstellbar in config.js). Eingesetzt wird das nach Blume bereinigte Beta, weil es um künftige Kosten geht.\n\nDieselbe Formel liefert den Abzinsungssatz der DCF-Bewertung. Keine Messung, sondern eine Rechnung aus zwei Annahmen – entsprechend grob."],
     cpAlpha: ["Jensens Alpha",
-      "Die Rendite über das hinaus, was das Beta erklärt: α = Ri − [Rf + β × (Rm − Rf)], hier der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet. Rf ist der Geldmarktzins des jeweiligen Monats, nicht der heutige.\n\nEntscheidend ist die t-Statistik daneben: Erst ab etwa |t| > 2 ist das Alpha von null zu unterscheiden. Darunter ist es Zufall, auch wenn die Zahl groß aussieht.\n\nAlpha ist rückblickend. Carhart (1997) hat gezeigt, dass scheinbares Können von Fondsmanagern fast vollständig durch Faktor-Exposure erklärbar war."],
+      "Die Rendite über das hinaus, was das Beta erklärt: α = Ri − [Rf + β × (Rm − Rf)], hier der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet. Rf ist der Geldmarktzins des jeweiligen Monats, nicht der heutige.\n\nEntscheidend ist der Bereich daneben: Dort liegt das wahre Alpha mit rund 95 % Sicherheit. Schließt er die Null ein (|t| unter 2), lässt sich das Alpha nicht von Zufall unterscheiden, auch wenn die Zahl groß aussieht.\n\nAlpha ist rückblickend und schrumpft. Nachgemessen an den US-Aktien der Watchlist seit 2006: Wo es auffällig war (t zwischen 2 und 3), lag es im Schnitt bei 24 % pro Jahr, in den fünf Jahren danach bei 9 %. Selbst das ist noch geschönt, weil Aktien, die es heute nicht mehr in die Liste schaffen, fehlen. Carhart (1997) hat gezeigt, dass scheinbares Können von Fondsmanagern fast vollständig durch Faktor-Exposure erklärbar war."],
     cpSharpe: ["Sharpe-Verhältnis",
       "Überrendite je Einheit Schwankung: Mittelwert der monatlichen Überschussrenditen × 12, geteilt durch ihre Streuung × √12. Abgezogen wird der Geldmarktzins des jeweiligen Monats. Zähler und Nenner stammen aus denselben Monaten, Ausschüttungen sind enthalten.\n\nDie daneben genannte Rendite p. a. ist die tatsächliche Wertentwicklung (geometrisch) und liegt deshalb etwas unter dem Mittelwert.\n\nNegativ heißt: Der Titel hat weniger gebracht als risikoloses Anlegen, bei vollem Risiko."],
     cpMom: ["Momentum (12-1)",
@@ -1222,7 +1222,7 @@ if (typeof INFO === "object" && typeof INFO_LABELS === "object") {
     cpKorrRest: ["Korrelation zum Rest des Depots",
       "Wie gleichförmig sich diese Position und der gesamte übrige Depotbestand bewegen, auf Monatsbasis.\n\nDas ist die Zahl, die „diversifiziert dieser Titel?“ beantwortet – nicht die Korrelation zu einem einzelnen anderen Titel. Niedrig heißt: Die Position geht ihren eigenen Weg und senkt dadurch das Gesamtrisiko, selbst wenn sie für sich genommen stark schwankt.\n\nMarkowitz (1952): Genau darum geht es. Zwei schwankungsreiche Titel mit niedriger Korrelation ergeben zusammen ein ruhigeres Depot als ein einzelner ruhiger Titel vermuten lässt."],
     cpAlphaReg: ["Alpha der Faktor-Regression",
-      "Was nach Abzug der Faktoren übrig bleibt: der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet.\n\nCarhart (1997) untersuchte damit Investmentfonds und fand, dass ihre scheinbare „Hot Hand“ fast vollständig durch Momentum-Exposure und Kosten erklärbar war – nicht durch Können. Dauerhaft war nur die Underperformance der schlechtesten Fonds.\n\nOhne gesicherte t-Statistik ist ein Alpha kein Können, sondern Streuung. Und es ist rückblickend: Dass etwas übrig blieb, sagt nicht, dass es wieder übrig bleibt."],
+      "Was nach Abzug der Faktoren übrig bleibt: der Achsenabschnitt der Regression, auf ein Jahr hochgerechnet.\n\nCarhart (1997) untersuchte damit Investmentfonds und fand, dass ihre scheinbare „Hot Hand“ fast vollständig durch Momentum-Exposure und Kosten erklärbar war – nicht durch Können. Dauerhaft war nur die Underperformance der schlechtesten Fonds.\n\nSchließt der Bereich daneben die Null ein, ist das Alpha nicht von Streuung zu unterscheiden. Und es ist rückblickend: Dass etwas übrig blieb, sagt nicht, dass es wieder übrig bleibt."],
   });
   Object.assign(INFO_LABELS, {
     "faktor größe": "cpGroesse", "faktor wert": "cpWert",
@@ -1264,6 +1264,24 @@ function cpLadungName(k) {
 }
 
 /** Eine Zeile im Cockpit: Name, Wert, Einordnung. */
+/* Was die Schaetzung hergibt: der Bereich, in dem das wahre Alpha mit rund 95 %
+   Sicherheit liegt, statt nur einer t-Zahl. Der einfache Standardfehler ist
+   richtig geeicht: Ohne Alpha ueberschreitet |t| die 2 in 4 % der Faelle, mit
+   Newey & West waeren es 7 %. Gemessen in scripts/alpha_befund.js. */
+function cpAlphaBereich(alpha, t) {
+  if (alpha == null || !t || !isFinite(t)) return null;
+  const rand = 2 * Math.abs(alpha / t);
+  return { von: alpha - rand, bis: alpha + rand, stufe: Math.abs(t) > 3 ? 2 : Math.abs(t) > 2 ? 1 : 0 };
+}
+function cpAlphaNotiz(alpha, t) {
+  const b = cpAlphaBereich(alpha, t);
+  if (!b) return "";
+  return `wahrscheinlich zwischen ${cpP(b.von, 0)} und ${cpP(b.bis, 0)}, `
+    + ["also <b>nicht von null zu unterscheiden</b>",
+       "also <b>auffällig</b> – bei 100 Aktien kommt das rund viermal durch Zufall vor",
+       `also <b class="cp-ok">kaum Zufall</b>, aber kein Versprechen`][b.stufe]
+    + ` (t = ${cpZ(t, 1)})`;
+}
 function cpZeile(name, wert, note, klasse) {
   return `<div class="cp-z">
     <span class="cp-n">${name}${typeof infoFuer === "function" ? infoFuer(name) : ""}</span>
@@ -1307,10 +1325,8 @@ function cpZeige(out, erg, bench, rf, chart, item) {
       ${cpZeile("Eigenkapitalkosten", cpP(cm.ekKosten),
          `${cpP(rf.wert)} Zins + ${cpZ(cm.betaAdj)} (bereinigtes Beta) × ${cpP(AK_CONFIG.capm.marktpraemie)} Prämie`)}
       ${cpZeile("Jensens Alpha", cpP(cm.alphaJahr),
-         cm.tAlpha == null ? "" : cm.alphaSignifikant
-           ? `t = ${cpZ(cm.tAlpha, 1)} – <b class="cp-ok">von null zu unterscheiden</b>`
-           : `t = ${cpZ(cm.tAlpha, 1)} – <b>nicht von null zu unterscheiden</b>`,
-         cm.alphaJahr >= 0 ? "up" : "down")}
+         cpAlphaNotiz(cm.alphaJahr, cm.tAlpha),
+         cm.alphaSignifikant ? (cm.alphaJahr >= 0 ? "up" : "down") : "")}
       ${cpZeile("Sharpe-Verhältnis", cpZ(cm.sharpe),
          cm.cagr != null ? `${cpP(cm.cagr)} p. a. über ${cm.n} Monate, sicheres Geld ${cpP(cm.rfMittel)}` : "",
          cm.sharpe == null ? "" : cm.sharpe >= 0.5 ? "up" : cm.sharpe < 0 ? "down" : "")}`;
@@ -1429,9 +1445,7 @@ function cpZeige(out, erg, bench, rf, chart, item) {
       ${cpZeile("Erklärte Varianz", cpP(c.r2adj, 0),
          `${cpP(c.r2adj, 0)} der monatlichen Kursbewegung erklären Markt, Größe, Wert und Momentum`)}
       ${cpZeile("Alpha p. a.", cpP(c.alpha),
-         c.tAlpha == null ? "" : sig
-           ? `t = ${cpZ(c.tAlpha, 1)} – <b class="cp-ok">bleibt nach Abzug der Faktoren übrig</b>`
-           : `t = ${cpZ(c.tAlpha, 1)} – <b>nicht von null zu unterscheiden</b>`,
+         cpAlphaNotiz(c.alpha, c.tAlpha),
          sig ? (c.alpha >= 0 ? "up" : "down") : "")}
       ${c.ladungen.map(lad).join("")}
       ${lohnt ? cpZeile("Fünf Faktoren statt vier", "+" + cpP(rg.zugewinn, 1),
@@ -1444,8 +1458,9 @@ function cpZeige(out, erg, bench, rf, chart, item) {
           nennenswerten Zugewinn${rg.zugewinn != null ? ` (${cpP(rg.zugewinn, 1)} bereinigtes R²)` : ""} –
           deshalb steht hier das Vierfaktorenmodell.`}
         <br>Carharts Befund: Die scheinbare Treffsicherheit erfolgreicher Fondsmanager
-        ließ sich fast vollständig durch Faktor-Exposure und Kosten erklären. Ein Alpha ohne
-        gesicherte t-Statistik ist kein Können, sondern Streuung. Rückblickend, nicht prognostisch.</p>
+        ließ sich fast vollständig durch Faktor-Exposure und Kosten erklären. Schließt der
+        Bereich beim Alpha die Null ein, ist es nicht von Streuung zu unterscheiden.
+        Rückblickend, nicht prognostisch.</p>
     </div>`;
   } else if (rg && rg.grund) {
     regHtml = `<div class="cp-teil">
