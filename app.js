@@ -2148,6 +2148,7 @@ function favsLive() {
 /* still: vorhandene Karten behalten und nur ihre Werte erneuern. Sonst blitzte
    bei jedem Takt die ganze Uebersicht als leeres Geruest auf. */
 function renderFavs(still, live = false) {
+  siBald();
   if (News.loaded) renderNews();
   const area = $("#favarea"), favs = Favs.list();
   if (still === true && favs.length) {

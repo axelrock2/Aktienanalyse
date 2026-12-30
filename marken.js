@@ -9,7 +9,7 @@ const Marken = {
   schreibe(sym, liste) {
     const m = this.alle();
     if (liste.length) m[sym] = liste; else delete m[sym];
-    try { localStorage.setItem("ak.marken", JSON.stringify(m)); } catch (e) {}
+    try { localStorage.setItem("ak.marken", JSON.stringify(m)); siBald(); } catch (e) {}
   },
   setze(sym, neu) {
     this.schreibe(sym, [...this.von(sym).filter(m => !(m.art === neu.art && m.p === neu.p)), neu]);

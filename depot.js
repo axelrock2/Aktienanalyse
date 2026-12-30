@@ -58,7 +58,7 @@ const Depot = {
   },
 
   save() {
-    try { localStorage.setItem(DEPOT_KEY, JSON.stringify(this.items || [])); tbBald(); return true; }
+    try { localStorage.setItem(DEPOT_KEY, JSON.stringify(this.items || [])); tbBald(); siBald(); return true; }
     catch (e) { return false; }
   },
   add(p) {
@@ -557,6 +557,7 @@ async function renderDepot() {
       <button class="dp-btn primary" id="dpadd">+ Position</button>
       <button class="dp-btn" id="dpexport">Sicherung speichern</button>
       <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
+      <span class="si-stand"></span>
     </div>
     <div class="dp-charts">
       <div class="dp-panel">
@@ -590,6 +591,7 @@ async function renderDepot() {
   if (series) dpDrawLine(series);
   dpDrawPie(rows);
   dpWireActions();
+  siBald();
 }
 
 /* Zelle mit Kurs in Anzeigewährung; Originalwährung als kleiner Zusatz,
@@ -1248,14 +1250,14 @@ function dpPaintSugg(rows, pick) {
 
 /* ---------- Sicherung ---------- */
 function dpExport() {
-  const payload = { app: "aktien-cockpit-depot", version: 2,
-                    exported: new Date().toISOString(), positions: Depot.list(), favoriten: Favs.list(), marken: Marken.alle() };
+  const inhalt = siInhalt(), payload = { app: "aktien-cockpit-depot", version: 2, exported: new Date().toISOString(), ...inhalt };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "depot-" + new Date().toISOString().slice(0, 10) + ".json";
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  siMerke(inhalt);
 }
 
 function dpImport() {
@@ -1271,9 +1273,12 @@ function dpImport() {
         const favs = (Array.isArray(d.favoriten) ? d.favoriten : []).filter(f => f && typeof f.s === "string" && !Favs.has(f.s));
         for (const f of favs) Favs.add({ s: f.s, n: String(f.n || f.s), c: String(f.c || ""), e: String(f.e || ""), sec: String(f.sec || ""), etf: !!f.etf });
         if (d.marken) Marken.einlesen(d.marken);
+        if (d.gewichte && typeof d.gewichte === "object") cpGewichteSetzen(d.gewichte);
+        /* Was in der Datei steht, ist gesichert - zum Zeitpunkt der Datei. */
+        const merke = positions => siMerke({ positions, favoriten: Array.isArray(d.favoriten) ? d.favoriten : [], marken: d.marken || {}, gewichte: d.gewichte || null }, Date.parse(d.exported) || Date.now());
         let arr = Array.isArray(d) ? d : (d.positions || d.tx);
         /* Sicherung ohne Depot: Die Favoriten sind dann schon alles. */
-        if (Array.isArray(d.favoriten) && Array.isArray(arr) && !arr.length) return;
+        if (Array.isArray(d.favoriten) && Array.isArray(arr) && !arr.length) { merke([]); return; }
         if (!Array.isArray(arr)) throw new Error("Format");
 
         /* Ältere Sicherungen enthalten Transaktionen – umrechnen */
@@ -1309,7 +1314,7 @@ function dpImport() {
         if (!clean.length) throw new Error("leer");
         const cnt = Depot.list().length;
         if (cnt && !confirm(`Die vorhandenen ${cnt} Positionen werden durch ${clean.length} aus der Datei ersetzt. Fortfahren?`)) return;
-        Depot.replaceAll(clean);
+        Depot.replaceAll(clean); merke(clean);
         renderDepot();
       } catch (e) {
         alert("Die Datei konnte nicht gelesen werden. Erwartet wird eine Sicherung aus diesem Cockpit.");

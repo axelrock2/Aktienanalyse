@@ -175,6 +175,14 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     const roh = { kaeufe: [{ d: "2026-01-05", x: "2", p: "10" }, { d: "quatsch", x: 1, p: 1 }, null, { d: "2026-01-06", x: 1, p: -3 }], plan: { rate: 5, takt: 7, ab: "2026-01-05", k: 1 } };
     const sb = M.dpKaeufeSauber(roh); pruef("Einlesen: Unbrauchbares faellt weg", sb.kaeufe.length === 1 && sb.shares === 2 && sb.plan === undefined && Object.keys(M.dpKaeufeSauber({ shares: 3 })).length === 0); }
 
+  console.log("Sicherung");
+  { const p = { sym: "A", shares: 3, avgEur: 10, since: "", kaeufe: [{ d: "2026-01-05", x: 2, p: 10 }, { d: "2026-02-05", x: 1, p: 10, s: 1 }], plan: { rate: 10, takt: 1, ab: "2026-02-05", k: 1 } };
+    const i = { positions: [p, { sym: "B", shares: 1, avgEur: 5 }], favoriten: [{ s: "X" }, { s: "Y" }], marken: { X: [{ art: "kurs", p: 5, auf: true }] } }, a = M.siAbdruck(i);
+    pruef("Reihenfolge und nachgetragene Sparplankaeufe aendern nichts", M.siAbdruck({ ...i, positions: [i.positions[1], { ...p, shares: 4, kaeufe: [...p.kaeufe, { d: "2026-03-05", x: 1, p: 9, s: 1 }], plan: { ...p.plan, k: 2 } }], favoriten: [{ s: "Y" }, { s: "X" }] }) === a);
+    pruef("eigene Aenderungen werden bemerkt", [{ favoriten: [{ s: "X" }] }, { marken: {} }, { positions: [p, { sym: "B", shares: 2, avgEur: 5 }] }, { positions: [{ ...p, kaeufe: [{ d: "2026-01-05", x: 2, p: 11 }] }, i.positions[1]] }].every(x => M.siAbdruck({ ...i, ...x }) !== a));
+    const T = 864e5, j = 100 * T, f = (s, leer) => M.siLage(s, "neu", leer, j).faellig;
+    pruef("Erinnerung nach 30 Tagen, nur bei Aenderung, nicht im Aufschub", f({ am: 70 * T, abdruck: "alt" }) && !f({ am: 71 * T, abdruck: "alt" }) && !f({ am: 1, abdruck: "neu" }) && f({ erst: 60 * T }) && !f({ erst: 90 * T }) && !f({}) && !f({ erst: 1 }, true) && !f({ am: 1, abdruck: "alt", spaeter: 101 * T })); }
+
   console.log("Excel-Modell");
   { M.Fundamentals.data = { MCD: { fx: 1, markt: { marketCap: 200e9, kursWaehrung: "USD", totalDebt: 54e9, netCash: -53e9 }, sec: { waehrung: "USD", sharesOutstanding: 1661e6, miete: 14e9, cashFlowOps: 10e9, capex: 3e9 },
       dcf: { je_wacc: { "9.0": {} }, basis_fcf_mio: 8000, wachstum_phase1: 5, wachstum_phase2: 2.5, beta: 0.5, stichtag: "2025-12-31" } } };
