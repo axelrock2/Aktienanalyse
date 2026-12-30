@@ -489,6 +489,7 @@ async function renderDepot() {
         Wertentwicklung und Gewichtung.</p>
         <div class="dp-acts">
           <button class="dp-btn primary" id="dpadd">+ Position anlegen</button>
+          <button class="dp-btn" id="dpbild">Aus Bildschirmfoto</button>
           <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
         </div>
         <p class="dp-warn">Depotdaten werden ausschließlich in diesem Browser gespeichert und
@@ -555,6 +556,7 @@ async function renderDepot() {
 
     <div class="dp-acts">
       <button class="dp-btn primary" id="dpadd">+ Position</button>
+      <button class="dp-btn" id="dpbild">Aus Bildschirmfoto</button>
       <button class="dp-btn" id="dpexport">Sicherung speichern</button>
       <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
       <span class="si-stand"></span>
@@ -1330,6 +1332,7 @@ function dpWireActions() {
   const box = $("#depotbody");
   const on = (sel, fn) => { const n = box.querySelector(sel); if (n) n.onclick = fn; };
   on("#dpadd", () => dpOpenForm(null));
+  on("#dpbild", biOeffne);
   on("#dpexport", dpExport);
   on("#dpimport", dpImport);
   box.querySelectorAll(".dp-tab").forEach(b => b.onclick = () => {

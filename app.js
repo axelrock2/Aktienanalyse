@@ -2013,7 +2013,7 @@ async function initDB() {
   try {
     const st = stand(1);
     textStand(state, st, "Datenbank lädt");
-    DB.rows = await ladeJson("data/tickers.json", st, 1832183, { cache: "force-cache" });
+    DB.rows = await ladeJson("data/tickers.json?v=2", st, 1832183, { cache: "force-cache" });
     DB.norm = DB.rows.map(r => suchNorm(r[0] + " " + r[1]));
     DB.ready = true;
     /* Der Chancenraum steht oft schon, bevor die Namen da sind - dann traegt er

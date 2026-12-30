@@ -1,0 +1,32 @@
+name: Werte auf Plausibilitaet pruefen
+
+on:
+  workflow_run:
+    workflows: ["Fundamentaldaten aktualisieren"]
+    types: [completed]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefung
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Der Stand nach dem Datenlauf, nicht der davor.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Werte pruefen
+        run: node scripts/pruefe_werte.js

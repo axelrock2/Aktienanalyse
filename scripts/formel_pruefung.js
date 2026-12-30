@@ -35,6 +35,32 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   const pence = await M.inWaehrung(reihe([500, 600], null, { currency: "GBp" }), "USD");
   pruef("500 Pence sind bei 0,5 Pfund je Dollar 10 Dollar", nah(pence.c[0], 10));
 
+  console.log("Depot aus Bildschirmfoto");
+  pruef("Zahlen in deutscher und englischer Schreibweise", [["1.284,37 €", 1284.37], ["$1,284.37", 1284.37], ["−8,41 %", -8.41], ["61,482 Stück", 61.482], ["12.5", 12.5], ["1.234.567", 1234567], ["1.234", 1234], ["0,5", 0.5]].every(([t, v]) => M.biZahl(t) === v)
+    && M.biZahl("1.234", false) === 1.234 && M.biZahl("1,234", false) === 1234 && M.biZahl("–") === null && M.biKomma([{ wert: "1,284.37" }]) === false);
+  const zeile = (o, k = true) => M.biZeile({ name: "SAP", stueck: null, wert: "1.200,00 €", prozent: "+20,00 %", gewinn: null, richtung: "plus", ...o }, k);
+  pruef("Vorzeichen aus Pfeil oder Farbe, Widerspruch wird fraglich", zeile({ prozent: "▼ 28,33 %", richtung: "minus" }).pct === -0.2833 && zeile({ prozent: "28,33 %", richtung: "minus" }).pct === -0.2833
+    && zeile({ prozent: "-5,00 %", richtung: "plus" }).fraglich.has("pct") && zeile({ prozent: "5,00 %", richtung: "unklar" }).fraglich.has("pct") && zeile({ prozent: "null" }).pct === null);
+  const r1 = M.biRechne(zeile({}), 100), r2 = M.biRechne(zeile({ stueck: "10" }), 121);
+  pruef("Einstand = Wert / (1 + Veraenderung), Anteile aus Wert / Kurs", r1.shares === 12 && r1.geschaetzt && nah(r1.avgEur, 1000 / 12, 1e-5) && r2.shares === 10 && r2.avgEur === 100 && !r2.hinweise.length);
+  pruef("Falscher Titel faellt am Kurs auf, falsche Prozentzahl am Gewinn", M.biRechne(zeile({ stueck: "10" }), 160).hinweise.includes("kurs") && M.biRechne(zeile({ gewinn: "+200,00 €" }), 100).hinweise.length === 0 && M.biRechne(zeile({ gewinn: "+260,00 €" }), 100).hinweise.includes("widerspruch"));
+  pruef("Dollarbetraege werden umgerechnet, Totalverlust und fehlende Angaben geben keinen Einstand", nah(M.biRechne(zeile({}), 100, 0.9).shares, 10.8, 1e-9) && M.biRechne(zeile({ prozent: "-100,00 %", richtung: "minus" }), 100).avgEur === null && M.biRechne(zeile({ prozent: null }), 100).avgEur === null);
+  const paar = M.biAbgleich([zeile({ prozent: "+26,33 %" }), zeile({ name: "Tesla" })], [zeile({ prozent: "+28,33 %" }), zeile({ name: "Tesla" }), zeile({ name: "BASF" })]);
+  pruef("Zwei Durchgaenge: Abweichung und einzelne Zeile werden markiert", paar.length === 3 && paar[0].fraglich.has("pct") && paar[1].fraglich.size === 0 && paar[2].fraglich.has("zeile"));
+  pruef("Ueberlappende Bilder: die vollstaendige Zeile gewinnt", (v => v.length === 2 && v[0].pct === 0.2)(M.biVereine([[zeile({ prozent: null })], [zeile({}), zeile({ name: "Tesla" })]])));
+  pruef("Lange Bilder werden mit Ueberlappung geteilt, kurze nicht", M.biZuschnitt(1179, 2556).length === 1 && (t => t.length > 2 && t.every((x, i) => !i || x.y < t[i - 1].y + t[i - 1].h) && t.at(-1).y + t.at(-1).h === 9000)(M.biZuschnitt(1179, 9000)));
+  M.DB.rows = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/tickers.json"), "utf8"));
+  const fi = n => { const f = M.biFinde(n); return (f.sicher ? "" : "?") + (f.kand[0] ? f.kand[0].item.s : ""); };
+  pruef("Namen aus Broker-Apps finden das richtige Papier", [["Core MSCI World USD (Acc)", "EUNL.DE"], ["Vanguard FTSE All-World (Acc)", "VWCE.DE"], ["FTSE All-World USD (Dist)", "VGWL.DE"], ["Münchener Rück", "MUV2.DE"], ["Rheinmetall", "RHM.DE"], ["Volkswagen AG Vz.", "VOW3.DE"], ["Hermès", "RMS.PA"], ["Apple Inc.", "AAPL"], ["Bitcoin", "BTC-EUR"], ["AMD", "AMD"]].every(([n, s]) => fi(n) === s));
+  pruef("Mehrdeutige und unbekannte Namen gelten nie als sicher", ["MSCI World", "S&P 500 USD (Dist)", "Quatschfirma XYZ", ""].every(n => !M.biFinde(n).sicher));
+  pruef("Vorhandene Position: gleich, neuer Stand oder neu", M.biVorhaben({ shares: 10.1, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "gleich" && M.biVorhaben({ shares: 15, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "neuer stand" && M.biVorhaben({}, undefined) === "neu");
+
+  console.log("Taegliche Plausibilitaetspruefung");
+  const pw = require("./pruefe_werte.js");
+  pruef("Fehlender Teilumsatz und widerspruechliche Margen werden gemeldet, uebliche Abweichungen nicht", pw.pruefeQuellen("X", { sec: { revenue: 330, netIncome: 1440, grossProfit: 4600 }, markt: { profitMargin: 0.14 } }).length === 2
+    && pw.pruefeQuellen("X", { sec: { revenue: 100, netIncome: 60 }, markt: { profitMargin: 0.1 } }).length === 1 && pw.pruefeQuellen("X", { sec: { revenue: 100, netIncome: 28 }, markt: { profitMargin: 0.036 } }).length === 0);
+  pruef("Unmoegliche Werte werden gemeldet, Extreme und Worte nicht", pw.pruefeWerte("X", { KGV: "0,4", "Umsatz p. a.": "781,7 %" }, M.biZahl).length === 2 && pw.pruefeWerte("X", { KGV: "Verlust", "Zyklusbereinigtes KGV": "490,5", "Eigenkapitalrendite": "231,4 %" }, M.biZahl).length === 0);
+
   console.log("Art des Wertpapiers");
   const art = M.wertpapierArt;
   pruef("Vorzugsaktien am Kuerzel oder Namen erkannt", ["FRT-PC", "FTS-PH.TO", "PUK-P"].every(x => art(x) === "vorzug") && art("AGNCL", "AGNC 7.75% Series G Preferred Stock") === "vorzug");

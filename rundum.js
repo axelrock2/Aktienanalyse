@@ -227,7 +227,9 @@ function rundum(ein) {
     const nd = !fin && netto != null && ebit > 0 ? Math.max(0, netto) / ebit : null;
     dazu("Qualität", "Schulden", nd, v => v === 0 ? "keine Nettoschuld" : zz(v) + " × EBIT", rdUrteil("schuld", nd), "Jahre, bis der Betriebsgewinn die Nettoschulden tilgt. Gut bis 2, hoch ab 5.");
 
-    const cagr = k => { for (const n of [3, 2]) if (w(k) > 0 && w(k, n) > 0) return Math.pow(w(k) / w(k, n), 1 / n) - 1; return null; };
+    /* War der Gewinn im Startjahr groesser als der Umsatz, lebte die Firma von Beteiligungen.
+       Wachstum ab einem Rest-Umsatz sagt dann nichts (Compagnie du Cambodge: +782 % im Jahr). */
+    const cagr = k => { for (const n of [3, 2]) if (w(k) > 0 && w(k, n) > 0 && !(k === "revenue" && w("netIncome", n) > w(k, n))) return Math.pow(w(k) / w(k, n), 1 / n) - 1; return null; };
     const ug = cagr("revenue"), gg = cagr("netIncome");
     dazu("Wachstum", "Umsatz p. a.", ug, v => pz(v, 1), rdUrteil("umsatz", ug), "Mittel über bis zu drei Jahre. Stark ab 8 %.");
     dazu("Wachstum", "Gewinn p. a.", gg, v => pz(v, 1), rdUrteil("gewinn", gg), "Mittel über bis zu drei Jahre. Ohne Wert, wenn ein Jahr Verlust brachte.");
