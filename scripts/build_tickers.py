@@ -119,6 +119,9 @@ def kurse(symbole):
     return alle, offen
 
 
+ERTRAG = re.compile(r"\b(acc|accu\w*|dist|distr\w*|1c|1d)\b", re.I)
+
+
 def namensworte(s: str):
     s = unicodedata.normalize("NFD", s.replace("ß", "ss").replace("ø", "o").replace("Ø", "O").replace("æ", "ae"))
     return [w for w in re.split(r"[^a-z0-9]+", s.encode("ascii", "ignore").decode().lower()) if w and w not in FUELL]
@@ -193,7 +196,8 @@ def main() -> None:
             rows.append(min(gut, key=lambda z: (ETF_PRIO[z[3]], -(da[z[0]][1] // 86400), len(z[0]), z[0])))
     n_etf = len(rows) - n_equ
     for z in rows:
-        if fremder_name(z[1], da[z[0]][0]):
+        # Thesaurierend oder ausschuettend sind zwei Papiere. Fehlt das bei uns, sagt es die Kursquelle.
+        if fremder_name(z[1], da[z[0]][0]) or (z[5] == "ETF" and not ERTRAG.search(z[1]) and ERTRAG.search(da[z[0]][0])):
             z[1] = fix_text(da[z[0]][0].strip())
             umbenannt += 1
     # Wer aus seiner Groessenklasse schrumpft, soll nicht aus der Suche fallen: Was schon

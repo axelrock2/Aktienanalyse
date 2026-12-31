@@ -51,6 +51,9 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("Lange Bilder werden mit Ueberlappung geteilt, kurze nicht", M.biZuschnitt(1179, 2556).length === 1 && (t => t.length > 2 && t.every((x, i) => !i || x.y < t[i - 1].y + t[i - 1].h) && t.at(-1).y + t.at(-1).h === 9000)(M.biZuschnitt(1179, 9000)));
   M.DB.rows = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/tickers.json"), "utf8"));
   const fi = n => { const f = M.biFinde(n); return (f.sicher ? "" : "?") + (f.kand[0] ? f.kand[0].item.s : ""); };
+  pruef("Zusaetze der Apps: ADR, einzige Gattung, China A, zwei Gattungen, Fonds wie Aktie",
+    [["Sanofi (ADR)", "SNY"], ["Visa (A)", "V"], ["MSCI China A USD (Acc) iShares", "36BZ.DE"], ["Uniswap", "UNI7083-EUR"], ["Apollo", "?APO"]].every(([n, s]) => fi(n) === s) && fi("EQT")[0] === "?" && fi("Under Armour").startsWith("?UA"),
+    ["Sanofi (ADR)", "Visa (A)", "MSCI China A USD (Acc) iShares", "Uniswap", "Apollo", "EQT", "Under Armour"].map(fi).join(" "));
   pruef("Namen aus Broker-Apps finden das richtige Papier", [["Core MSCI World USD (Acc)", "EUNL.DE"], ["Vanguard FTSE All-World (Acc)", "VWCE.DE"], ["FTSE All-World USD (Dist)", "?VGWL.DE"], ["FTSE All-World USD (Acc)", "?VWCE.DE"], ["Siemens", "SIE.DE"], ["Mastercard", "MA"], ["Münchener Rück", "MUV2.DE"], ["Rheinmetall", "RHM.DE"], ["Volkswagen AG Vz.", "VOW3.DE"], ["Hermès", "RMS.PA"], ["Apple Inc.", "AAPL"], ["Bitcoin", "BTC-EUR"], ["AMD", "AMD"]].every(([n, s]) => fi(n) === s));
   pruef("Mehrdeutige und unbekannte Namen gelten nie als sicher", ["MSCI World", "S&P 500 USD (Dist)", "Quatschfirma XYZ", ""].every(n => !M.biFinde(n).sicher));
   pruef("Vorhandene Position: gleich, neuer Stand oder neu", M.biVorhaben({ shares: 10.1, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "gleich" && M.biVorhaben({ shares: 15, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "neuer stand" && M.biVorhaben({}, undefined) === "neu");
@@ -193,6 +196,15 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     const idx = { ...reihe(a0) }, dv = { ...reihe(c0, a0) };          // gleiche Gesamtrendite, einmal ausgeschuettet
     const s = M.depotSeries([{ sym: "D", shares: 10, avg: c0[50], since: new Date(dv.t[50]).toISOString().slice(0, 10) }], new Map([["D", dv]]), idx, () => 1);
     pruef("ausgeschuettet oder einbehalten: gleiche Gesamtrendite, gleicher Endwert", Math.abs(s.compare.depotEnd / s.compare.benchEnd - 1) < 1e-9);
+    { const wt = c0.map((_, i) => 100 + 20 * Math.sin(i / 20)), w = M.depotSeries([{ sym: "D", shares: 1, avg: 80 }], new Map([["D", reihe(wt)]]), idx, () => 1).value;
+      pruef("Kurve ohne Kaufdatum zeigt die Kursbewegung, keinen geraden Strich", w.filter((x, i) => i && x < w[i - 1]).length > 100);
+      const eb = c0.map((_, i) => 100 + 20 * Math.sin(i * 2 * Math.PI / (n - 1)) + i * 1e-6), f = M.depotSeries([{ sym: "D", shares: 1, avg: 60 }], new Map([["D", reihe(eb)]]), idx, () => 1).value;
+      pruef("Kaum veraenderter Kurs: Kurve bleibt im Rahmen", nah(f[0], 60, 1e-9) && nah(f.at(-1), eb.at(-1), 1e-9) && Math.max(...f) < 125 && Math.min(...f) > 55); }
+    { const neu = Object.fromEntries(Object.entries(dv).map(([k, v]) => [k, Array.isArray(v) ? v.slice(-20) : v])), K = new Map([["D", dv], ["N", neu]]), N = { sym: "N", shares: 1, avg: neu.c[0] * 0.5 };
+      const o = M.depotSeries([{ sym: "D", shares: 10, avg: 90 }], K, idx, () => 1), m = M.depotSeries([{ sym: "D", shares: 10, avg: 90 }, N], K, idx, () => 1);
+      pruef("Ein Boersenneuling staucht die Depotkurve nicht, sein Wert zaehlt mit", m.t.length === o.t.length && nah(m.value.at(-1), 10 * dv.c.at(-1) + neu.c.at(-1), 1e-9) && nah(m.value[0], 900 + neu.c[0] * 0.5, 1e-9));
+      const tag = i => new Date(dv.t[i]).toISOString().slice(0, 10), z = M.depotSeries([{ sym: "D", shares: 10, avg: 90, since: tag(50) }, { ...N, since: tag(n - 25) }], K, idx, () => 1);
+      pruef("Zeichnung vor dem ersten Handelstag geht nicht verloren", z.t[0] <= dv.t[51] && nah(z.value.at(-1), 10 * dv.c.at(-1) * (a0.at(-1) / a0[50]) / (c0.at(-1) / c0[50]) + neu.c.at(-1) * (neu.a.at(-1) / neu.a[0]) / (neu.c.at(-1) / neu.c[0]), 1e-6), `${z.value.at(-1)}`); }
     const zu = M.depotSeries([{ sym: "D", shares: 10, avg: c0[50] * 1.1, since: new Date(dv.t[50]).toISOString().slice(0, 10) }], new Map([["D", dv]]), idx, () => 1);
     pruef("wer 10 % ueber Kurs kaufte, liegt um 1/1,1 zurueck", nah(zu.compare.depotEnd / zu.compare.benchEnd, 1 / 1.1)); }
 

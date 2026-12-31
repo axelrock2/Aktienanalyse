@@ -109,6 +109,8 @@ async function depotEnsureFx(currencies) {
 }
 
 /* ---------- Kurs zu einem Zeitpunkt ---------- */
+/** Nachkommastellen: sonst stuenden bei Krypto 0,002 Anteile oder ein Kurs von 0,2 da. */
+const dpStellen = (v, sonst) => v > 0 && v < 1 ? Math.min(8, 3 - Math.floor(Math.log10(v))) : sonst;
 function priceAtFactory(chart, feld = "c") {
   const reihe = chart && (chart[feld] || chart.c);
   let i = 0;
@@ -172,19 +174,22 @@ function depotSeries(positions, charts, bench, rateOf) {
     return (Number(p.avg) > 0 && r != null) ? Number(p.avg) * r : null;
   };
 
+  const beginnNeu = p => { const t = charts.get(p.sym).t[0]; return t > bench.t[bench.t.length - 1] - 365 * 86400000 ? t : -Infinity; };
   /* Je Kauf ein Ereignis; ohne einzelne Kaeufe ist die ganze Position eines. */
   const kaeufe = usable.flatMap(p => (p.kaeufe || [{ d: p.since, x: p.shares }]).map(k => ({
-    ts: k.d ? Date.parse(k.d + "T00:00:00Z") : null, sym: p.sym, cur: curOf(p), qty: k.x,
+    /* Zeichnung vor dem ersten Handelstag: zaehlt ab dem ersten Kurs. */
+    ts: k.d ? Math.max(Date.parse(k.d + "T00:00:00Z"), beginnNeu(p)) : null, sym: p.sym, cur: curOf(p), qty: k.x,
     costPerShare: k.p > 0 ? (rateOf("EUR") != null ? k.p * rateOf("EUR") : null) : costPS(p) })));
   const sinceList = kaeufe.map(k => k.ts);
   const allDated = sinceList.every(x => x != null && isFinite(x));
 
   /* frühestmöglicher gemeinsamer Datenbeginn */
   let dataStart = bench.t[0];
-  for (const p of usable) {
-    const ch = charts.get(p.sym);
-    if (ch && ch.t.length) dataStart = Math.max(dataStart, ch.t[0]);
-  }
+  /* Ein Boersenneuling soll die Kurve des ganzen Depots nicht auf seine wenigen Wochen
+     stauchen: Unter einem Jahr Kursgeschichte zaehlt er hier nur, wenn alle so jung sind. */
+  const beginn = p => charts.get(p.sym).t[0], jahr = bench.t[bench.t.length - 1] - 365 * 86400000;
+  const alt = usable.filter(p => beginn(p) <= jahr);
+  for (const p of alt.length ? alt : usable) dataStart = Math.max(dataStart, beginn(p));
 
   /* ---------- A) exakter Verlauf mit Kaufdaten ---------- */
   if (allDated) {
@@ -261,11 +266,15 @@ function depotSeries(positions, charts, bench, rateOf) {
 
   /* Roh-Marktwert der heutigen Zusammensetzung je Tag (nur zur Formgebung) */
   const raw = [];
+  /* Frische Leser: priceAtFactory laeuft nur vorwaerts, und die aus px stehen seit "now" am Ende.
+     Mit ihnen fehlte jeder fruehere Kurs, und die Kurve war immer ein gerader Strich. */
+  for (const p of usable) px.set(p.sym, priceAtFactory(charts.get(p.sym)));
   for (const d of grid) {
     let v = 0, ok = true;
     for (const pt of parts) {
       const f = px.get(pt.sym);
-      const pr = f ? f(d) : null;
+      /* Vor dem Boersengang: erster Kurs, also keine Bewegung. */
+      const pr = f ? f(d) ?? (alt.length && !alt.some(p => p.sym === pt.sym) ? charts.get(pt.sym).c[0] : null) : null;
       if (pr == null) { ok = false; break; }
       v += pt.shares * pr * pt.r;
     }
@@ -287,15 +296,14 @@ function depotSeries(positions, charts, bench, rateOf) {
     return C[lo];
   };
 
-  /* Form der Rohkurve beibehalten, aber so verschieben, dass sie beim Einstand
-     beginnt und beim aktuellen Wert endet. Das entspricht deiner realen
-     Rendite (Einstand -> heute), ohne einen erfundenen Vorlauf. */
+  /* Kursbewegung beibehalten, aber so eichen, dass sie beim Einstand beginnt und
+     beim aktuellen Wert endet: Der Faktor laeuft gleichmaessig von Einstand/Rohwert
+     auf 1. Durch die Kursaenderung zu teilen, liesse die Kurve ausschlagen, sobald
+     Anfang und Ende fast gleich sind. */
   const rawStart = raw[0], rawEnd = raw[raw.length - 1];
   const outT = [], outV = [], outB = [];
-  const denom = (rawEnd - rawStart);
   for (let i = 0; i < grid.length; i++) {
-    const shape = denom !== 0 ? (raw[i] - rawStart) / denom : i / (grid.length - 1);
-    const v = cost + (valueNow - cost) * shape;
+    const x = i / (grid.length - 1), v = raw[i] * (cost / rawStart * (1 - x) + valueNow / rawEnd * x);
     const bp = benchValueAt(grid[i]);
     if (bp == null || !isFinite(v)) continue;
     outT.push(grid[i]); outV.push(v);
@@ -439,7 +447,7 @@ async function depotBuildRows(st) {
       let chart = null, a = null;
       const teil = st.stueck(3);
       try {
-        chart = await teil.folge(loadChart(p.sym, spanne));
+        chart = await teil.folge(loadChart(p.sym, spanne, false, 2));
         charts.set(p.sym, chart);
         const bench = await teil.folge(loadBenchmark(chart.meta && chart.meta.currency));
         /* Fundamentaldaten mitgeben. Zuvor stand hier fest null - dadurch blieb
@@ -623,9 +631,9 @@ function dpRow(r) {
   }
   return `<tr data-sym="${esc(r.sym)}">
     <td class="dp-titel" data-open="${esc(r.sym)}" title="Analyse öffnen"><span class="dp-name">${esc(r.n)}</span><span class="dp-sym">${esc(r.sym)}${r.sec ? " · " + esc(dt(r.sec)) : ""}${r.plan ? " · Sparplan" : r.kaeufe && r.kaeufe.length > 1 ? ` · ${r.kaeufe.length} Buchungen` : ""}</span></td>
-    <td class="r">${fmtNum(r.shares, null, r.shares % 1 ? 3 : 0)}<span class="dp-orig">zu ${
-      r.avgConv != null ? `${fmtNum(r.avgConv, null, 2)} ${esc(depotCur())}` : `${fmtNum(r.avg, null, 2)} ${esc(r.cur)}`}</span></td>
-    <td class="r">${r.priceConv != null ? `${fmtNum(r.priceConv, null, 2)}<small>${esc(depotCur())}</small>` : dpCell(null, r.price, r.cur)}<span class="dp-orig ${chgCls(r.tag)}">${fmtPct(r.tag)}</span></td>
+    <td class="r">${fmtNum(r.shares, null, dpStellen(r.shares, r.shares % 1 ? 3 : 0))}<span class="dp-orig">zu ${
+      r.avgConv != null ? `${fmtNum(r.avgConv, null, dpStellen(r.avgConv, 2))} ${esc(depotCur())}` : `${fmtNum(r.avg, null, 2)} ${esc(r.cur)}`}</span></td>
+    <td class="r">${r.priceConv != null ? `${fmtNum(r.priceConv, null, dpStellen(r.priceConv, 2))}<small>${esc(depotCur())}</small>` : dpCell(null, r.price, r.cur)}<span class="dp-orig ${chgCls(r.tag)}">${fmtPct(r.tag)}</span></td>
     <td class="r"><b>${dpMoney(r.value)}</b></td>
     <td class="r ${chgCls(r.plPct)}">${fmtPct(r.plPct)}<span class="dp-orig">${
       r.value != null && r.costConv != null ? (r.value >= r.costConv ? "+" : "") + dpMoney(r.value - r.costConv) : ""}</span></td>
@@ -1159,7 +1167,7 @@ function dpOpenForm(existing) {
     const st = stand(2);
     note.textContent = ""; textStand(note, st, "Kurs wird geladen …");
     try {
-      const ch = await st.folge(loadChart(sym));
+      const ch = await st.folge(loadChart(sym, "2y", false, 2));
       picked.cur = ch.meta.currency || "";
       market = ch.c[ch.c.length - 1];
       if (picked.cur) await depotEnsureFx([picked.cur]);
