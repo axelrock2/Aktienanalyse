@@ -510,11 +510,11 @@ async function renderDepot() {
   if (DepotUI.busy) return;
   DepotUI.busy = true;
   /* Beim Aktualisieren bleibt der alte Stand stehen, bis der neue fertig ist. */
-  /* Waehrungen, je Position drei Abrufe und eine Umrechnung, Weltindex, dessen Umrechnung. */
-  const lade = stand(items.length * 4 + 3);
+  /* Waehrungen, je Position drei Abrufe, eine Umrechnung und die lange Reihe, Weltindex, dessen Umrechnung. */
+  const lade = stand(items.length * 5 + 3);
   if (!box.querySelector(".dp-cards")) { box.innerHTML = `<div class="dp-loading"></div>`; zeigeStand(box.firstElementChild, lade, "Depot wird berechnet"); }
 
-  let rows = [], charts = new Map(), series = null, spanne = "5y";
+  let rows = [], charts = new Map(), lang = new Map(), series = null, spanne = "5y";
   try {
     await dpPlanNachtrag();
     ({ rows, charts, spanne } = await depotBuildRows(lade));
@@ -530,9 +530,15 @@ async function renderDepot() {
       if (u) umgerechnet.set(sym, u);
     }));
     charts = umgerechnet;
+    /* Risiko braucht 24 Monatsrenditen; zwei Jahre Kurse liefern je nach Boerse nur 23.
+       SAP und der Welt-ETF galten dadurch als "zu kurz an der Boerse". */
+    await Promise.all(items.map(async ({ sym }) => {
+      const u = spanne !== "2y" ? null : await lade.folge(loadChart(sym, "5y", false, 2).then(c => inWaehrung(c, depotCur(), "5y")).catch(() => null));
+      if (u || charts.get(sym)) lang.set(sym, u || charts.get(sym));
+    }));
     series = depotSeries(Depot.list(), charts, bench, depotRate);
   } catch (e) { /* unten abgefangen */ }
-  DepotUI.rows = rows; DepotUI.series = series;
+  DepotUI.rows = rows; DepotUI.charts = lang; DepotUI.series = series;
   DepotUI.busy = false;
 
   const st = depotStats(rows);
@@ -569,6 +575,7 @@ async function renderDepot() {
       <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
       <span class="si-stand"></span>
     </div>
+    <div id="berater"></div>
     <div class="dp-charts">
       <div class="dp-panel">
         <div class="dp-panel-h"><h4>Wertentwicklung <span class="dp-unit">in ${esc(cur)}</span></h4>
@@ -593,7 +600,7 @@ async function renderDepot() {
     </div>
 
     ${typeof cpPortfolioHtml === "function" && rows.length > 1
-      ? cpPortfolioHtml(rows.filter(r => r.ok && r.value > 0), charts) : ""}
+      ? cpPortfolioHtml(rows.filter(r => r.ok && r.value > 0), lang) : ""}
 
     <p class="dp-warn">Nur im Browser gespeichert · Gebühren, Dividenden und Steuern sind nicht
     berücksichtigt, Abweichungen zur Abrechnung deines Brokers sind daher normal · keine Anlageberatung.</p>`;
@@ -601,6 +608,7 @@ async function renderDepot() {
   if (series) dpDrawLine(series);
   dpDrawPie(rows);
   dpWireActions();
+  brZeichne(rows, lang);
   siBald();
 }
 

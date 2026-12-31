@@ -431,6 +431,29 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     pruef("Namen ueberdecken sich nicht, Reihenfolge und Rand bleiben", so.every((y, i) => !i || y - so[i - 1] >= 20 - 1e-9) && pl[0] < pl[2] && pl[2] < pl[1] && so[0] >= 0 && so[4] <= 190 + 1e-9);
     pruef("Rechtsformen fallen weg", M.bhKurz("SAP SE") === "SAP" && M.bhKurz("Tesla, Inc.") === "Tesla" && M.bhKurz("Ericsson (publ)") === "Ericsson"); }
 
+  console.log("Depotblick");
+  { const g = (fuer, neutral, gegen) => ({ fuer, neutral, gegen, leer: 0 }), gut = g(3, 1, 0), mies = g(0, 1, 3), mitte = g(1, 2, 1), geld = v => v.toFixed(0);
+    const rd = (q, b, w, mehr) => ({ typ: "EQUITY", art: null, methoden: [], gruppen: { "Qualität": q, "Bewertung": b, "Wachstum": w }, ...mehr });
+    const auf = { price: 101, s50: 98, s200: 90, trendUp: true, zones: { entryLow: 100, stop: 95 } }, ab = { price: 80, s50: 85, s200: 95, trendUp: false, zones: { entryLow: 78, stop: 75 } };
+    const L = (a, r, gewicht = 0.05) => M.brPosition({ a, rd: r, gewicht, geld });
+    pruef("Stimme: 3 von 4 dafuer, 3 von 4 dagegen, ausgeglichen, zu wenig", M.brStimme(gut) === 1 && M.brStimme(mies) === -1 && M.brStimme(mitte) === 0 && M.brStimme(g(2, 0, 0)) === null);
+    pruef("Ueberpruefen nur, wenn Trend und Bilanz zugleich dagegen sprechen", L(ab, rd(mies, mitte, mitte)).lage === "pruefen" && L(ab, rd(gut, mitte, mitte)).lage === "plan" && L(auf, rd(mies, mitte, mitte)).lage === "plan");
+    pruef("Zone nur mit steigendem Trend und ohne schwache Bilanz", L(auf, rd(gut, mitte, mitte)).lage === "zone" && L({ ...auf, price: 104 }, rd(gut, mitte, mitte)).lage === "plan" && L({ ...auf, trendUp: false }, rd(gut, mitte, mitte)).lage === "plan");
+    pruef("eine schon grosse Position bekommt keine Zone", L(auf, rd(gut, mitte, mitte), 0.10).lage === "plan");
+    pruef("Fonds, Krypto, Neulinge und fehlende Bilanz bekommen kein Aktienurteil", L(ab, rd(mies, mies, mies, { typ: "ETF" })).lage === "plan" && L(ab, rd(mies, mies, mies, { typ: "CRYPTOCURRENCY" })).lage === "offen" && L({ ...ab, s200: null }, rd(mies, mies, mies)).lage === "offen" && L(ab, rd(g(0, 0, 1), g(0, 0, 0), g(0, 0, 0))).lage === "offen");
+    const z = (sym, value, typ = "EQUITY", sec = "") => ({ sym, n: sym, value, typ, sec }), T = d => d.befunde.map(b => b.titel);
+    const klumpig = M.brDepot([z("A", 40, "EQUITY", "Technology"), z("B", 50, "ETF"), z("C", 10, "CRYPTOCURRENCY")], null);
+    pruef("Klumpen: Aktie 40 %, Branche 40 %, Krypto 10 % fallen auf, der ETF mit 50 % nicht", T(klumpig).join() === "Große Einzelposition,Schwerpunkt in einer Branche,Hoher Kryptoanteil" && !klumpig.befunde[0].text.includes("B ("));
+    pruef("eine Branche unter zwei Namen zaehlt zusammen", M.brDepot([z("A", 1, "EQUITY", "Technology"), z("B", 1, "EQUITY", "Information Technology")], null).sektoren.size === 1);
+    pruef("breit gestreut: kein Klumpen", T(M.brDepot([z("B", 91, "ETF"), z("A", 9, "EQUITY", "Energy")], null)).join() === "Kein Klumpen");
+    pruef("dieselbe Aktie in zwei Zeilen zaehlt einmal", (r => r.length === 1 && r[0].value === 30 && r[0].shares === 3)(M.brZusammen([{ sym: "A", ok: true, value: 10, shares: 1 }, { sym: "A", ok: true, value: 20, shares: 2 }, { sym: "X", ok: false, value: null }])));
+    const t = (sym, name, x) => ({ sym, name, trend_auf: true, selten: false, crv: 2, lage: "in_zone", sektor: "Energy", waehrung: "EUR", stop: 90, einstieg_tief: 97, ...x });
+    const V = M.brVorauswahl([t("AAA", "Alpha AG"), t("BBB", "Beta Inc"), t("CCC", "Gamma Inc", { trend_auf: false }), t("DDD", "Delta Inc", { crv: 1 }), t("EEE", "Eta Inc", { selten: true }), t("FFF", "Zeta Inc", { sektor: "Utilities" })], [{ sym: "AAA.DE", n: "Alpha" }], new Map([["Energie", 0.4]]));
+    pruef("Vorschlaege: nichts aus dem Depot, nichts gegen den Trend, fehlende Branche zuerst", V.map(x => x.sym).join() === "FFF,BBB");
+    const k = (sym, kurs, q, korr) => ({ t: t(sym, sym), korr, rd: { kurs, waehrung: "EUR", gruppen: { "Qualität": q, "Bewertung": mitte } } });
+    const A = M.brAuswahl([k("unter", 89, gut, 0), k("weg", 120, gut, 0), k("mies", 99, mies, 0), k("gleich", 99, gut, 0.9), k("streut", 99, gut, 0.1), k("nah", 101, gut, 0)]);
+    pruef("Vorschlaege gegen den jetzigen Kurs geprueft, besser streuende zuerst", A.map(x => x.t.sym).join() === "streut,gleich,nah" && !A[2].zone); }
+
   console.log("Nischen");
   const N = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "nischen.json"), "utf8"));
   pruef("jede Tatsache hat Quelle, Adresse und Datum", N.nischen.every(n => n.fakten.length && n.fakten.every(x => x.q && /^https:/.test(x.u) && /^\d{4}-\d\d-\d\d$/.test(x.d))));
