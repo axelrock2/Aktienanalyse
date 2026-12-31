@@ -1,0 +1,39 @@
+name: Titelliste aktualisieren
+
+# Namen, Kuerzel und Boersen fuer Suche und Depot-Einlesen. Neue Titel, Umbenennungen
+# und eingestellte Kuerzel kommen laufend vor; woechentlich reicht.
+on:
+  schedule:
+    - cron: "15 5 * * 0"      # sonntags 05:15 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tickers
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Titelliste bauen und pruefen
+        run: python3 scripts/build_tickers.py
+
+      - name: Aenderungen committen
+        run: |
+          git config user.name "ticker-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/tickers.json
+          git diff --cached --quiet && echo "Keine Aenderungen." && exit 0
+          git commit -m "Titelliste aktualisiert ($(date -u +%F))"
+          git pull --rebase --autostash || true
+          git push
