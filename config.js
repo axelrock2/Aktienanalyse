@@ -190,6 +190,24 @@ const AK_CONFIG = {
     korrHoch: 0.7,
   },
 
+  /* ---------- Depotblick (berater.js) ----------
+     Alle Zahlen sind gesetzte Faustregeln, keine Messergebnisse. */
+  berater: {
+    /** So viele Methoden mit Daten braucht eine Gruppe, um mitzureden. */
+    minMethoden: 3,
+    /** Ueberhang (dafuer minus dagegen, geteilt durch alle), ab dem eine Gruppe eine Richtung hat. */
+    stimme: 0.34,
+    /** Breite der Einstiegszone ueber der Unterstuetzung, wie ZONENBREITE in analyse(). */
+    zonenbreite: 0.035,
+    /** Einzelaktie: Obergrenze je Emittent fuer gewoehnliche Fonds nach EU-Recht (OGAW). */
+    klumpen: 0.10,
+    sektor: 0.30, krypto: 0.10, klein: 0.01,
+    /** Korrelation, ab der zwei Positionen als fast gleichlaufend gelten. */
+    gleichlauf: 0.8,
+    /** Vorschlaege: Mindestverhaeltnis Chance zu Risiko, geprueft und gezeigt. */
+    crv: 1.5, kandidaten: 12, ideen: 5,
+  },
+
   /* ---------- Gesamt-Score ----------
      Bewusst abschaltbar und bewusst mit sichtbaren Gewichten. Die Zahlen hier
      sind eine ENTSCHEIDUNG. Geprueft mit scripts/gewicht_befund.py (30.12.2026):
