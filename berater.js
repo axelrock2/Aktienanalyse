@@ -198,7 +198,7 @@ function brHtml(e) {
     const plus = ["Qualität", "Bewertung", "Wachstum"].filter(g => brStimme(k.rd.gruppen[g]) === 1), minus = ["Wachstum", "Risiko"].filter(g => brStimme(k.rd.gruppen[g]) === -1);
     return `<li><div class="br-n"><b>${esc(t.name)}</b><small>${esc(t.sym)} · ${esc(dt(t.sektor))}</small></div>
       <span class="br-l br-${in_ ? "fuer" : "neutral"}">${zei(in_ ? "fuer" : "neutral")} ${in_ ? "In der Einstiegszone" : "Kurz vor der Zone"}</span>
-      <p>Zone ${money(t.einstieg_tief, t.waehrung)} bis ${money(k.oben, t.waehrung)}, Kurs ${money(k.rd.kurs, t.waehrung)}, hinfällig unter ${money(t.stop, t.waehrung)}.
+      <p>Zone ${money(t.einstieg_tief, t.waehrung)} bis ${money(k.oben, t.waehrung)}, Kurs ${money(k.rd.kurs, t.waehrung)}, hinfällig unter ${money(t.stop, t.waehrung)}.${chTreffer(t) == null ? "" : ` Das Ziel ${money(t.ziel1, t.waehrung)} kam in ähnlichen Fällen zu ${brPz(chTreffer(t))} vor dem Stop.`}
         ${plus.length ? `Dafür: ${brListe(plus)}.` : ""} ${minus.length ? `Dagegen: ${brListe(minus)}.` : ""}
         ${anteil ? `Die Branche hat bei dir schon ${brPz(anteil)}.` : "Die Branche fehlt bei deinen Einzelaktien."}
         ${k.korr == null ? "" : k.korr < 0.4 ? "Läuft weitgehend unabhängig von deinem Depot." : k.korr < 0.7 ? "Läuft teilweise mit deinem Depot." : "Läuft stark mit deinem Depot, streut also wenig."}</p>

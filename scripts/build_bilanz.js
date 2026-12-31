@@ -36,9 +36,11 @@
 const fs = require("fs"), path = require("path");
 const WURZEL = path.join(__dirname, ".."), ORDNER = path.join(WURZEL, "data", "protokoll");
 const PLAENE = path.join(ORDNER, "plaene.json"), ZIEL = path.join(WURZEL, "data", "bilanz.json");
+const { trefferChance } = require("../treffer.js");
 const TAG = 864e5, WARTEN = 10, HALTEN = 60, ATR_TAGE = 14;
 const HORIZONTE = { monat: 20, quartal: 60 };   // 4 und 12 Wochen, passend zu den woechentlichen Aufnahmen
 const MIN_WOCHEN = 8;        // so viele unabhaengige Kaufwochen oder Zeitraeume fuer ein Urteil
+const MIN_BLOECKE = 6;       // Trefferchance: so viele Vierwochenbloecke, also ein halbes Jahr Kaeufe
 const mittel = a => a.reduce((s, x) => s + x, 0) / a.length;
 
 /* ---------- Rechenkern, ohne Netz pruefbar ---------- */
@@ -89,7 +91,8 @@ function spiele(p, k) {
 /** Dieselben Abstaende auf eine andere Aktie, gekauft am Tag von `t`. */
 function vergleich(e, t, k) {
   const i = k.t.findIndex(x => Math.floor(x / TAG) >= Math.floor(t / TAG)), atr = i < 0 ? null : atrVor(k, i);
-  if (!(atr > 0)) return null;
+  /* Kaum gehandelte Aktien: Bei fast keiner Tagesspanne wird jede Bewegung zum Tausendfachen. */
+  if (!(atr > 0) || atr / k.c[i - 1] < 0.002) return null;
   /* Lief der Plan ueber eine Marke im Tagesverlauf, war der Tag schon schwach. Der
      Vergleich kauft dann zum Schluss, sonst haette er diese Schwaeche mit drin. */
   const ein = e.eroeffnung ? k.o[i] : k.c[i], start = e.eroeffnung ? i : i + 1;
@@ -123,6 +126,18 @@ function punkteUnterschied(zeilen) {
     wochen: Math.min(w(zeilen.filter(z => z.punkte >= 80)), w(zeilen.filter(z => z.punkte < 80))) };
 }
 
+/** Kam so oft das Ziel zuerst, wie links in der Liste stand? Nur Plaene, deren 60 Sitzungen um sind:
+    Schnelle Treffer und Fehlschlaege allein ergaeben ein schiefes Bild. */
+const EICH_BAENDER = [[0, 0.3], [0.3, 0.45], [0.45, 0.55], [0.55, 1]];
+function eichung(zeilen) {
+  const R = zeilen.filter(z => z.reif && z.q != null), d = R.map(z => +(z.art === "ziel") - z.q), block = R.map(z => Math.floor(z.w / 4)), n = new Set(block).size;
+  if (!R.length) return { n: 0, bloecke: 0, urteil: "zu frueh" };
+  const b = n > 1 ? bereich(d, block) : null, teil = T => ({ n: T.length, soll: mittel(T.map(z => z.q)), ist: mittel(T.map(z => +(z.art === "ziel"))) });
+  return { ...teil(R), bloecke: n, abweichung: mittel(d), bereich: b,
+    baender: EICH_BAENDER.map(([u, o]) => { const T = R.filter(z => z.q >= u && z.q < o); return { von: u, bis: o, ...(T.length ? teil(T) : { n: 0 }) }; }),
+    urteil: n < MIN_BLOECKE || !b ? "zu frueh" : b[0] > 0 ? "zu niedrig" : b[1] < 0 ? "zu hoch" : "passt" };
+}
+
 const woche = t => Math.floor((t / TAG + 3) / 7);            // Montag bis Sonntag
 const datum = t => new Date(t).toISOString().slice(0, 10);
 
@@ -135,7 +150,10 @@ function werteChancenAus(plaene, kurse) {
     const andere = Object.entries(kurse).filter(([s]) => s !== p.s).map(([, x]) => vergleich(e, k.t[e.i], x)).filter(Boolean);
     if (!andere.length) { zahl.ungueltig++; continue; }
     const zu = andere.filter(a => a.art !== "offen");
-    zeilen.push({ s: p.s, punkte: p.p, art: e.art, r: e.r, w: woche(k.t[e.i]), auf: k.t[e.i], ab: k.t[e.j],
+    /* Die Chance steht aus dem Plan selbst fest, wie er am Tag der Veroeffentlichung war. */
+    const ab = k.t.findIndex(t => t > p.am), f = k.c[ab - 1] / p.k, fak = f > 0.75 && f < 1.33 ? 1 : f;
+    const q = trefferChance({ ein: p.ein * fak, stop: p.stop * fak, ziel: p.ziel * fak, atr: atrVor(k, ab) });
+    zeilen.push({ s: p.s, punkte: p.p, q, reif: e.i + HALTEN <= k.t.length, art: e.art, r: e.r, w: woche(k.t[e.i]), auf: k.t[e.i], ab: k.t[e.j],
       vr: mittel(andere.map(a => a.r)), vZiel: zu.length ? zu.filter(a => a.art === "ziel").length / zu.length : null });
   }
   const gruppe = Z => {
@@ -148,7 +166,7 @@ function werteChancenAus(plaene, kurse) {
       r: mittel(Z.map(z => z.r)), rVergleich: mittel(Z.map(z => z.vr)), vorteil: mittel(d), bereich: bereich(d, w) };
   };
   return { ...zahl, von: plaene.length ? datum(Math.min(...plaene.map(p => p.am))) : null,
-    alle: gruppe(zeilen), hoch: gruppe(zeilen.filter(z => z.punkte >= 80)), niedrig: gruppe(zeilen.filter(z => z.punkte < 80)), punkte: punkteUnterschied(zeilen),
+    alle: gruppe(zeilen), hoch: gruppe(zeilen.filter(z => z.punkte >= 80)), niedrig: gruppe(zeilen.filter(z => z.punkte < 80)), punkte: punkteUnterschied(zeilen), eichung: eichung(zeilen),
     letzte: zeilen.filter(z => z.art !== "offen").sort((a, b) => b.ab - a.ab).slice(0, 10)
       .map(z => ({ s: z.s, art: z.art, r: z.r, auf: datum(z.auf), ab: datum(z.ab) })) };
 }
@@ -210,7 +228,7 @@ function neuePlaene(plaene, liste, kurse) {
   return neu;
 }
 
-module.exports = { spiele, halte, vergleich, bereich, punkteUnterschied, werteChancenAus, werteUrteileAus, neuePlaene, renditeAb, atrVor };
+module.exports = { spiele, halte, vergleich, bereich, punkteUnterschied, eichung, werteChancenAus, werteUrteileAus, neuePlaene, renditeAb, atrVor };
 
 /* ---------- Lauf ---------- */
 async function lauf() {
@@ -269,7 +287,7 @@ async function lauf() {
       fs.writeFileSync(path.join(ORDNER, p.datum + ".json"), JSON.stringify(p).replace(/"titel":\{/, '"titel":{\n').replace(/",(?="[^"]+":"[-+0.]+")/g, '",\n') + "\n");
     } else console.error("Zu wenige Urteile - diese Woche wird beim naechsten Lauf nachgeholt.");
   }
-  const bilanz = { stand: datum(Date.now()), regeln: { warten: WARTEN, halten: HALTEN, minWochen: MIN_WOCHEN },
+  const bilanz = { stand: datum(Date.now()), regeln: { warten: WARTEN, halten: HALTEN, minWochen: MIN_WOCHEN, minBloecke: MIN_BLOECKE },
     chancen: werteChancenAus(plaene, kurse), urteile: werteUrteileAus(dateien().map(f => lies(path.join(ORDNER, f))), kurse) };
   fs.writeFileSync(ZIEL, JSON.stringify(bilanz, (k, v) => typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v));
   console.log(`${da} Kursreihen, ${plaene.length} Plaene (${plaene.length - vorher} neu), ${bilanz.urteile.wochen} Wochen Urteile`);

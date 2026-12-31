@@ -641,11 +641,18 @@ Der Maßstab ist nicht null, sondern jede andere Aktie des Korbs, am selben Tag
 gekauft und mit gleich weiten Marken in Tagesspannen. In einem steigenden Markt
 gewinnt fast jeder Plan; gemessen wird, was die Auswahl darüber hinaus bringt.
 Die Unsicherheit entsteht durch Ziehen ganzer Kaufwochen, weil Pläne derselben
-Woche gemeinsam laufen. Ob die Punktzahl als Rangfolge taugt, wird eigens
-gemessen (Pläne ab 80 Punkten gegen die übrigen) und steht als Satz direkt über
-der Liste. Die genauen Regeln stehen im Kopf des Skripts. Nicht
+Woche gemeinsam laufen. Die genauen Regeln stehen im Kopf des Skripts. Nicht
 enthalten sind Gebühren und Steuern. Der Korb wurde von Hand gewählt und besteht
 aus heute bekannten Unternehmen, das Ergebnis gilt also nur für ihn.
+
+**Trefferchance.** Links in der Liste steht, in wie vielen von 100 ähnlichen Fällen
+Ziel 1 vor dem Stop kam (`treffer.js`). Bis Ende 2026 stand dort die Punktzahl aus
+Nähe und Chance/Risiko. `scripts/punkte_befund.js` hat sie für jede Woche seit 2011
+zurückgerechnet und fand keinen Nutzen: Pläne ab 90 Punkten liefen nicht nachweisbar
+besser als andere. Die Trefferchance wurde an 2011 bis 2018 gelernt und traf 2019 bis
+2026 auch bei fremden Firmen. Ergebnis: `data/punkte_studie.json`. Ob sie weiter
+stimmt, prüft `build_bilanz.js` täglich an den mitgeschriebenen Plänen (`eichung`);
+ein Urteil gibt es nach einem halben Jahr an Käufen, die je 60 Sitzungen Zeit hatten.
 
 Aus der Liste lässt sich jeder Titel per Klick zur Merkliste hinzufügen oder
 direkt öffnen. Den Korb erweiterst du in `scripts/chancen_watchlist.txt` – eine

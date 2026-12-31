@@ -14,16 +14,42 @@ function biBefund(g, minWochen) {
   return { art: "neutral", text: "Bisher kein Vorteil nachweisbar: Eine beliebige andere Aktie der Liste hätte ungefähr dasselbe gebracht." };
 }
 
-/** Ein Satz fuer den Chancenraum: Hat eine hohe Punktzahl bisher etwas bedeutet? */
-let biDaten = null;
-function biPunkteSatz(b = biDaten) {
-  const p = b && b.chancen.punkte;
-  if (!p || !p.bereich) return "";
-  const [art, text] = p.wochen < b.regeln.minWochen ? ["neutral", "Ob eine hohe Punktzahl etwas bedeutet, lässt sich noch nicht sagen."]
-    : p.bereich[0] > 0 ? ["fuer", `Titel ab 80 Punkten liefen bisher besser als die übrigen.`]
-    : p.bereich[1] < 0 ? ["gegen", `Titel ab 80 Punkten liefen bisher schlechter als die übrigen.`]
-    : ["neutral", `Die Punktzahl sagt bisher nichts Nachweisbares: Titel ab 80 Punkten liefen nicht erkennbar besser als die übrigen.`];
-  return `<p class="bi-hinweis"><i class="rd-${art}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[art]}</i> ${text} <button data-zurbilanz>Zur Trefferbilanz</button></p>`;
+/** Ein Satz fuer den Chancenraum: Was heisst die Zahl links, und stimmt sie bisher? */
+let biDaten = null, biStudie = null;
+const BI_EICH = { "passt": ["fuer", "Bisher trafen die Pläne so oft wie angegeben."], "zu hoch": ["gegen", "Zuletzt trafen die Pläne seltener als angegeben."],
+  "zu niedrig": ["neutral", "Zuletzt trafen die Pläne öfter als angegeben."] };
+function biTrefferSatz(b = biDaten) {
+  const e = b && b.chancen.eichung && BI_EICH[b.chancen.eichung.urteil];
+  return `<p class="bi-hinweis"><b>Trefferchance:</b> So oft kam in ähnlichen Fällen das Ziel vor dem Stop. Eine hohe Zahl heißt meist nahes Ziel und kleiner Gewinn, nicht besseres Geschäft.
+    ${e ? `<i class="rd-${e[0]}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[e[0]]}</i> ${e[1]}` : ""} <button data-zurbilanz>Zur Trefferbilanz</button></p>`;
+}
+
+/** Laufende Kontrolle: Vorhersage gegen Wirklichkeit, seit die Plaene mitgeschrieben werden. */
+function biEichung(b) {
+  const e = b.chancen.eichung; if (!e) return "";
+  const ab = new Date(Date.parse(b.chancen.von) + (b.regeln.minBloecke * 28 + b.regeln.halten * 7 / 5) * 864e5).toISOString().slice(0, 10), u = BI_EICH[e.urteil], kopf = `<h3 class="bi-h">Stimmt die Trefferchance?</h3>`;
+  const satz = u ? `<p class="bi-fazit"><i class="rd-${u[0]}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[u[0]]}</i> ${u[1]}</p>`
+    : `<p class="cp-fuss">Jeder Plan wird 60 Handelstage verfolgt. Für ein Urteil braucht es ein halbes Jahr an Käufen, also etwa bis ${biD(ab)}. ${e.n ? "Bis dahin ein Zwischenstand:" : "Noch ist kein Plan alt genug."}</p>`;
+  if (!e.n) return kopf + satz;
+  return `${kopf}${satz}<div class="rd-tw"><table class="rd-t"><thead><tr><th>Angegebene Chance</th><th class="r">Pläne</th><th class="r">Angegeben</th><th class="r">Eingetroffen</th></tr></thead><tbody>
+    ${e.baender.filter(x => x.n).map(x => `<tr><td>${x.von ? x.bis < 1 ? `${biP(x.von)} bis ${biP(x.bis)}` : `ab ${biP(x.von)}` : `unter ${biP(x.bis)}`}</td><td class="r">${x.n}</td><td class="r">${biP(x.soll)}</td><td class="r">${biP(x.ist)}</td></tr>`).join("")}
+    <tr><td><b>Alle</b></td><td class="r"><b>${e.n}</b></td><td class="r"><b>${biP(e.soll)}</b></td><td class="r"><b>${biP(e.ist)}</b></td></tr></tbody></table></div>`;
+}
+
+/** Rueckrechnung aus scripts/punkte_befund.js: Was war eine hohe Punktzahl wert? */
+function biPunkteStudie(s = biStudie) {
+  if (!s) return "";
+  const n = x => x.toLocaleString("de-DE"), a = s.ab90.bereich, h = s.baender.at(-1), m = s.baender[1];
+  const art = a[0] > 0 ? "fuer" : a[1] < 0 ? "gegen" : "neutral";
+  return `<h3 class="bi-h">Was waren 90 Punkte wert?</h3>
+  <p class="bi-fazit"><i class="rd-${art}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[art]}</i> ${art === "fuer" ? "Pläne ab 90 Punkten liefen besser als die übrigen." : art === "gegen" ? "Pläne ab 90 Punkten liefen schlechter als die übrigen." : "Kein nachweisbarer Vorteil."} Ab 90 Punkten kam das Ziel in ${biP(h.ziel)} der Fälle vor dem Stop, bei 50 bis 59 Punkten in ${biP(m.ziel)}.</p>
+  <div class="rd-tw"><table class="rd-t"><thead><tr><th>Punkte</th><th class="r">Pläne</th><th class="r">Ziel zuerst</th><th class="r">andere Aktien</th><th class="r">Vorteil je Plan</th></tr></thead><tbody>
+    ${[...s.baender].reverse().map(b => `<tr><td>${b.a ? `${b.a} bis ${b.b - 1 > 99 ? 100 : b.b - 1}` : `unter ${b.b}`}</td><td class="r">${n(b.n)}</td><td class="r">${biP(b.ziel)}</td><td class="r">${biP(b.vziel)}</td><td class="r">${biR(b.vorteil)}</td></tr>`).join("")}</tbody></table></div>
+  <details class="bi-mehr"><summary>So wurde das gerechnet</summary><p class="cp-fuss">${n(s.plaene)} Pläne seit ${s.von}: Für jede Woche wurden Zonen und Punkte so ausgerechnet, wie sie damals dagestanden hätten, und jeder Plan nachgespielt.
+    Dabei sind ${s.titel.liste} Titel der Liste und ${s.titel.fremde} zufällig gezogene andere Firmen. Andere Aktien heißt: am selben Tag gekauft, mit gleich weiten Marken.
+    Unterschied ab 90 Punkten zu den übrigen: ${biR(s.ab90.wert)}, wahrscheinlich ${biR(a[0])} bis ${biR(a[1])}. Ab 80 Punkten: ${biR(s.ab80.wert)}, ${biR(s.ab80.bereich[0])} bis ${biR(s.ab80.bereich[1])}.
+    Eine neu gelernte Punktzahl aus acht Merkmalen hielt der Prüfung an fremden Firmen nicht stand und wurde deshalb nicht übernommen.
+    Alle Firmen gibt es heute noch, Pleiten fehlen. Die Quoten sind dadurch etwas zu schön. Stand ${biD(s.stand)}.</p></details>`;
 }
 
 function biUrteile(u) {
@@ -51,7 +77,6 @@ function bilanzHtml(b) {
   if (!g) return `<p class="ch-leer">Noch kein Plan wurde ausgelöst.</p>${biUrteile(b.urteile)}`;
   const f = biBefund(g, min), zeichen = { fuer: "▲", gegen: "▼", neutral: "●" };
   const k = (n, w, z) => `<div class="k"><span>${n}</span><b>${w}</b><small>${z}</small></div>`;
-  const bew = x => !x || !x.bereich ? "–" : `${biR(x.vorteil)} (${biR(x.bereich[0])} bis ${biR(x.bereich[1])}, ${x.n} Pläne)`;
   return `<p class="bi-fazit"><i class="rd-${f.art}">${zeichen[f.art]}</i> ${f.text}</p>
   <div class="kv bi-kv">
     ${k("Ziel 1 zuerst erreicht", biP(g.ziel), `andere Aktien: ${biP(g.zielVergleich)}`)}
@@ -59,8 +84,7 @@ function bilanzHtml(b) {
     ${k("Ergebnis je Plan", biR(g.r), `andere Aktien: ${biR(g.rVergleich)}`)}
     ${k("Vorteil der Auswahl", biR(g.vorteil), g.bereich ? biSpanne(g) + `wahrscheinlich ${biR(g.bereich[0])} bis ${biR(g.bereich[1])}` : "")}
   </div>
-  <p class="cp-fuss">1 R ist das geplante Risiko: der Abstand von der Einstiegszone zum Stop. +1 R heißt, der Plan hat so viel gebracht, wie er höchstens kosten sollte.
-    Vorteil bei hoher Bewertung (ab 80 Punkten): ${bew(c.hoch)}. Darunter: ${bew(c.niedrig)}.${c.punkte && c.punkte.bereich ? ` Unterschied: ${biR(c.punkte.wert)} (${biR(c.punkte.bereich[0])} bis ${biR(c.punkte.bereich[1])}).` : ""}</p>
+  <p class="cp-fuss">1 R ist das geplante Risiko: der Abstand von der Einstiegszone zum Stop. +1 R heißt, der Plan hat so viel gebracht, wie er höchstens kosten sollte.</p>
   ${c.letzte.length ? `<details class="bi-mehr"><summary>Zuletzt beendete Pläne</summary><div class="rd-tw"><table class="rd-t"><thead><tr><th>Aktie</th><th>Einstieg</th><th>Ende</th><th>Ausgang</th><th class="r">Ergebnis</th></tr></thead><tbody>
     ${c.letzte.map(z => `<tr><td><button class="rd-open" data-bi="${esc(z.s)}"><b>${esc(z.s)}</b></button></td><td>${biD(z.auf)}</td><td>${biD(z.ab)}</td><td class="rd-${BI_ART[z.art][0]}">${BI_ART[z.art][1]}</td><td class="r">${biR(z.r)}</td></tr>`).join("")}
   </tbody></table></div></details>` : ""}
@@ -69,6 +93,8 @@ function bilanzHtml(b) {
     Erreicht der Kurs Stop und Ziel am selben Tag, zählt der Stop. Nach ${b.regeln.halten} Sitzungen ist Schluss, noch laufende Pläne (${g.offen}) zählen mit dem aktuellen Kurs.
     Je Aktie läuft nur ein Plan zur Zeit. Verglichen wird mit allen anderen Aktien der Liste, am selben Tag gekauft und mit gleich weiten Marken, gemessen an ihrer üblichen Tagesspanne.
     Gebühren und Steuern fehlen, das wahre Ergebnis liegt also etwas tiefer.</p></details>
+  ${biEichung(b)}
+  ${biPunkteStudie()}
   ${biUrteile(b.urteile)}
   <p class="cp-fuss">Rückblick, keine Prognose und keine Anlageberatung.</p>`;
 }
@@ -77,7 +103,8 @@ async function initBilanz() {
   const box = $("#bilanzbody"), meta = $("#bilanzmeta");
   if (!box) return;
   try {
-    const r = await fetch("data/bilanz.json?v=" + Date.now());
+    const [r, st] = await Promise.all([fetch("data/bilanz.json?v=" + Date.now()), fetch("data/punkte_studie.json?v=1").then(x => x.ok ? x.json() : null).catch(() => null)]);
+    biStudie = st;
     if (!r.ok) throw new Error("HTTP " + r.status);
     const b = await r.json();
     biDaten = b;

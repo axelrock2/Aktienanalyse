@@ -22,7 +22,7 @@ exports.seite = (netz = false) => {
     navigator: {}, location: { hash: "", search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ["config.js", "fortschritt.js", "deutsch.js", "app.js", "marken.js", "depot.js", "depotkauf.js", "sicherung.js", "cockpit.js", "rundum.js", "bilanz.js", "buehne.js", "tagesblick.js", "valuation.js", "nischen.js", "suche.js", "depotbild.js", "berater.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
+  for (const f of ["config.js", "fortschritt.js", "deutsch.js", "treffer.js", "app.js", "marken.js", "depot.js", "depotkauf.js", "sicherung.js", "cockpit.js", "rundum.js", "bilanz.js", "buehne.js", "tagesblick.js", "valuation.js", "nischen.js", "suche.js", "depotbild.js", "berater.js", "ansicht.js"]) vm.runInContext(lies(f), ctx, { filename: f });
   vm.runInContext(`KURS_QUELLE = "";`, ctx);          // Datenlaeufe holen immer selbst
   if (netz) vm.runInContext(`fetchDurch = async (url, { alsText, validate } = {}) => {
       const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
@@ -30,7 +30,7 @@ exports.seite = (netz = false) => {
       if (validate && !validate(d)) throw new Error("Unerwartetes Format"); return d; };`, ctx);
   return vm.runInContext(`({ brStimme, brPosition, brDepot, brVorauswahl, brAuswahl, brZusammen, brHtml, brDepotMonate, biZahl, biZeile, biKomma, biAbgleich, biVereine, biRechne, biFinde, biVorhaben, biZuschnitt, wertpapierArt, stilleTage, stilleTageHinweis, analyse, computeScores, dcfAbstand, dcfGesamt, wachstumImKurs, wachstumEinordnung, dcfImKursText, dcfBasisText, istFinanzwert, dsRisk, inWaehrung, Fundamentals, marktwertBilanz, cpCapm, cpAlphaBereich, cpAlphaNotiz, cpMonatsende, cpCape,
     loadChart: (...a) => loadChart(...a), setLoad: f => { loadChart = f; },
-    siAbdruck, siLage, dpSumme, dpPlanTag, dpPlanKaeufe, dpJahresrendite, dpKaeufeSauber, dpKaeufePruefe, dpPlanNachtrag, Depot, tbKurs, tbTermine, tbInTagen, Termine, packeAus, kursSchnitt, KursDatei, setQuelle: q => { KURS_QUELLE = q; KursDatei.prom = null; }, fxFetchPair, AK_CONFIG, fxBase: (...a) => fxBase(...a), stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biPunkteSatz, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
+    siAbdruck, siLage, dpSumme, dpPlanTag, dpPlanKaeufe, dpJahresrendite, dpKaeufeSauber, dpKaeufePruefe, dpPlanNachtrag, Depot, tbKurs, tbTermine, tbInTagen, Termine, packeAus, kursSchnitt, KursDatei, setQuelle: q => { KURS_QUELLE = q; KursDatei.prom = null; }, fxFetchPair, AK_CONFIG, fxBase: (...a) => fxBase(...a), stand, standZahl, ladeJson, bhReihen, bhSatz, bhPlaetze, bhKurz, leseBilanz, bilanzHtml, biBefund, biTrefferSatz, biEichung, biPunkteStudie, trefferChance, rdKennzahlen, rdEintrag, rdBoersenwert, rdUrteil, rundum, rdFonds, rdLade, doRefresh, depotStats, depotSeries, DB,
     cpVola, cpPaare, cpPortfolio, cpFaktorRegression, cpFensterRendite, cpMomentum, cpRisiko, cpRegionWahl, cpKurzzins, cpZinsIm, cpRfFuer, cpMonate, boersenTag, renditeZwischen,
     schuldenBilanz, betaBlume, rsi14, dsBoll, vxCollect, buildValuationWorkbook, suchNorm, localSearch, dt, Marken, mkPruefe, mkZahl, cardZone, buildZoneBand, suBaue, suFinde, suOhneModell, suPutzePlan })`, ctx);
 };
