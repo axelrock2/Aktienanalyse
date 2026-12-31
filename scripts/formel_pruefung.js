@@ -51,7 +51,7 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("Lange Bilder werden mit Ueberlappung geteilt, kurze nicht", M.biZuschnitt(1179, 2556).length === 1 && (t => t.length > 2 && t.every((x, i) => !i || x.y < t[i - 1].y + t[i - 1].h) && t.at(-1).y + t.at(-1).h === 9000)(M.biZuschnitt(1179, 9000)));
   M.DB.rows = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/tickers.json"), "utf8"));
   const fi = n => { const f = M.biFinde(n); return (f.sicher ? "" : "?") + (f.kand[0] ? f.kand[0].item.s : ""); };
-  pruef("Namen aus Broker-Apps finden das richtige Papier", [["Core MSCI World USD (Acc)", "EUNL.DE"], ["Vanguard FTSE All-World (Acc)", "VWCE.DE"], ["FTSE All-World USD (Dist)", "VGWL.DE"], ["Münchener Rück", "MUV2.DE"], ["Rheinmetall", "RHM.DE"], ["Volkswagen AG Vz.", "VOW3.DE"], ["Hermès", "RMS.PA"], ["Apple Inc.", "AAPL"], ["Bitcoin", "BTC-EUR"], ["AMD", "AMD"]].every(([n, s]) => fi(n) === s));
+  pruef("Namen aus Broker-Apps finden das richtige Papier", [["Core MSCI World USD (Acc)", "EUNL.DE"], ["Vanguard FTSE All-World (Acc)", "VWCE.DE"], ["FTSE All-World USD (Dist)", "?VGWL.DE"], ["FTSE All-World USD (Acc)", "?VWCE.DE"], ["Siemens", "SIE.DE"], ["Mastercard", "MA"], ["Münchener Rück", "MUV2.DE"], ["Rheinmetall", "RHM.DE"], ["Volkswagen AG Vz.", "VOW3.DE"], ["Hermès", "RMS.PA"], ["Apple Inc.", "AAPL"], ["Bitcoin", "BTC-EUR"], ["AMD", "AMD"]].every(([n, s]) => fi(n) === s));
   pruef("Mehrdeutige und unbekannte Namen gelten nie als sicher", ["MSCI World", "S&P 500 USD (Dist)", "Quatschfirma XYZ", ""].every(n => !M.biFinde(n).sicher));
   pruef("Vorhandene Position: gleich, neuer Stand oder neu", M.biVorhaben({ shares: 10.1, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "gleich" && M.biVorhaben({ shares: 15, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "neuer stand" && M.biVorhaben({}, undefined) === "neu");
 
@@ -305,7 +305,7 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   console.log("Schnellsuche");
   { M.DB.rows = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "tickers.json"), "utf8"));
     M.DB.norm = M.DB.rows.map(r => M.suchNorm(r[0] + " " + r[1])); M.DB.ready = true;
-    for (const [q, soll] of [["siemens", "SIE.DE"], ["apple", "AAPL"], ["nestlé", "NESN.SW"], ["allianz", "ALV.DE"], ["toyota", "7203.T"], ["sap", "SAP"], ["msci world core", "EUNL.DE"], ["volkswagen", "VOW3.DE"]]) {
+    for (const [q, soll] of [["siemens", "SIE.DE"], ["apple", "AAPL"], ["nestlé", "NESN.SW"], ["allianz", "ALV.DE"], ["toyota", "7203.T"], ["sap", "SAP"], ["msci world core", "EUNL.DE"], ["volkswagen", "VOW3.DE"], ["mercedes", "MBG.DE"], ["deutz", "DEZ.DE"], ["xeon", "XEON.DE"], ["s&p 500", "SXR8.DE"]]) {
       const l = M.localSearch(q).map(r => r.s); pruef(`"${q}" zeigt ${soll} unter den ersten drei (${l.slice(0, 3).join(", ")})`, l.slice(0, 3).includes(soll)); }
     const t = Date.now(); for (const q of ["a", "de", "bank of", "siemens"]) M.localSearch(q); pruef(`schnell genug (${Date.now() - t} ms fuer vier)`, Date.now() - t < 1500);
     pruef("Laender und Branchen deutsch, Unbekanntes bleibt", M.dt("Germany") === "Deutschland" && M.dt("Water Utilities") === "Wasserversorger" && M.dt("Xtrackers") === "Xtrackers");

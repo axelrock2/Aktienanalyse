@@ -17,7 +17,7 @@ gehostet kostenlos über GitHub Pages, ohne Server und ohne Konto.
 - **Zonenband auf jeder Übersichtskarte**: Stop, Einstiegszone, Kurs und Zielbereich auf einen Blick, plus Abstand zur Zonenbasis und bis Ziel 1 – ohne zusätzlichen Ladevorgang
 - **Aktualisieren-Knopf, Altersanzeige und optionaler Auto-Takt** (5/15/30 Min, nur bei sichtbarem Tab)
 - **Anzeigewährung** umschaltbar (Original / EUR / USD) – reine Darstellungs-Umrechnung, alle Scores, Renditen und Risikomaße bleiben nachweislich unverändert; Pence-Notierung (GBp) wird korrekt behandelt
-- Ticker-Datenbank aktualisiert sich wöchentlich per GitHub Action
+- Ticker-Datenbank aktualisiert sich wöchentlich per GitHub Action (`scripts/build_tickers.py`): Jedes Kürzel wird an der Kursquelle nachgeschlagen, eingestellte fallen heraus, fremde Namen werden berichtigt; ist die Kursquelle gestört, bleibt die alte Liste stehen
 
 **Einrichtung:** siehe [ANLEITUNG.md](ANLEITUNG.md)
 

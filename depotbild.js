@@ -99,9 +99,9 @@ function biRechne(z, kursEur, fxEur = 1) {
 /* ---------- Name -> Kuerzel ---------- */
 /* Titel, die in der Datenbank fehlen oder deren Rufname nicht zum Eintrag passt.
    Jede Zeile am 31.12.2026 an der Kursquelle geprueft. Format: Kuerzel|Name|Rufnamen */
-const BI_EXTRA = `EUNL.DE|iShares Core MSCI World UCITS ETF USD (Acc)
+const BI_EXTRA = `EUNL.DE|iShares Core MSCI World UCITS ETF USD (Acc)|Core MSCI World USD (Acc)
 IS3N.DE|iShares Core MSCI EM IMI UCITS ETF USD (Acc)|Core MSCI Emerging Markets IMI (Acc)
-SXR8.DE|iShares Core S&P 500 UCITS ETF USD (Acc)
+SXR8.DE|iShares Core S&P 500 UCITS ETF USD (Acc)|Core S&P 500 USD (Acc)
 IUSA.DE|iShares Core S&P 500 UCITS ETF USD (Dist)
 VWCE.DE|Vanguard FTSE All-World UCITS ETF USD (Acc)
 VGWL.DE|Vanguard FTSE All-World UCITS ETF USD (Dist)
@@ -119,6 +119,8 @@ XDWT.DE|Xtrackers MSCI World Information Technology UCITS ETF 1C
 VVSM.DE|VanEck Semiconductor UCITS ETF
 EWG2.SG|EUWAX Gold II
 4GLD.DE|Xetra-Gold
+SIE.DE|Siemens Aktiengesellschaft|Siemens
+MA|Mastercard Incorporated|Mastercard
 MUV2.DE|Münchener Rückversicherungs-Gesellschaft AG|Münchener Rück|Munich Re|Münchner Rück
 RR.L|Rolls-Royce Holdings plc|Rolls-Royce
 GOOGL|Alphabet Inc. Class A|Alphabet (A)|Alphabet A|Google
@@ -150,7 +152,7 @@ BABA|Alibaba Group Holding (ADR)|Alibaba (ADR)|Alibaba
 T|AT&T Inc.|AT&T
 CBK.DE|Commerzbank AG
 QDVE.DE|iShares S&P 500 Information Technology Sector UCITS ETF USD (Acc)|S&P 500 Information Tech (Acc)
-EXS1.DE|iShares Core DAX UCITS ETF (DE) EUR (Acc)
+EXS1.DE|iShares Core DAX UCITS ETF (DE) EUR (Acc)|Core DAX EUR (Acc)
 TSM|Taiwan Semiconductor Manufacturing|TSMC|TSMC (ADR)|Taiwan Semiconductor (ADR)
 BTC-EUR|Bitcoin|BTC
 ETH-EUR|Ethereum|ETH|Ether
@@ -218,6 +220,12 @@ function biFinde(name, eigene = [], max = 6) {
   /* Manche Apps zeigen nur das Kuerzel. */
   if (/^[A-Z0-9.-]{2,9}$/.test(name)) { const r = DB.rows.find(r => r[0] === name); if (r && !best.has(name)) best.set(name, { item: { s: r[0], n: r[1], c: r[2], e: r[3], sec: r[4], etf: r[5] === "ETF" }, punkte: 0.9, rang: 0 }); }
   const kand = [...best.values()].sort((a, b) => b.punkte - a.punkte || a.rang - b.rang).slice(0, max);
+  /* Fast gleichnamige ETFs verschiedener Anbieter: der meistgehandelte zuerst (so ist die Datei geordnet), gefragt wird trotzdem. */
+  const nah = kand.filter(k => k.item.etf && kand[0].item.etf && kand[0].punkte - k.punkte < 0.05);
+  if (nah.length > 1) {
+    const ort = new Map(nah.map(k => [k, DB.rows.findIndex(r => r[0] === k.item.s)]));
+    kand.splice(0, kand.length, ...nah.sort((a, b) => (ort.get(a) + 1 || 1e9) - (ort.get(b) + 1 || 1e9)), ...kand.filter(k => !ort.has(k)));
+  }
   /* Kurzform mit zwei gleich guten Lesarten ("MSCI World"): lieber fragen als raten. */
   const k0 = kand[0], gleich = k => suKern(k.item.n) === suKern(k0.item.n) && !k0.item.etf && biBoerse(k.item.s) !== biBoerse(k0.item.s);
   const zweiter = kand.slice(1).find(k => !gleich(k));

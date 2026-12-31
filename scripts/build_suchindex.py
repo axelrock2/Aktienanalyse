@@ -16,7 +16,7 @@ import os
 import re
 import unicodedata
 
-from build_tickers import EQUITIES, ETFS, ETF_PRIO, fix_text, load
+from build_tickers import EQUITIES, ETFS, ETF_PRIO, HEIMAT, fix_text, load
 
 FONDS = EQUITIES.replace("equities.bz2", "funds.bz2")
 ZIEL = os.path.join(os.path.dirname(__file__), "..", "data", "suchindex.json")
@@ -28,12 +28,6 @@ BOERSEN = ["NMS", "NYQ", "NGM", "NCM", "ASE", "GER", "LSE", "PAR", "AMS", "EBS",
            "STO", "CPH", "HEL", "OSL", "BRU", "VIE", "LIS", "TOR", "JPX", "HKG", "ASX", "KSC", "TAI",
            "NSI", "SAO", "SES", "FRA", "STU"]
 RANG = {b: i for i, b in enumerate(BOERSEN)}
-HEIMAT = {"United States": ("NMS", "NYQ", "NGM", "NCM", "ASE"), "Germany": ("GER",), "France": ("PAR",),
-          "United Kingdom": ("LSE",), "Netherlands": ("AMS",), "Switzerland": ("EBS",), "Italy": ("MIL",),
-          "Spain": ("MCE",), "Sweden": ("STO",), "Denmark": ("CPH",), "Finland": ("HEL",), "Norway": ("OSL",),
-          "Belgium": ("BRU",), "Austria": ("VIE",), "Canada": ("TOR",), "Japan": ("JPX",), "Hong Kong": ("HKG",),
-          "China": ("HKG", "NYQ", "NMS"), "Australia": ("ASX",), "South Korea": ("KSC",), "Taiwan": ("TAI",),
-          "India": ("NSI",), "Brazil": ("SAO",), "Singapore": ("SES",)}
 STOPP = set("""the and for with its that this from are was were has have had which their other also into over
 under through between such as well various including include includes company companies corporation inc ltd limited
 plc group holdings holding together subsidiaries subsidiary operates operating engages engaged provides provide

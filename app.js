@@ -2013,7 +2013,7 @@ async function initDB() {
   try {
     const st = stand(1);
     textStand(state, st, "Datenbank lädt");
-    DB.rows = await ladeJson("data/tickers.json?v=2", st, 1832183, { cache: "force-cache" });
+    DB.rows = await ladeJson("data/tickers.json", st, 2800000);
     DB.norm = DB.rows.map(r => suchNorm(r[0] + " " + r[1]));
     DB.ready = true;
     /* Der Chancenraum steht oft schon, bevor die Namen da sind - dann traegt er
@@ -2048,7 +2048,7 @@ function symPrio(sym, country) {
 const suchNorm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /* "Siemens Aktiengesellschaft" ist gemeint, nicht "Siemens Energy AG". */
 const RECHTSFORM = new Set("aktiengesellschaft ag se kgaa gmbh inc incorporated corp corporation co company plc ltd limited sa s a nv n v spa p ab asa oyj group holding holdings the".split(" "));
-const GROESSE = { XL: 0, L: 1, M: 2, ETF: 1 };
+const GROESSE = { XL: 0, L: 1, M: 2, S: 3, ETF: 1 };
 /* Reihenfolge: genaues Symbol, dann Name beginnt mit dem Wort, dann Symbol- oder
    Wortanfang, dann irgendwo. Innerhalb einer Stufe zaehlen Groesse und Heimatboerse -
    vorher gewann schon ein Symbol, das zufaellig so anfing: "siemens" zeigte
@@ -2070,9 +2070,11 @@ function localSearch(q, limit = 9) {
     else if (ln.includes(" " + needle)) sc = 3;
     else if (ln.includes(needle)) sc = 4;
     else sc = 5;
+    /* Vor dem Index steht meist der Anbieter: "S&P 500 VIX" ist nicht naeher dran als "iShares Core S&P 500". */
+    if (art === "ETF" && sc >= 1 && sc < 3 && !ls.startsWith(needle)) sc = 3;
     /* ETF: "Land" ist dort der Anbieter; Xetra vor anderen Boersen, Kernprodukte zuerst. */
     const p = symPrio(sym, land) - (art === "ETF" ? (/\.DE$/.test(sym) ? 0.5 : 0) + (/ core /.test(ln) ? 0.4 : 0) : 0);
-    scored.push({ i, sc, p: p * 2 + (GROESSE[art] ?? 2), l: name.length });
+    scored.push({ i, sc, p: p * 2 + (GROESSE[art] ?? 2), l: art === "ETF" ? 0 : name.length });   // ETFs stehen in der Datei nach Umsatz
   }
   scored.sort((a, b) => a.sc - b.sc || a.p - b.p || a.l - b.l || a.i - b.i);
   const out = [], perName = new Map();
