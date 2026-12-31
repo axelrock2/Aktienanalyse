@@ -368,8 +368,26 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
     const zl = f => Array.from({ length: 40 }, (_, i) => ({ punkte: i % 2 ? 90 : 60, w: i >> 2, r: (i % 2 ? f : 0) + (i % 4 < 2 ? 0.3 : -0.3), vr: 0 }));
     const u0 = B.punkteUnterschied(zl(0)), u1 = B.punkteUnterschied(zl(1));
     pruef("Punktzahl: Unterschied hoch minus niedrig", nah(u0.wert, 0) && nah(u1.wert, 1) && u1.bereich[0] > 0 && B.punkteUnterschied(zl(0).filter(z => z.punkte > 80)) === null);
-    const satz = (a, o, w = 9) => (M.biPunkteSatz({ regeln: { minWochen: 8 }, chancen: { punkte: { wert: (a + o) / 2, bereich: [a, o], wochen: w } } }).match(/rd-(\w+)/) || [])[1];
-    pruef("Satz im Chancenraum folgt dem Bereich, ohne Daten bleibt er weg", satz(0.1, 0.3) === "fuer" && satz(-0.3, -0.1) === "gegen" && satz(-0.1, 0.3) === "neutral" && satz(0.1, 0.3, 4) === "neutral" && M.biPunkteSatz(null) === "");
+    const satz = u => (M.biTrefferSatz(u && { chancen: { eichung: { urteil: u } } }).match(/rd-(\w+)/) || [])[1];
+    pruef("Satz im Chancenraum folgt dem Urteil, ohne Urteil nur die Erklaerung", satz("passt") === "fuer" && satz("zu hoch") === "gegen" && satz("zu frueh") === undefined && M.biTrefferSatz(null).includes("Trefferchance"));
+    const tc = (z, s, x = 1) => M.trefferChance({ ein: 100 * x, stop: (100 - s) * x, ziel: (100 + z) * x, atr: x });
+    pruef("Trefferchance: fernes Ziel seltener, ferner Stop oefter, Massstab egal", tc(5, 2) < tc(3, 2) && tc(3, 2) < tc(2, 2) && tc(3, 3) > tc(3, 2) && nah(tc(3, 2), tc(3, 2, 7)));
+    pruef("Trefferchance am Rand gedeckelt, unsinnige Plaene ohne Zahl", nah(tc(50, 2), tc(10.02, 2)) && tc(50, 2) > 0 && tc(-1, 2) === null && tc(3, -2) === null && M.trefferChance({ ein: 1, stop: 0.5, ziel: 2, atr: 0 }) === null);
+    const ez = (n, q, treffer) => Array.from({ length: n }, (_, i) => ({ reif: true, q, w: i % 32, art: (i * 7) % 10 < treffer * 10 ? "ziel" : "stop" }));
+    pruef("Kontrolle: passt, zu hoch, zu niedrig, zu frueh", B.eichung(ez(320, 0.5, 0.5)).urteil === "passt" && B.eichung(ez(320, 0.8, 0.5)).urteil === "zu hoch" && B.eichung(ez(320, 0.2, 0.5)).urteil === "zu niedrig" && B.eichung(ez(320, 0.8, 0.5).filter(z => z.w < 20)).urteil === "zu frueh");
+    pruef("Kontrolle zaehlt nur Plaene, deren Frist um ist", B.eichung([...ez(320, 0.5, 0.5), ...ez(320, 0.5, 1).map(z => ({ ...z, reif: false }))]).n === 320);
+    const still = kerzen([100, 101, 99, 100], [102, 111, 101, 110]); for (const f of ["o", "h", "l", "c", "a"]) still[f] = still[f].map((x, i) => i < 20 ? 100 + (f === "h" ? 0.01 : 0) : x);
+    pruef("kaum gehandelte Aktie taugt nicht als Vergleich", B.vergleich({ eroeffnung: true, geo: { stop: 2, ziel: 4, risiko: 2 } }, T0 + 20 * TAG, still) === null);
+    { const P = require("./punkte_befund.js"), k = { t: [], o: [], h: [], l: [], c: [] }; let x = 100, z = 5;
+      for (let i = 0; i < 700; i++) { z = z * 16807 % 2147483647; x *= 1 + (z / 2147483647 - 0.49) * 0.04; k.t.push(i); k.o.push(x); k.c.push(x); k.h.push(x * 1.01); k.l.push(x * 0.99); }
+      const tage = Array.from({ length: 40 }, (_, i) => 300 + i * 10), v = P.bereite(k);
+      const py = require("child_process").spawnSync("python3", ["-c", `import sys,json;sys.path.insert(0,"scripts");import chancen_core as c
+k,T=json.load(sys.stdin);R=[]
+for d in T:
+    z=c.zonen(k["c"][:d+1],k["h"][:d+1],k["l"][:d+1]);b=c.bewerte(z) if z else None;R.append(b and [z["stop"],z["einstieg_hoch"],z["ziel1"],z["crv"],b["punkte"]])
+print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path").join(__dirname, "..") });
+      const R = JSON.parse(py.stdout), J = tage.map(d => P.plan(k, v, d));
+      pruef("Rueckrechnung: Zonen und Punkte wie in chancen_core.py", R.some(Boolean) && R.every((r, i) => !r === !J[i] && (!r || (["stop", "ein", "ziel", "crv"].every((f, n) => nah(J[i][f], r[n], 1e-6)) && Math.abs(J[i].p - r[4]) <= 1)))); }
     const fs = require("fs"), ord = require("path").join(__dirname, "..", "data"), li = f => JSON.parse(fs.readFileSync(ord + "/" + f, "utf8"));
     const P = li("protokoll/plaene.json");
     pruef(`Protokoll: ${P.length} Plaene, jeder einmalig, Stop < Zone < Ziel`, new Set(P.map(p => p.s + p.am)).size === P.length && P.every(p => p.stop < p.ein && p.ein < p.ziel));

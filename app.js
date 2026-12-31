@@ -1234,8 +1234,10 @@ const INFO = {
     "Der Mittelwert der Kursziele der beobachtenden Analysten, meist auf zwölf Monate.\n\nMit Abstand zu lesen: Kursziele werden oft dem Kurs nachgezogen statt ihm voraus, und Verkaufsempfehlungen sind selten."],
   dividendenrendite: ["Dividendenrendite",
     "Die Dividende der letzten zwölf Monate im Verhältnis zum aktuellen Kurs.\n\nEine hohe Rendite entsteht auch dadurch, dass der Kurs gefallen ist – prüfe, ob die Ausschüttung aus dem freien Cashflow gedeckt ist."],
-  chancenpunkte: ["Bewertung im Chancenraum",
-    "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Nähe wiegt schwerer, weil sie das eigentliche Kriterium ist – ein gutes Verhältnis kann auch ein weit entfernter Titel vorweisen. Bewertet wird das Verhältnis, nicht die Chance allein: Eine Chance ohne Blick auf das Risiko ist nur die halbe Aussage.\n\nAufgenommen wird nur, wessen Chance mindestens so groß ist wie sein Risiko (C/R ab 1,0). Die Skalen sind an 151 Titeln über drei Größenklassen geeicht.\n\nDie Punktzahl beschreibt die Lage im Chart, sie ist keine Erfolgsaussicht. Ob hohe Werte später besser laufen, misst die Trefferbilanz unter dem Chancenraum."],
+  trefferchance: ["Trefferchance",
+    "In wie vielen von 100 ähnlichen Fällen erreichte der Kurs Ziel 1, bevor er den Stop berührte? Gezählt ab dem Kauf in der Einstiegszone, höchstens 60 Handelstage lang.\n\nSie hängt nur davon ab, wie weit Ziel und Stop entfernt sind. Ein nahes Ziel wird oft erreicht, bringt aber wenig. Ein fernes wird selten erreicht, bringt dafür mehr. Eine hohe Zahl ist deshalb kein besseres Geschäft: Unter dem Strich lagen beide bisher etwa gleichauf.\n\nGelernt an den Jahren 2011 bis 2018, geprüft an 2019 bis 2026 und an Firmen, die nicht auf der Liste stehen. Dort lag sie im Mittel weniger als einen Prozentpunkt daneben. Für die einzelne Aktie bleibt es eine Quote, keine Vorhersage."],
+  chancenpunkte: ["Lage-Punkte",
+    "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Punkte beschreiben nur die Lage im Chart. Sie sind keine Erfolgsaussicht: Pläne ab 90 Punkten erreichten ihr Ziel seit 2011 nur in etwa jedem vierten Fall, weil es besonders weit weg liegt. Besser als andere Aktien liefen sie nicht nachweisbar. Die Zahlen stehen in der Trefferbilanz unter dem Chancenraum."],
   vergleichsindex: ["Vergleich mit dem Welt-Index",
     "Deine Beträge zu deinen Kaufzeitpunkten, angelegt im Welt-Index statt in deinen Titeln – verglichen werden die beiden Endwerte.\n\nDadurch unabhängig davon, wie lange und wie gestaffelt du gekauft hast. Braucht ein „gehalten seit“ oder einzelne Käufe bei jeder Position.\n\nDie Rendite pro Jahr ist geldgewichtet: Jeder Euro zählt ab dem Tag, an dem er angelegt wurde. Sie erscheint ab einem Jahr Haltedauer."],
 };
@@ -1501,7 +1503,7 @@ function initInfo() {
      nahe     - bis 8 Prozent darueber
      umfeld   - bis 20 Prozent darueber; weiter entfernt kommt nichts hinein   */
 const Chancen = {
-  daten: null, prom: null, lage: "alle", sortier: "punkte", alle: false,
+  daten: null, prom: null, lage: "alle", sortier: "treffer", alle: false,
   load() {
     if (!this.prom) {
       this.prom = fetch("data/chancen.json?v=" + Date.now())
@@ -1529,6 +1531,8 @@ function chStamm(sym) {
            : { s: sym, n: (t && t.name) || sym, c: "", e: "", sec: "" };
 }
 const chNameFuer = sym => chStamm(sym).n;
+
+const chTreffer = t => trefferChance({ ein: t.einstieg_hoch, stop: t.stop, ziel: t.ziel1, atr: t.atr });
 
 /** Vom Stop (links) bis Ziel 1 (rechts), massstaeblich: Wo steht der Kurs, wo die Zone? */
 function chLeiter(t) {
@@ -1564,7 +1568,8 @@ function renderChancen() {
   gefiltert.sort((a, b) => Chancen.sortier === "naehe"
     ? a.naehe_prozent - b.naehe_prozent
     : Chancen.sortier === "crv" ? (b.crv ?? 0) - (a.crv ?? 0)
-    : b.punkte - a.punkte);
+    : Chancen.sortier === "punkte" ? b.punkte - a.punkte
+    : (chTreffer(b) ?? -1) - (chTreffer(a) ?? -1));
 
   const zaehl = k => d.titel.filter(t => t.lage === k).length;
   const chips = ["alle", "in_zone", "nahe", "umfeld"].map(k => {
@@ -1573,14 +1578,14 @@ function renderChancen() {
     return `<button class="nb-chip${Chancen.lage === k ? " on" : ""}" data-lage="${k}">${txt}<i>${n}</i></button>`;
   }).join("");
 
-  const sortChips = [["punkte", "Bewertung"], ["naehe", "Nähe zur Basis"], ["crv", "Chance/Risiko"]]
+  const sortChips = [["treffer", "Trefferchance"], ["naehe", "Nähe zur Basis"], ["crv", "Chance/Risiko"], ["punkte", "Lage-Punkte"]]
     .map(([k, l]) => `<button class="ch-sort${Chancen.sortier === k ? " on" : ""}" data-sort="${k}">${l}</button>`).join("");
 
   const KURZ = 12, zeilen = gefiltert.slice(0, Chancen.alle ? undefined : KURZ).map(t => {
     const gemerkt = Favs.has(t.sym);
     const w = t.waehrung || "";
     return `<div class="ch-row" data-sym="${esc(t.sym)}">
-      <div class="ch-pkt">${t.punkte}${infoIcon("chancenpunkte")}</div>
+      <div class="ch-pkt"><b>${chTreffer(t) == null ? "–" : Math.round(chTreffer(t) * 100) + " %"}</b>${infoIcon("trefferchance")}<small>${t.punkte} Punkte${infoIcon("chancenpunkte")}</small></div>
       <div class="ch-titel">
         <button data-oeffnen="${esc(t.sym)}" title="Analyse öffnen">${esc(chNameFuer(t.sym))}</button>
         <i>${esc(t.sym)} · <span class="ch-lage ch-${t.lage}">${CH_LAGEN[t.lage] || t.lage}</span>${
@@ -1600,7 +1605,7 @@ function renderChancen() {
   body.innerHTML = `
     <div class="nb-chips">${chips}</div>
     <div class="ch-sortzeile"><span>Sortieren:</span>${sortChips}</div>
-    ${typeof biPunkteSatz === "function" ? biPunkteSatz() : ""}
+    ${typeof biTrefferSatz === "function" ? biTrefferSatz() : ""}
     <div class="ch-list">${zeilen || '<div class="ch-leer">Kein Titel in dieser Lage.</div>'}</div>
     ${gefiltert.length > KURZ && !Chancen.alle ? `<button class="nb-more" data-mehr>Alle ${gefiltert.length} Titel zeigen</button>` : ""}
     <p class="ch-fuss"><b>Chance und Risiko werden beide ab der Mitte der Einstiegszone gemessen</b> – also ab dem Kurs, zu dem man kaufen würde, nicht ab dem heutigen. Nur so ist ihr
