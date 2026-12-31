@@ -347,6 +347,10 @@ const Z = (v, d = 2) => v == null || !isFinite(v) ? "  – " : v.toFixed(d).padS
     sagePruefung("vier wenig korrelierte Positionen schwanken deutlich weniger als einzeln",
       !pB.grund && pB.volP < mittelVola * 0.75);
 
+    const pN = M.cpPortfolio([...pos, { sym: "NEU", value: 25 }], new Map([...karte, ["NEU", monat([0.1, -0.1])]]));
+    sagePruefung("ein Börsenneuling verhindert die Portfoliosicht nicht, er wird genannt",
+      !pN.grund && pN.ohne.join() === "NEU" && Math.abs(pN.volP - pB.volP) < 1e-12);
+
     // C) Euler-Zerlegung: die Beitraege summieren sich exakt zur Portfoliovola
     const summe = pB.eintraege.reduce((a, e) => a + e.beitrag, 0);
     sagePruefung("Risikobeiträge summieren sich exakt zur Depot-Volatilität",

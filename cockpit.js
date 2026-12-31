@@ -536,7 +536,12 @@ function cpVerhalten(chart) {
  */
 function cpPortfolio(positionen, charts) {
   const K = AK_CONFIG.portfolio;
-  const brauchbar = positionen.filter(p => p.value > 0 && charts.get(p.sym));
+  const alle = positionen.filter(p => p.value > 0 && charts.get(p.sym));
+  /* Ein Boersenneuling hat keine zwei Jahre. Er bleibt aussen vor und wird genannt,
+     statt die Auskunft fuer das ganze Depot zu verhindern. */
+  const jung = alle.filter(p => cpMonate(charts.get(p.sym)).size < K.minMonate);
+  const brauchbar = alle.length - jung.length >= 2 ? alle.filter(p => !jung.includes(p)) : alle;
+  const ohne = brauchbar === alle ? [] : jung.map(p => p.sym);
   if (brauchbar.length < 2) {
     return { grund: "Für eine Portfoliosicht braucht es mindestens zwei Positionen mit Kursen." };
   }
@@ -623,7 +628,7 @@ function cpPortfolio(positionen, charts) {
   }
 
   eintraege.sort((a, b) => b.anteil - a.anteil);
-  return {
+  return { ohne,
     volP, gewichtetesMittel,
     /* Wie viel Schwankung die Streuung spart. 0,25 heisst: ein Viertel
        weniger als die gewichtete Summe der Einzelrisiken. */
@@ -1588,6 +1593,7 @@ function cpPortfolioHtml(positionen, charts) {
       </table>
     </div>
 
+    ${p.ohne.length ? `<p class="cp-note">Ohne ${p.ohne.map(e).join(", ")}: noch zu kurz an der Börse, um das Risiko zu messen. Die Gewichte beziehen sich auf den Rest.</p>` : ""}
     ${schwer.length ? `<p class="cp-note"><b class="cp-warn">Risikoschwerpunkt:</b>
       ${schwer.map(x => `${e(x.sym)} trägt ${cpP(x.anteil, 0)} des Risikos bei ${cpP(x.gewicht, 0)} Gewicht`).join(" · ")}.
       Das ist keine Warnung vor dem Titel, sondern eine Auskunft über das Depot: Was dieser

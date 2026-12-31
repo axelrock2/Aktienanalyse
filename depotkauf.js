@@ -76,7 +76,7 @@ function dpKaeufeSauber(p) {
 /** Kursreihe in Euro, die bis zum Tag `ab` zurueckreicht. */
 async function dpEuroReihe(sym, ab) {
   const j = (Date.now() - Date.parse(ab)) / (365 * 864e5), spanne = j > 9 ? "max" : j > 4 ? "10y" : j > 1.8 ? "5y" : "2y";
-  return inWaehrung(await loadChart(sym, spanne), "EUR", spanne);
+  return inWaehrung(await loadChart(sym, spanne, false, 2), "EUR", spanne);
 }
 
 /** Laufende Sparplaene fortschreiben: faellige Ausfuehrungen als Kauf anhaengen. */

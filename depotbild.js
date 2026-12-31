@@ -154,6 +154,9 @@ CBK.DE|Commerzbank AG
 QDVE.DE|iShares S&P 500 Information Technology Sector UCITS ETF USD (Acc)|S&P 500 Information Tech (Acc)
 EXS1.DE|iShares Core DAX UCITS ETF (DE) EUR (Acc)|Core DAX EUR (Acc)
 TSM|Taiwan Semiconductor Manufacturing|TSMC|TSMC (ADR)|Taiwan Semiconductor (ADR)
+UAA|Under Armour, Inc. Class A|Under Armour (A)|Under Armour
+UA|Under Armour, Inc. Class C|Under Armour (C)|Under Armour
+APO|Apollo Global Management, Inc.|Apollo
 BTC-EUR|Bitcoin|BTC
 ETH-EUR|Ethereum|ETH|Ether
 SOL-EUR|Solana|SOL
@@ -163,15 +166,26 @@ DOGE-EUR|Dogecoin|DOGE
 DOT-EUR|Polkadot|DOT
 LTC-EUR|Litecoin|LTC
 LINK-EUR|Chainlink|LINK
-AVAX-EUR|Avalanche|AVAX`.split("\n").map(z => { const [s, n, ...ruf] = z.split("|"); return { s, n, ruf: [n, ...ruf] }; });
+AVAX-EUR|Avalanche|AVAX
+BNB-EUR|BNB|Binance Coin
+TRX-EUR|TRON|TRX
+XLM-EUR|Stellar|Stellar Lumens|XLM
+SHIB-EUR|Shiba Inu|SHIB
+HBAR-EUR|Hedera|HBAR
+ATOM-EUR|Cosmos|ATOM
+AAVE-EUR|Aave
+UNI7083-EUR|Uniswap|UNI
+NEAR-USD|NEAR Protocol|NEAR
+SUI20947-USD|Sui|SUI
+LDO-USD|Lido DAO|Lido|LDO`.split("\n").map(z => { const [s, n, ...ruf] = z.split("|"); return { s, n, ruf: [n, ...ruf] }; });
 
 const BI_FUELL = new Set("ucits etf etfs usd eur index fund funds de ie shares share stock common ord inh na the and und of on".split(" "));
 /** Worte eines Namens, dazu die Ertragsart: Thesaurierend und ausschuettend sind verschiedene Papiere. */
 function biWorte(name) {
   let t = " " + suchNorm(String(name)).replace(/&amp;/g, "&").replace(/ß/g, "ss") + " ", art = null;
   if (/…|\.\.\.\s*$/.test(name)) t = t.replace(/\S*(…|\.\.\.)\s*$/, " ");
-  t = t.replace(/s&p/g, "sp").replace(/[^a-z0-9]+/g, " ").replace(/\bmsci em\b/g, "msci emerging markets").replace(/\ball country world\b/g, "acwi").replace(/\bvorzuge?\b|\bvorzugsaktien?\b|\bpref\b/g, "vz")
-    .replace(/\b(acc|accumulating|accumulation|thesaurierend|thes|capitalisation|1c)\b/g, () => (art = "acc", " "))
+  t = t.replace(/s&p/g, "sp").replace(/[^a-z0-9]+/g, " ").replace(/\bchina a\b/g, "china chinaa").replace(/\bmsci em\b/g, "msci emerging markets").replace(/\ball country world\b/g, "acwi").replace(/\bvorzuge?\b|\bvorzugsaktien?\b|\bpref\b/g, "vz")
+    .replace(/\b(acc|accum[a-z]*|thesaurierend|thes|capitalisation|1c)\b/g, () => (art = "acc", " "))
     .replace(/\b(dist|distributing|distribution|ausschuttend|aussch|inc dist|1d)\b/g, () => (art = "dist", " "));
   return { w: [...new Set(t.split(" ").filter(x => x && !RECHTSFORM.has(x)))], art };
 }
@@ -188,20 +202,39 @@ function biIndex() {
   const extra = new Set(BI_EXTRA.map(e => e.s));
   for (const r of DB.rows) {
     if (extra.has(r[0]) || (r[5] !== "ETF" && wertpapierArt(r[0], r[1]))) continue;
-    const p = symPrio(r[0], r[2]) * 2 + (GROESSE[r[5]] ?? 2) - (r[5] === "ETF" && /\.DE$/.test(r[0]) ? 1 : 0), k = r[1] + "|" + r[2], da = nach.get(k);
+    /* Heimatboerse schlaegt Groesse: Die Londoner Zweitnotiz fuehrt dieselbe Firma manchmal eine Klasse hoeher. */
+    const p = symPrio(r[0], r[2]) * 4 + (GROESSE[r[5]] ?? 2) - (r[5] === "ETF" && /\.DE$/.test(r[0]) ? 1 : 0), k = r[1] + "|" + r[2], da = nach.get(k);
     if (!da || p < da.p) nach.set(k, { p, r: [r] });
     /* Zwei Papiere derselben Firma an derselben Boerse (Stamm und Vorzug, ADR): beide behalten, dann wird gefragt. */
     else if (p === da.p && biBoerse(r[0]) === biBoerse(da.r[0][0])) da.r.push(r);
   }
   nach.forEach(({ p, r: alle }) => alle.forEach(r => zu({ s: r[0], n: r[1], c: r[2], e: r[3], sec: r[4], etf: r[5] === "ETF" }, r[1], p)));
   const roh = new Map(DB.rows.map(r => [r[0], r]));
-  BI_EXTRA.forEach(e => { const r = roh.get(e.s); e.ruf.forEach(x => zu({ s: e.s, n: e.n, c: r ? r[2] : "", e: r ? r[3] : "", sec: r ? r[4] : /-EUR$/.test(e.s) ? "Krypto" : /ETF/.test(e.n) ? "ETF" : "", etf: /ETF/.test(e.n) }, x, -3)); });
+  BI_EXTRA.forEach(e => { const r = roh.get(e.s); e.ruf.forEach(x => zu({ s: e.s, n: e.n, c: r ? r[2] : "", e: r ? r[3] : "", sec: r ? r[4] : /-(EUR|USD)$/.test(e.s) ? "Krypto" : /ETF/.test(e.n) ? "ETF" : "", etf: /ETF/.test(e.n) }, x, -3)); });
   const N = eintraege.length, gew = w => (BI_FUELL.has(w) ? 0.15 : 1) * Math.log(1 + N / ((post.get(w) || []).length + 1));
   BI.zahl = DB.rows.length;
   return (BI.idx = { eintraege, post, gew });
 }
-/** Beste Kandidaten: [{item, punkte}]. sicher: der erste passt gut und liegt klar vorn. */
+/* Bei Trade Republic heissen zwei nicht boersengehandelte Fonds kurz "Apollo" und "EQT", wie die Aktien ihrer Anbieter. */
+const BI_FONDS = /^(apollo|eqt)$/i;
+const biFirma = n => biWorte(n).w.filter(x => x.length > 1).join(" ");
+/** Kandidaten zu einem Namen. Kennt auch die Zusaetze der Apps: "(ADR)" meint die Notiz in New York,
+    "(B)" eine Gattung, die im Boersennamen oft fehlt, weil es nur diese eine gibt. */
 function biFinde(name, eigene = [], max = 6) {
+  const f = biSuche(name, eigene, max), text = String(name).trim();
+  if (BI_FONDS.test(text)) return { ...f, sicher: false };
+  const adr = /[\s(](adr|ads)\)?$/i.test(text), klasse = /\s\([A-C]\)$/.test(text);
+  if (f.sicher || !(adr || klasse)) return f;
+  const g = biSuche(text.replace(/[\s(]+(adr|ads|[A-C])\)?$/i, ""), eigene, max), k = g.kand[0];
+  if (!g.sicher || k.item.etf) return f;
+  const firma = biFirma(k.item.n), daheim = DB.rows.filter(r => r[5] !== "ETF" && r[2] === k.item.c && !wertpapierArt(r[0], r[1]) && biFirma(r[1]) === firma
+    && (adr ? !/\.|^[A-Z]{4}[FY]$/.test(r[0]) : symPrio(r[0], r[2]) < 0));
+  if (adr ? !daheim.length || k.item.c === "United States" : daheim.length !== 1) return f;
+  const treffer = daheim.map(r => ({ item: { s: r[0], n: r[1] + (adr ? " (ADR)" : ""), c: r[2], e: r[3], sec: r[4], etf: false }, punkte: 0.95, rang: 0 }));
+  return { kand: [...treffer, ...g.kand.filter(x => !daheim.some(r => r[0] === x.item.s))].slice(0, max), sicher: daheim.length === 1 };
+}
+/** Beste Kandidaten: [{item, punkte}]. sicher: der erste passt gut und liegt klar vorn. */
+function biSuche(name, eigene = [], max = 6) {
   const { eintraege, post, gew } = biIndex(), { w, art } = biWorte(name);
   if (!w.length) return { kand: [], sicher: false };
   const summe = l => l.reduce((s, x) => s + gew(x), 0), qs = summe(w), treffer = new Map(), best = new Map();
@@ -360,8 +393,17 @@ function biOeffne() {
 
 /* Kurs in Euro. Es geht nur das Kuerzel hinaus. */
 async function biKurs(sym) {
-  const c = await loadChart(sym), w = c.meta.currency, f = await rdFx(w, "EUR");
+  const c = await loadChart(sym, "2y", false, 2), w = c.meta.currency, f = await rdFx(w, "EUR");
   return { cur: w, eur: f ? c.c[c.c.length - 1] * f * fxScale(w) : null };
+}
+
+/** Warum gefragt wird, mit den Papieren, die infrage kommen. */
+function biFrage(z) {
+  if (BI_FONDS.test(z.name.trim())) return `Aktie oder Fonds? Bei Trade Republic heißt auch ein Private-Markets-Fonds „${z.name.trim()}“. Für ihn gibt es hier keinen Kurs, dann bitte nicht übernehmen.`;
+  const k0 = z.kand[0], nah = k0 ? z.kand.filter(k => Math.abs(k0.punkte - k.punkte) < 0.08).slice(0, 3) : [];
+  if (nah.length < 2) return "Bitte prüfe, ob das der richtige Titel ist.";
+  const l = nah.map(k => { const a = k.item.etf && biWorte(k.item.n).art; return k.item.s + (a ? a === "acc" ? " (Acc)" : " (Dist)" : ""); });
+  return `Infrage kommen ${l.slice(0, -1).join(", ")} und ${l.at(-1)}. Zum Wählen auf den Namen tippen.`;
 }
 
 function biPruefe(box, erg, urls, zu, neu) {
@@ -385,7 +427,7 @@ function biPruefe(box, erg, urls, zu, neu) {
   const doppelt = z => z.item && Z.some(y => y !== z && y.item && y.item.s === z.item.s);
   const urteil = z => {
     const e = biRechne(z, z.kurs, z.fx), a = alt(z), warum = [...z.fraglich].map(f => BI_WARUM[f]);
-    if (!z.item) warum.push("Kein passender Titel gefunden. Bitte suchen."); else if (!z.sicher) warum.push("Der Titel ist nicht eindeutig. Bitte prüfen, bei ETFs auch „Acc“ oder „Dist“.");
+    if (!z.item) warum.push("Kein passender Titel gefunden. Bitte suchen."); else if (!z.sicher) warum.push(biFrage(z));
     if (doppelt(z)) warum.push("Derselbe Titel steht zweimal in der Liste.");
     if (e.hinweise.includes("widerspruch")) warum.push("Prozent und Gewinn passen nicht zusammen.");
     if (e.hinweise.includes("kurs")) warum.push(`Wert durch Anteile ergibt ${biForm(e.wertEur / e.shares)} €, der Kurs liegt bei ${biForm(z.kurs)} €. Entweder ist es ein anderer Titel, oder das Bild ist älter.`);
@@ -401,7 +443,7 @@ function biPruefe(box, erg, urls, zu, neu) {
     const h = k.querySelector(".bi-an"); h.checked = an; h.disabled = !u.geht;
     k.querySelector(".bi-titel").innerHTML = z.item ? `<b>${esc(z.item.n)}</b><i>${esc(z.item.s)}</i>` : `<b>Titel suchen</b>`;
     for (const f of ["wert", "pct", "x"]) k.querySelector(`[data-f="${f}"]`).classList.toggle("bi-zweifel", z.fraglich.has(f));
-    const x = k.querySelector('[data-f="x"]'); x.placeholder = u.e.geschaetzt && u.e.shares ? "≈ " + biForm(u.e.shares, 4) : "fehlt";
+    const x = k.querySelector('[data-f="x"]'); x.placeholder = u.e.geschaetzt && u.e.shares ? "≈ " + biForm(u.e.shares, u.e.shares < 1 ? Math.min(8, 3 - Math.floor(Math.log10(u.e.shares))) : 4) : "fehlt";
     const saetze = [];
     if (z.laedt) saetze.push("Kurs wird geladen …");
     else if (u.geht) saetze.push(`Einstand ${u.e.geschaetzt ? "≈ " : ""}${biForm(u.e.avgEur)} € je Anteil, zusammen ${biForm(u.e.kosten)} €.`

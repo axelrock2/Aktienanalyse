@@ -229,12 +229,14 @@ function kursSchnitt(k, range, jetzt = Date.now()) {
 }
 
 /** Tageskurse. live: Kursdatei uebergehen und den aktuellen Kurs holen. */
-async function loadChart(symbol, range = "2y", live = false) {
+/* mind: So viele Kurstage braucht der Aufrufer. Analysen 30; wer nur den Kurs will
+   (Depot, Einlesen), kommt mit zwei aus - sonst fehlte jeder Boersenneuling. */
+async function loadChart(symbol, range = "2y", live = false, mind = 30) {
   /* "chart2": seit es bereinigte Kurse gibt. Mit dem alten Schluessel kaemen
      aus dem Zwischenspeicher Reihen ohne das Feld a zurueck. */
   const key = "chart2." + symbol + "." + range;
   const entry = Cache.getEntry(key, 10 * 60 * 1000);
-  if (entry) { Fresh.note(symbol, entry.t); return entry.v; }
+  if (entry) { if (entry.v.c.length < mind) throw new Error("Zu wenige Kursdaten"); Fresh.note(symbol, entry.t); return entry.v; }
   if (!live) {
     const k = await KursDatei.lade(symbol, range).catch(() => null);
     if (k && k.c.length >= 30) { Fresh.note(symbol, k.stand); return k; }
@@ -265,8 +267,8 @@ async function loadChart(symbol, range = "2y", live = false) {
     out.l.push(da("low") ?? c);
     out.v.push(da("volume") ?? 0);
   });
-  if (out.c.length < 30) throw new Error("Zu wenige Kursdaten");
-  Cache.set(key, out);
+  if (out.c.length) Cache.set(key, out);
+  if (out.c.length < mind) throw new Error("Zu wenige Kursdaten");
   Fresh.note(symbol, out.stand);
   return out;
 }
@@ -2047,7 +2049,7 @@ function symPrio(sym, country) {
 /* Akzente weg: "nestle" findet "Nestlé", "munchener" findet "Münchener". */
 const suchNorm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /* "Siemens Aktiengesellschaft" ist gemeint, nicht "Siemens Energy AG". */
-const RECHTSFORM = new Set("aktiengesellschaft ag se kgaa gmbh inc incorporated corp corporation co company plc ltd limited sa s a nv n v spa p ab asa oyj group holding holdings the".split(" "));
+const RECHTSFORM = new Set("aktiengesellschaft ag se kgaa gmbh inc incorporated corp corporation co company plc ltd limited sa s a nv n v spa p ab asa oyj group holding holdings the pbc".split(" "));
 const GROESSE = { XL: 0, L: 1, M: 2, S: 3, ETF: 1 };
 /* Reihenfolge: genaues Symbol, dann Name beginnt mit dem Wort, dann Symbol- oder
    Wortanfang, dann irgendwo. Innerhalb einer Stufe zaehlen Groesse und Heimatboerse -
