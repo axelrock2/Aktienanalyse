@@ -469,6 +469,33 @@ print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path")
     const jz = Date.UTC(2027, 0, 1), s = d => M.spanneSeit(Date.parse(d), jz);
     pruef("lange Haltedauer: Tageskurse nach Datum statt range=max", s("2015-06-01") === "ab2014" && s("2020-06-01") === "10y" && s("2024-06-01") === "5y" && s("2026-06-01") === "2y"); }
 
+  console.log("Depot-Vortrag");
+  { const Z = (sym, n, value, typ = "EQUITY", sec = "Technology") => ({ sym, n, value, shares: 1, typ, sec });
+    const zeilen = [Z("SAP.DE", "SAP SE", 5000), Z("EUNL.DE", "iShares Core MSCI World UCITS ETF USD (Acc)", 3000, "ETF", ""), Z("GOOGL", "Alphabet Inc. Class A", 1000), Z("KO", "Coca-Cola Company", 1000, "EQUITY", "Consumer Defensive")];
+    const korr = [[1, 0.5, 0.5, 0], [0.5, 1, 0.5, 0], [0.5, 0.5, 1, 0], [0, 0, 0, 1]], vola = [0.4, 0.15, 0.3, 0.2];
+    const ri = { symbole: zeilen.map(z => z.sym), korr, monate: 60, gewinn: 0.2, ohne: [], eintraege: zeilen.map((z, i) => ({ sym: z.sym, name: z.n, vola: vola[i], gewicht: z.value / 1e4, anteil: z.value / 1e4, ueberhang: 0 })) };
+    const jetzt = new Map(zeilen.map(z => [z.sym, z.value / 1e4])); ri.volP = M.vtSchwankung(ri, jetzt);
+    const hand = Math.sqrt(0.25 * 0.16 + 0.09 * 0.0225 + 0.01 * 0.09 + 0.01 * 0.04 + 2 * 0.5 * (0.5 * 0.3 * 0.4 * 0.15 + 0.5 * 0.1 * 0.4 * 0.3 + 0.3 * 0.1 * 0.15 * 0.3));
+    pruef("Schwankung bei anderen Gewichten stimmt mit der Rechnung von Hand", nah(ri.volP, hand, 1e-12));
+    const d = M.vtDeckel(zeilen, 0.1);
+    pruef("Deckel: keine Aktie ueber 10 %, Fonds nimmt den Rest auf, Summe 1", nah(d.reduce((a, b) => a + b), 1, 1e-9) && nah(d[0], 0.1, 1e-9) && nah(d[1], 0.7, 1e-9) && nah(d[3], 0.1, 1e-9), d.join(" "));
+    pruef("Deckel: mit vier Aktien ohne Fonds unmoeglich", M.vtDeckel(zeilen.map(z => ({ ...z, typ: "EQUITY" })), 0.1) === null);
+    const pos = zeilen.map((z, i) => ({ r: z, lage: i ? "plan" : "pruefen", satz: "Der Trend zeigt abwärts.", wende: "Die 200-Tage-Linie liegt bei 1.234,50\u00a0€." }));
+    const e = { zeilen, risiko: ri, pos, fehlt: 0, ideen: [] }, stats = { value: 1e4, cost: 8000, pl: 2000, plPct: 0.25, tag: -50, tagPct: -0.005 };
+    const t = M.vtText({ e, stats }), voll = t.map(k => k.saetze.join(" ")).join(" ");
+    if (process.env.VORTRAG) console.log(t.map(k => "\n## " + k.titel + "\n" + M.vtSaetze(k.saetze.join(" ")).join("\n")).join("\n"));
+    pruef("Kapitel vollstaendig, Hinweis am Ende, keine Luecken im Text", t.length === 6 && /keine Anlageberatung/.test(t.at(-1).saetze.at(-1)) && !/undefined|null|NaN|–/.test(voll), voll);
+    pruef("Zahlen im Text: Wert, Gewinn, Ueberhang ueber 10 %", /10\.000\u00a0€ wert/.test(voll) && /2\.000\u00a0€ im Plus, das sind 25 %/.test(voll) && /zusammen rund 4\.000\u00a0€/.test(voll));
+    pruef("Vortrag fordert nicht zum Handeln auf", !/(solltest du|verkaufe|kaufe|empfehle)/i.test(voll));
+    const leer = M.vtText({ e: { ...e, zeilen: zeilen.slice(0, 1), pos: pos.slice(0, 1), risiko: { grund: "x" } }, stats: { cost: 0 } }).map(k => k.saetze.join(" ")).join(" ");
+    pruef("Eine Position ohne Einstand und Risiko: Text bleibt heil", /einer einzigen Position/.test(leer) && /lässt sich diese Marke gar nicht einhalten/.test(leer) && !/undefined|null|NaN/.test(leer), leer);
+    pruef("Kurznamen, aber Gattungen bleiben unterscheidbar", M.vtName("iShares Core MSCI World UCITS ETF USD (Acc)") === "iShares Core MSCI World" && M.vtName("Amazon.com, Inc.") === "Amazon.com" && M.vtName("Merck & Co., Inc.") === "Merck"
+      && (m => m.get("A") === "Alphabet Inc. Class A" && m.get("S") === "SAP")(M.vtNamen([{ sym: "A", n: "Alphabet Inc. Class A" }, { sym: "C", n: "Alphabet Inc. Class C" }, { sym: "S", n: "SAP SE" }])));
+    pruef("Sprechweise: Tausenderpunkt, Waehrung, Prozent, Minus, Klammern", M.vtSprich("Rund 12.300\u00a0€ (−8,5 %).") === "Rund 12300 Euro, minus 8,5 Prozent." && M.vtSprich("142,35\u00a0$ am 31.12.2026, 200-Tage-Linie, AT&T") === "142,35 Dollar am 31.12.2026, 200-Tage-Linie, AT und T", M.vtSprich("Rund 12.300\u00a0€ (−8,5 %)."));
+    pruef("Saetze: Abkuerzungen und Zahlen trennen nicht", M.vtSaetze("Erstens. Dr. Ing. Muster Inc. steht bei 1.200 €. Gut so. Ja?").length === 3);
+    const S = (name, lang, localService, x = {}) => ({ name, lang, localService, voiceURI: name, ...x });
+    pruef("Nur deutsche Stimmen vom Geraet, nie aus dem Netz", M.vtStimmen([S("Google Deutsch", "de-DE", false, { default: true }), S("Eddy", "de-DE", true), S("Anna", "de-DE", true), S("Anna (Premium)", "de-DE", true), S("Samantha", "en-US", true)]).map(v => v.name).join() === "Anna (Premium),Anna,Eddy"); }
+
   console.log("Kosten");
   { const k = { betrag: 1000, gebuehr: 1, spanne: 0.002, steuer: 0.25 }, p = M.koPlan({ ein: 100, stop: 95, ziel: 110 }, k);
     pruef("Kosten von Hand: 100 € brutto, 4 € Kosten, 25 % Steuer; 50 € Stop plus 4 €", nah(M.koFix(k), 4) && nah(p.gewinn, 72) && nah(p.verlust, 54) && nah(p.crv, 72 / 54));

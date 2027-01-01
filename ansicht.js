@@ -6,6 +6,7 @@ const ANSICHTEN = ["heute", "entdecken", "chancen", "depot"];
 function zeigeAnsicht(a) {
   if (!ANSICHTEN.includes(a)) a = "heute";
   const neu = document.body.dataset.ansicht !== a;
+  if (neu && a !== "depot") vtPause();                    // der Pause-Knopf steht nur im Depot
   document.body.dataset.ansicht = a;
   document.querySelectorAll("#nav [data-zu]").forEach(b => {
     if (b.dataset.zu === a) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");

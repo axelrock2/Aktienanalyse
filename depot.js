@@ -574,6 +574,7 @@ async function renderDepot() {
       <button class="dp-btn" id="dpimport">Sicherung einlesen</button>
       <span class="si-stand"></span>
     </div>
+    <div id="vortrag"></div>
     <div id="berater"></div>
     <div id="stress"></div>
     <div class="dp-charts">
@@ -608,6 +609,7 @@ async function renderDepot() {
   if (series) dpDrawLine(series);
   dpDrawPie(rows);
   dpWireActions();
+  vtZeichne();
   brZeichne(rows, lang);
   stZeichne(rows);
   siBald();
