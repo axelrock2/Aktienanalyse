@@ -1236,6 +1236,8 @@ const INFO = {
     "Die Dividende der letzten zwölf Monate im Verhältnis zum aktuellen Kurs.\n\nEine hohe Rendite entsteht auch dadurch, dass der Kurs gefallen ist – prüfe, ob die Ausschüttung aus dem freien Cashflow gedeckt ist."],
   trefferchance: ["Trefferchance",
     "In wie vielen von 100 ähnlichen Fällen erreichte der Kurs Ziel 1, bevor er den Stop berührte? Gezählt ab dem Kauf in der Einstiegszone, höchstens 60 Handelstage lang.\n\nSie hängt nur davon ab, wie weit Ziel und Stop entfernt sind. Ein nahes Ziel wird oft erreicht, bringt aber wenig. Ein fernes wird selten erreicht, bringt dafür mehr. Eine hohe Zahl ist deshalb kein besseres Geschäft: Unter dem Strich lagen beide bisher etwa gleichauf.\n\nGelernt an den Jahren 2011 bis 2018, geprüft an 2019 bis 2026 und an Firmen, die nicht auf der Liste stehen. Dort lag sie im Mittel weniger als einen Prozentpunkt daneben. Für die einzelne Aktie bleibt es eine Quote, keine Vorhersage."],
+  kosten: ["Nach Kosten",
+    "Was in Euro übrig bleibt, wenn Ziel 1 erreicht wird, und was weg ist, wenn der Stop greift. Abgezogen sind zwei Gebühren, die Kursspanne und die Steuer auf den Gewinn.\n\nGerechnet ab dem oberen Rand der Einstiegszone, denn dort wird zuerst gekauft. Die Prozentwerte darüber gelten ab der Zonenmitte und sehen deshalb etwas besser aus.\n\nBetrag, Gebühr, Spanne und Steuersatz stellst du über der Liste ein. Dass Verluste spätere Steuern mindern können, ist nicht berücksichtigt."],
   chancenpunkte: ["Lage-Punkte",
     "Ein Wert von 0 bis 100 aus zwei Teilen: Nähe des Kurses zur Zonenbasis (60 %) und Chance/Risiko-Verhältnis (40 %).\n\nDie Punkte beschreiben nur die Lage im Chart. Sie sind keine Erfolgsaussicht: Pläne ab 90 Punkten erreichten ihr Ziel seit 2011 nur in etwa jedem vierten Fall, weil es besonders weit weg liegt. Besser als andere Aktien liefen sie nicht nachweisbar. Die Zahlen stehen in der Trefferbilanz unter dem Chancenraum."],
   vergleichsindex: ["Vergleich mit dem Welt-Index",
@@ -1539,7 +1541,7 @@ function chLeiter(t) {
   const lo = t.stop, sp = Math.max(t.ziel1, t.kurs) - lo, x = v => clamp((v - lo) / sp * 100, 0, 100).toFixed(1);
   return `<div class="ch-leiter"><div class="ch-werte"><span>Risiko${infoIcon("risiko")} <b class="neg">−${fmtNum(t.risiko_prozent, "", 1)} %</b></span>
       <span>Chance${infoIcon("chance")} <b class="pos">+${fmtNum(t.chance_prozent, "", 1)} %</b></span></div>
-    <div class="ch-bahn" title="Links der Stop, rechts Ziel 1. Türkis: Einstiegszone, Strich: Kurs."><u style="left:${x(t.einstieg_tief)}%;width:${Math.max(2, x(t.einstieg_hoch) - x(t.einstieg_tief)).toFixed(1)}%"></u><i style="left:${x(t.kurs)}%"></i></div></div>`;
+    <div class="ch-bahn" title="Links der Stop, rechts Ziel 1. Türkis: Einstiegszone, Strich: Kurs."><u style="left:${x(t.einstieg_tief)}%;width:${Math.max(2, x(t.einstieg_hoch) - x(t.einstieg_tief)).toFixed(1)}%"></u><i style="left:${x(t.kurs)}%"></i></div>${koZeile({ ein: t.einstieg_hoch, stop: t.stop, ziel: t.ziel1 })}</div>`;
 }
 
 function renderChancen() {
@@ -1606,6 +1608,7 @@ function renderChancen() {
     <div class="nb-chips">${chips}</div>
     <div class="ch-sortzeile"><span>Sortieren:</span>${sortChips}</div>
     ${typeof biTrefferSatz === "function" ? biTrefferSatz() : ""}
+    ${koHtml(typeof biStudie !== "undefined" && biStudie ? biStudie.ertrag : null)}
     <div class="ch-list">${zeilen || '<div class="ch-leer">Kein Titel in dieser Lage.</div>'}</div>
     ${gefiltert.length > KURZ && !Chancen.alle ? `<button class="nb-more" data-mehr>Alle ${gefiltert.length} Titel zeigen</button>` : ""}
     <p class="ch-fuss"><b>Chance und Risiko werden beide ab der Mitte der Einstiegszone gemessen</b> – also ab dem Kurs, zu dem man kaufen würde, nicht ab dem heutigen. Nur so ist ihr
@@ -1616,6 +1619,7 @@ function renderChancen() {
       bis zu einen Tag alt. Kein Kaufsignal: ein Titel steht hier, weil er zurückgekommen ist,
       nicht weil er steigen wird.</p>`;
 
+  koVerdrahte(body, renderChancen);
   const mehr = body.querySelector("[data-mehr]");
   if (mehr) mehr.onclick = () => { Chancen.alle = true; renderChancen(); };
   const zurBilanz = body.querySelector("[data-zurbilanz]");
@@ -2486,6 +2490,7 @@ function renderDetail(item, chart, fund, a) {
         ${z.t2 != null ? `<div class="pill">Ziel 2<b>${money(z.t2, cur)}</b></div>` : ""}
         <div class="pill">Chance/Risiko<b>${z.crv ? z.crv.toFixed(1).replace(".", ",") + " : 1" : "–"}</b></div>
       </div>
+      ${z.t1 != null ? koZeile({ ein: z.entryHigh, stop: z.stop, ziel: z.t1 }).replace("Nach Kosten", `Bei ${koWerte().betrag.toLocaleString("de-DE")} € Einsatz nach Kosten`) : ""}
       ${!a.trendUp ? `<div class="notice">Profis kaufen selten gegen den Trend: Erst wenn der Kurs die 200-Tage-Linie (${money(a.s200, cur)}) nachhaltig zurückerobert, gewinnen Einstiegszonen an Aussagekraft.</div>` : ""}
       ${z.crv != null && z.crv < 2 && a.trendUp ? `<div class="notice">Chance/Risiko liegt unter 2:1 – viele Profis warten in so einem Fall auf einen Rücklauf in die Einstiegszone, statt zum aktuellen Kurs zu kaufen.</div>` : ""}
       ${stilleTageHinweis(chart)}

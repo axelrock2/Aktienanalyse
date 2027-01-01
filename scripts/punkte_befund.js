@@ -89,7 +89,7 @@ function vergleich(e, tag, k, v) {
   if (a < 260 || a + 1 >= k.t.length || k.t[a] - tag > 7) return null;
   const atr = atrVor(v, a); if (!(atr / k.c[a - 1] > 0.002) || stehtStill(v, a - 1)) return null;
   const ein = e.auf ? k.o[a] : k.c[a], x = halte(k, e.auf ? a : a + 1, ein - e.geo.stop * atr, ein + e.geo.ziel * atr, true);
-  return x && { z: x.art === "ziel" ? 1 : 0, r: (x.aus - ein) / (e.geo.risiko * atr) };
+  return x && { z: x.art === "ziel" ? 1 : 0, proz: x.aus / ein - 1, r: (x.aus - ein) / (e.geo.risiko * atr) };
 }
 
 function lade(ordner) {
@@ -116,7 +116,7 @@ function panel(ordner) {
         if (V.length < 8) continue;
         /* Gegenprobe: ein Vergleich spielt den Plan. Seine Punktzahl hat er nicht verdient, also muss ueberall null herauskommen. */
         const g = V.pop();
-        Object.assign(z, { r: e.r, dauer: e.j - e.i, vr: mittel(V.map(x => x.r)), vz: mittel(V.map(x => x.z)), gr: g.r });
+        Object.assign(z, { r: e.r, proz: e.aus / e.ein - 1, vproz: mittel(V.map(x => x.proz)), dauer: e.j - e.i + 1, vr: mittel(V.map(x => x.r)), vz: mittel(V.map(x => x.z)), gr: g.r });
       }
       Z.push(z);
     }
@@ -150,6 +150,11 @@ function lerne(X, y) {
   }
   return b;
 }
+/** Was ein Plan in Prozent brachte, vor Kosten. Die zieht erst die Seite ab, mit den Angaben des Nutzers. */
+function ertrag(Z) {
+  const G = Z.filter(z => z.r != null), d = G.map(z => z.dauer).sort((a, b) => a - b);
+  return { proz: mittel(G.map(z => z.proz)), bereich: bereich(G.map(z => z.proz), G.map(z => z.q), mittel, 500), andere: mittel(G.map(z => z.vproz)), dauer: d[d.length >> 1] };
+}
 /** Vorteil der Plaene ab `grenze` minus Vorteil der uebrigen; gezogen werden Quartale. */
 function abstand(Z, grenze, r = z => z.r) {
   const G = Z.filter(z => z.r != null), k = A => { let a = 0, n = 0, b = 0, m = 0; for (const z of A) z.p >= grenze ? (a += r(z) - z.vr, n++) : (b += r(z) - z.vr, m++); return n && m ? a / n - b / m : null; };
@@ -161,7 +166,7 @@ function eichung(Z, chance) {
     zehntel: Array.from({ length: 10 }, (_, i) => { const T = G.slice(Math.floor(i * G.length / 10), Math.floor((i + 1) * G.length / 10)); return { soll: mittel(T.map(t => t.p)), ist: mittel(T.map(t => t.y)) }; }) };
 }
 
-module.exports = { bereite, stuetze, plan, lade, stehtStill, spiele, vergleich, panel, baender, abstand, eichung, lerne, mittel };
+module.exports = { bereite, stuetze, plan, lade, stehtStill, spiele, vergleich, panel, baender, abstand, eichung, ertrag, lerne, mittel };
 if (require.main === module) {
   const [liste, fremde] = process.argv.slice(2, 4).map(panel), jung = z => z.jahr < 2019, alt = z => !jung(z);
   const T = require("../treffer.js"), alleG = [...liste, ...fremde], dev = alleG.filter(z => jung(z) && z.r != null);
@@ -174,10 +179,11 @@ if (require.main === module) {
     console.log(`\n${name}: ${new Set(Z.map(z => z.s)).size} Titel\nPunkte   Plaene  ausgel.  Ziel zuerst (andere)   Ergebnis  Vorteil  95 %-Bereich`);
     for (const b of baender(Z)) console.log(`${b.a}-${Math.min(100, b.b - 1)}`.padEnd(8), String(b.n).padStart(6), b.r == null ? "" : `${pr(b.ausgeloest).padStart(8)} ${pr(b.ziel).padStart(8)} (${pr(b.vziel)})   ${f2(b.r)} R ${f2(b.vorteil)}  ${b.bereich ? b.bereich.map(f2).join(" bis ") : ""}`);
     for (const g of [80, 90]) for (const [n, r] of [["", undefined], [" GEGENPROBE", z => z.gr]]) { const x = abstand(Z, g, r); console.log(`  ab ${g} minus Rest${n}: ${f2(x.wert)} (${x.bereich.map(f2).join(" bis ")})`); }
+    const er = ertrag(Z); console.log(`  Ertrag je Plan vor Kosten ${(er.proz * 100).toFixed(2)} % (${er.bereich.map(x => (x * 100).toFixed(2)).join(" bis ")}), andere ${(er.andere * 100).toFixed(2)} %, Dauer ${er.dauer} Sitzungen`);
     const e = eichung(Z, chance); console.log(`  Trefferchance vorhergesagt>eingetroffen: ${e.zehntel.map(t => (t.soll * 100).toFixed(0) + ">" + (t.ist * 100).toFixed(0)).join(" ")} · Abweichung ${f2(e.abweichung)} (${e.bereich.map(f2).join(" bis ")})`);
   }
   const test = alleG.filter(alt), ziel = process.argv.indexOf("--schreibe");
   if (ziel > 0) fs.writeFileSync(path.join(__dirname, "..", "data", "punkte_studie.json"), JSON.stringify({ stand: new Date().toISOString().slice(0, 10), von: 2011,
     titel: { liste: new Set(liste.map(z => z.s)).size, fremde: new Set(fremde.map(z => z.s)).size }, plaene: alleG.filter(z => z.r != null).length,
-    baender: baender(alleG).map(({ gegenprobe, ...b }) => b), ab80: abstand(alleG, 80), ab90: abstand(alleG, 90), eichung: eichung(test, chance) }, (k, v) => typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v));
+    baender: baender(alleG).map(({ gegenprobe, ...b }) => b), ab80: abstand(alleG, 80), ab90: abstand(alleG, 90), eichung: eichung(test, chance), ertrag: ertrag(alleG) }, (k, v) => typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v));
 }

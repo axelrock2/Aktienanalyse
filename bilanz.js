@@ -103,7 +103,7 @@ async function initBilanz() {
   const box = $("#bilanzbody"), meta = $("#bilanzmeta");
   if (!box) return;
   try {
-    const [r, st] = await Promise.all([fetch("data/bilanz.json?v=" + Date.now()), fetch("data/punkte_studie.json?v=1").then(x => x.ok ? x.json() : null).catch(() => null)]);
+    const [r, st] = await Promise.all([fetch("data/bilanz.json?v=" + Date.now()), fetch("data/punkte_studie.json?v=2").then(x => x.ok ? x.json() : null).catch(() => null)]);
     biStudie = st;
     if (!r.ok) throw new Error("HTTP " + r.status);
     const b = await r.json();

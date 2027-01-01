@@ -658,6 +658,11 @@ besser als andere. Die Trefferchance wurde an 2011 bis 2018 gelernt und traf 201
 stimmt, prüft `build_bilanz.js` täglich an den mitgeschriebenen Plänen (`eichung`);
 ein Urteil gibt es nach einem halben Jahr an Käufen, die je 60 Sitzungen Zeit hatten.
 
+**Nach Kosten.** `kosten.js` zieht Gebühren, Kursspanne und Steuer von Chance und Risiko
+ab; die Angaben macht der Nutzer, sie bleiben im Browser (`ak.kosten`). Ein Plan brachte seit
+2011 im Schnitt 0,88 % vor Kosten (`ertrag` in `data/punkte_studie.json`), andere Aktien
+in derselben Zeit 0,79 %.
+
 Aus der Liste lässt sich jeder Titel per Klick zur Merkliste hinzufügen oder
 direkt öffnen. Den Korb erweiterst du in `scripts/chancen_watchlist.txt` – eine
 Zeile je Ticker, optional mit Klarnamen dahinter (`HON  Honeywell International`)
