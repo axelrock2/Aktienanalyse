@@ -1162,3 +1162,9 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
 .br-i li{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:12px 0;border-top:1px solid var(--line)}.br-i p,.br-k{grid-column:1/-1}.br-i p{font-size:13px;line-height:1.55;color:var(--muted);max-width:78ch}.br-k{display:flex;gap:8px;margin-top:5px}
 .br-regeln{margin-top:14px;font-size:13px;color:var(--muted)}.br-regeln summary{cursor:pointer;color:var(--ink)}.br-regeln p{margin-top:7px;line-height:1.5;max-width:78ch}
 @media (max-width:760px){.br-p summary{grid-template-columns:1fr auto}.br-s{grid-column:1/-1}}
+/* ---------- Kosten (kosten.js) ---------- */
+.ko-zeile{margin-top:9px;font-size:12px;color:var(--faint)}.ko-zeile b{font-weight:600}
+.ko{margin:8px 0 2px;font-size:13px;color:var(--muted)}.ko summary{cursor:pointer;color:var(--ink);font-size:12.5px}.ko p{margin-top:8px;line-height:1.5;max-width:78ch}
+.ko-felder{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px}.ko-felder label{font-size:12px;display:grid;gap:4px}.ko-felder span{display:flex;align-items:center;gap:6px}
+.ko-felder input,.ko-felder select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:14px}.ko-felder input{width:96px;text-align:right}
+@media (max-width:760px){.ko-felder input,.ko-felder select{font-size:16px}}

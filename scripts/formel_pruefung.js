@@ -449,6 +449,17 @@ print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path")
     pruef("Namen ueberdecken sich nicht, Reihenfolge und Rand bleiben", so.every((y, i) => !i || y - so[i - 1] >= 20 - 1e-9) && pl[0] < pl[2] && pl[2] < pl[1] && so[0] >= 0 && so[4] <= 190 + 1e-9);
     pruef("Rechtsformen fallen weg", M.bhKurz("SAP SE") === "SAP" && M.bhKurz("Tesla, Inc.") === "Tesla" && M.bhKurz("Ericsson (publ)") === "Ericsson"); }
 
+  console.log("Kosten");
+  { const k = { betrag: 1000, gebuehr: 1, spanne: 0.002, steuer: 0.25 }, p = M.koPlan({ ein: 100, stop: 95, ziel: 110 }, k);
+    pruef("Kosten von Hand: 100 € brutto, 4 € Kosten, 25 % Steuer; 50 € Stop plus 4 €", nah(M.koFix(k), 4) && nah(p.gewinn, 72) && nah(p.verlust, 54) && nah(p.crv, 72 / 54));
+    pruef("Ziel naeher als die Kosten: Verlust ohne Steuer, C/R null", (q => nah(q.gewinn, -1) && q.crv === 0)(M.koPlan({ ein: 100, stop: 95, ziel: 100.3 }, k)));
+    pruef("ohne Kosten und Steuer bleibt das rohe Verhaeltnis", nah(M.koPlan({ ein: 100, stop: 95, ziel: 110 }, { betrag: 7, gebuehr: 0, spanne: 0, steuer: 0 }).crv, 2));
+    pruef("unsinnige Plaene ohne Zahl", M.koPlan({ ein: 100, stop: 101, ziel: 110 }, k) === null && M.koPlan({ ein: 100, stop: 95, ziel: 99 }, k) === null);
+    pruef("Ertrag im Schnitt: Steuer nur auf Gewinn", nah(M.koErtrag(0.01, k), 0.0045) && nah(M.koErtrag(0.001, k), -0.003));
+    const v = M.koPruefe(null);
+    pruef("unbrauchbare Angaben fallen auf die Vorgabe zurueck", v.betrag === 1000 && M.koPruefe({ betrag: NaN, gebuehr: -1, spanne: 5, steuer: 0.9 }).betrag === 1000 && nah(M.koPruefe({ gebuehr: -1 }).gebuehr, 1) && nah(M.koPruefe({ steuer: 0.9 }).steuer, 0.26375) && M.koPruefe({ gebuehr: 0 }).gebuehr === 0);
+    pruef("Steuersaetze mit Kirchensteuer nach § 32d EStG", [[0.08, 0.27819], [0.09, 0.27995]].every(([ki, s]) => nah((1 + 0.055 + ki) * 0.25 / (1 + 0.25 * ki), s, 1e-5))); }
+
   console.log("Depotblick");
   { const g = (fuer, neutral, gegen) => ({ fuer, neutral, gegen, leer: 0 }), gut = g(3, 1, 0), mies = g(0, 1, 3), mitte = g(1, 2, 1), geld = v => v.toFixed(0);
     const rd = (q, b, w, mehr) => ({ typ: "EQUITY", art: null, methoden: [], gruppen: { "Qualität": q, "Bewertung": b, "Wachstum": w }, ...mehr });
