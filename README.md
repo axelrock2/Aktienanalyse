@@ -115,7 +115,9 @@ Abweichungen werden markiert. Einstand = Wert / (1 + Veränderung); fehlen die
 Anteile im Bild, folgen sie aus Wert / Kurs und stehen mit „≈" da. Stehen sie im
 Bild, dient der Kurs als Gegenprobe für den richtigen Titel. Namen werden ohne
 Netz zugeordnet, Lücken der Datenbank füllt `BI_EXTRA`. Unsichere Zeilen sind
-abgewählt, bestehende Positionen werden nie gelöscht. Messung mit qwen3.5:9b an
+abgewählt, bestehende Positionen nie von selbst gelöscht. Fehlt eine auf
+dem Bild, fragt die Seite, ob sie verkauft ist: ohne Vorauswahl, denn das Bild kann
+nur einen Teil der Liste zeigen. Messung mit qwen3.5:9b an
 fünf erfundenen Depotbildern (48 Zeilen): Fehler nur bei einem auf 380 Pixel
 verkleinerten JPEG (2 von 12), nach Vergrößern keiner.
 
