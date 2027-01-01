@@ -470,7 +470,20 @@ print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path")
     pruef("Vorschlaege: nichts aus dem Depot, nichts gegen den Trend, fehlende Branche zuerst", V.map(x => x.sym).join() === "FFF,BBB");
     const k = (sym, kurs, q, korr) => ({ t: t(sym, sym), korr, rd: { kurs, waehrung: "EUR", gruppen: { "Qualität": q, "Bewertung": mitte } } });
     const A = M.brAuswahl([k("unter", 89, gut, 0), k("weg", 120, gut, 0), k("mies", 99, mies, 0), k("gleich", 99, gut, 0.9), k("streut", 99, gut, 0.1), k("nah", 101, gut, 0)]);
-    pruef("Vorschlaege gegen den jetzigen Kurs geprueft, besser streuende zuerst", A.map(x => x.t.sym).join() === "streut,gleich,nah" && !A[2].zone); }
+    pruef("Vorschlaege gegen den jetzigen Kurs geprueft, besser streuende zuerst", A.map(x => x.t.sym).join() === "nah,streut,gleich" && !A[0].zone);
+    const KS = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "konrad_studie.json"), "utf8")), kippe = (f, v) => { const s = structuredClone(KS); f(s.regeln, v); return M.brBelege(s); };
+    pruef("Belege: Saetze folgen den Zahlen", M.brBelege(null) === "" && kippe(r => { r.zone.m6.belegt = 1; }).includes("gab es nachweisbare") && kippe(r => { r.abwaerts.sturz.belegt = 0; }).includes("häufiger") === false && kippe(r => { r.abwaerts.sturz.belegt = 1; }).includes("häufiger"));
+    const B = require("./build_bilanz.js"), TT = 864e5, T1 = Date.UTC(2024, 0, 1), reihe = f => { const c = Array.from({ length: 420 }, (_, i) => f(i)); return { t: c.map((_, i) => T1 + i * TT), o: c, h: c.map(x => x * 1.01), l: c.map(x => x * 0.99), c, a: c }; };
+    const meth = Object.values(B.GRUPPEN).flat(), u = z => meth.map(() => z).join(""), faellt = reihe(i => 200 - i * 0.3), steigt = reihe(i => 100 + i * 0.02), lage = (k, z) => B.konradLage(u(z), meth, k, T1 + 300 * TT, M.brStimme);
+    pruef("laufende Kontrolle ordnet ein wie Konrad", lage(faellt, "-") === "pruefen" && lage(faellt, "0") === "rest" && lage(steigt, "0") === "zone" && lage(steigt, "-") === "rest" && lage(steigt, ".") === null);
+    const KK = {}, TI = {}; for (let i = 0; i < 12; i++) { KK["S" + i] = i < 5 ? faellt : steigt; TI["S" + i] = u(i < 5 ? "-" : "0"); }
+    const kw = B.werteKonradAus([{ datum: "2024-10-27", am: T1 + 300 * TT, methoden: meth, titel: TI }], KK, M.brStimme);
+    pruef("laufende Kontrolle: fallende Aktien liegen hinten, ein Zeitraum ist kein Urteil", kw.heute.pruefen === 5 && kw.heute.zone === 7 && kw.pruefen.monat.rendite.spanne < 0 && kw.pruefen.monat.tief.spanne < 0 && kw.pruefen.monat.rendite.urteil === "zu frueh");
+    const quelle = [...require("fs").readFileSync(require("path").join(__dirname, "..", "rundum.js"), "utf8").matchAll(/dazu\("(Qualität|Bewertung|Wachstum)", "([^"]+)"/g)].filter(x => x[2] !== "Ausschüttungsrendite");
+    pruef("jede Bilanzmethode ist ihrer Gruppe zugeordnet", quelle.length >= 15 && quelle.every(x => B.GRUPPEN[x[1]].includes(x[2])));
+    const P = require("./punkte_befund.js"), wk = { ...reihe(i => 100 + 12 * Math.sin(i / 17) + 5 * Math.sin(i / 3.1) + i * 0.03) }, v = P.bereite(wk); let gleich = 0, n = 0;
+    for (let d = 260; d < 420; d += 7) { const s = f => wk[f].slice(0, d + 1), a = M.analyse({ t: s("t"), o: s("o"), h: s("h"), l: s("l"), c: s("c"), a: s("a"), v: s("c"), meta: {} }, null, null), x = P.stuetze(wk, v, d); n++; gleich += nah(a.zones.entryLow, x.basis, 1e-6) && nah(a.s200, x.s200, 1e-6); }
+    pruef("Rueckrechnung nimmt dieselbe Unterstuetzung wie die Seite", n > 20 && gleich === n); }
 
   console.log("Nischen");
   const N = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "nischen.json"), "utf8"));

@@ -37,14 +37,19 @@ function bereite(k) {
   const still = [0]; for (let i = 1; i <= n; i++) still.push(still[i - 1] + (i > 1 && k.c[i - 1] === k.c[i - 2] ? 1 : 0));
   return { sum, tr, ph, pt, still };
 }
-function plan(k, v, d) {
-  const kurs = k.c[d], sma = m => d + 1 < m ? null : (v.sum[d + 1] - v.sum[d + 1 - m]) / m, spanne = (v.tr[d + 1] - v.tr[d - 13]) / 14;
-  if (!(spanne > 0)) return null;
+/** Unterstuetzung am Tag d, samt allem, was plan() dafuer ohnehin braucht. */
+function stuetze(k, v, d) {
+  const kurs = k.c[d], sma = m => d + 1 < m ? null : (v.sum[d + 1] - v.sum[d + 1 - m]) / m;
   const von = Math.max(4, d + 1 - 140), bis = d - 4, im = (P, f) => { const a = []; for (let x = P.length - 1; x >= 0; x--) { if (P[x] > bis) continue; if (P[x] < von) break; a.push(f[P[x]]); } return a; };
   const s50 = sma(50), s200 = sma(200), tief = im(v.pt, k.l).filter(x => x < kurs * 0.995);
   const kand = [tief.length ? Math.max(...tief) : null, s50, s200].filter(x => x != null && x < kurs * 0.995);
   let hoch52 = -Infinity, tief52 = Infinity; for (let j = Math.max(0, d - 251); j <= d; j++) { hoch52 = Math.max(hoch52, k.h[j]); tief52 = Math.min(tief52, k.l[j]); }
-  const basis = kand.length ? Math.max(...kand) : tief52, schwelle = kurs + spanne;
+  return { kurs, im, s50, s200, hoch52, basis: kand.length ? Math.max(...kand) : tief52 };
+}
+function plan(k, v, d) {
+  const spanne = (v.tr[d + 1] - v.tr[d - 13]) / 14;
+  if (!(spanne > 0)) return null;
+  const { kurs, im, s50, s200, hoch52, basis } = stuetze(k, v, d), schwelle = kurs + spanne;
   const w = im(v.ph, k.h).filter(x => x > schwelle), ziel = w.length ? Math.min(...w) : hoch52 > schwelle ? hoch52 : null;
   if (ziel == null) return null;
   const ein = Math.min(kurs, basis * 1.035), stop = basis - 1.5 * spanne, mitte = (basis + ein) / 2;
@@ -87,10 +92,13 @@ function vergleich(e, tag, k, v) {
   return x && { z: x.art === "ziel" ? 1 : 0, r: (x.aus - ein) / (e.geo.risiko * atr) };
 }
 
-function panel(ordner) {
-  const K = fs.readdirSync(ordner).filter(f => f.endsWith(".json")).map(f => { const k = JSON.parse(fs.readFileSync(path.join(ordner, f))); return { s: f.slice(0, -5), k, v: bereite(k) }; }).filter(x => x.k.c.length > 520)
+function lade(ordner) {
+  return fs.readdirSync(ordner).filter(f => f.endsWith(".json")).map(f => { const k = JSON.parse(fs.readFileSync(path.join(ordner, f))); return { s: f.slice(0, -5), k, v: bereite(k) }; }).filter(x => x.k.c.length > 520)
     /* Mehr als drei Tagessprünge auf fast das Doppelte oder die Haelfte: kaputte Reihe, kein Kursverlauf. */
     .filter(({ k }) => k.c.filter((c, i) => i && (c / k.c[i - 1] > 1.8 || c / k.c[i - 1] < 0.55)).length <= 3);
+}
+function panel(ordner) {
+  const K = lade(ordner);
   const Z = []; let saat = 7; const zuf = () => (saat = saat * 16807 % 2147483647) / 2147483647;
   const START = Math.floor(Date.parse("2011-01-01") / 864e5);
   for (const { s, k, v } of K) {
@@ -153,7 +161,7 @@ function eichung(Z, chance) {
     zehntel: Array.from({ length: 10 }, (_, i) => { const T = G.slice(Math.floor(i * G.length / 10), Math.floor((i + 1) * G.length / 10)); return { soll: mittel(T.map(t => t.p)), ist: mittel(T.map(t => t.y)) }; }) };
 }
 
-module.exports = { bereite, plan, spiele, vergleich, panel, baender, abstand, eichung, lerne, mittel };
+module.exports = { bereite, stuetze, plan, lade, stehtStill, spiele, vergleich, panel, baender, abstand, eichung, lerne, mittel };
 if (require.main === module) {
   const [liste, fremde] = process.argv.slice(2, 4).map(panel), jung = z => z.jahr < 2019, alt = z => !jung(z);
   const T = require("../treffer.js"), alleG = [...liste, ...fremde], dev = alleG.filter(z => jung(z) && z.r != null);

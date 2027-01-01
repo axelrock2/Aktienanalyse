@@ -4,12 +4,16 @@
    Zahlen dafuer und dagegen sagen und was die Einordnung aendern wuerde. Alles rechnet im
    Browser, das Depot verlaesst ihn nicht.
 
+   Was seine Kursregeln taugen, steht in data/konrad_studie.json (scripts/konrad_befund.js):
+   Sie trennen ruhige von riskanten Aktien, aber nicht gute von schlechten Renditen. Deshalb
+   ist die Einstiegszone kein gruenes Signal. Die ganzen Regeln prueft build_bilanz.js laufend.
+
    Zwei Dinge laesst er absichtlich weg: den Einstand (was du bezahlt hast, sagt nichts ueber
    die Aussichten) und die Punktzahl des Chancenraums (die Trefferbilanz findet bei ihr
    bisher keinen Nutzen). */
 "use strict";
 const BR_LAGE = {
-  pruefen: ["gegen", "Überprüfen"], zone: ["fuer", "In der Einstiegszone"],
+  pruefen: ["gegen", "Überprüfen"], zone: ["neutral", "In der Einstiegszone"],
   plan: ["neutral", "Im Plan"], offen: ["leer", "Nicht einzuordnen"],
 };
 const brPz = (v, d = 0) => (v * 100).toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d }) + " %";
@@ -119,13 +123,14 @@ function brVorauswahl(titel, depot, sektoren) {
   return titel.filter(t => t.trend_auf && !t.selten && t.crv >= K.crv && !wertpapierArt(t.sym, t.name) && !habe.has(t.sym) && !habe.has(suKern(t.name)))
     .sort((a, b) => lage(a) - lage(b) || sek(a) - sek(b) || b.crv - a.crv).slice(0, K.kandidaten);
 }
-/** Endauswahl: Bilanz und Bewertung duerfen nicht dagegen sprechen. Sortiert nach Lage, dann Streuung. */
+/** Endauswahl: Bilanz und Bewertung duerfen nicht dagegen sprechen. Zuerst, was am besten streut:
+    Das ist Rechnung, die Lage in der Zone dagegen sagt nichts ueber die Rendite. */
 function brAuswahl(kandidaten) {
   const K = AK_CONFIG.berater;
   /* Die Liste ist von heute frueh: Es zaehlt der jetzige Kurs. */
   const oben = k => k.t.einstieg_tief * (1 + K.zonenbreite);
   return kandidaten.filter(k => k.rd && k.rd.waehrung === k.t.waehrung && k.rd.kurs > k.t.stop && k.rd.kurs <= oben(k) * 1.05).map(k => ({ ...k, oben: oben(k), zone: k.rd.kurs <= oben(k) })).filter(k => ["Qualität", "Bewertung"].every(g => brStimme(k.rd.gruppen[g]) !== -1) && ["Qualität", "Bewertung"].some(g => brStimme(k.rd.gruppen[g]) != null))
-    .sort((a, b) => b.zone - a.zone || (a.korr ?? 1) - (b.korr ?? 1)).slice(0, K.ideen);
+    .sort((a, b) => (a.korr ?? 1) - (b.korr ?? 1) || b.zone - a.zone).slice(0, K.ideen);
 }
 /** Monatswerte des Depots aus heutiger Zusammensetzung, ohne Boersenneulinge. */
 function brDepotMonate(zeilen, charts) {
@@ -134,8 +139,24 @@ function brDepotMonate(zeilen, charts) {
   return new Map([...M[0].m.keys()].filter(k => M.every(z => z.m.get(k) > 0)).sort().map(k => [k, M.reduce((s, z) => s + z.x * z.m.get(k), 0)]));
 }
 
+/** Was ist belegt? Die Saetze folgen den Zahlen der Studie, nicht umgekehrt. */
+function brBelege(s, b = null) {
+  if (!s) return "";
+  const r = s.regeln, zei = (r, gut) => { const x = r.belegt * gut, a = x > 0 ? "fuer" : x < 0 ? "gegen" : "neutral"; return `<i class="rd-${a}">${{ fuer: "▲", gegen: "▼", neutral: "●" }[a]}</i>`; };
+  const zeile = (name, x) => `<tr><td>${name}</td><td class="r">${zei(x.sturz, -1)} ${brPz(x.sturz.mit)}</td><td class="r">${brPz(x.sturz.ohne)}</td><td class="r">${zei(x.m6, 1)} ${brPz(x.m6.mit, 1)}</td><td class="r">${brPz(x.m6.ohne, 1)}</td></tr>`;
+  const rendite = [r.abwaerts, r.zone, r.auswahl].every(x => !x.m6.belegt), k = b && b.konrad, ab = k && k.von && biD(new Date(Date.parse(k.von) + 230 * 864e5).toISOString().slice(0, 10));
+  const q = k && ["pruefen", "zone"].map(l => [l, k[l] && k[l].monat]).filter(x => x[1] && x[1].rendite && x[1].rendite.urteil !== "zu frueh");
+  const wort = { trennt: "lief besser als der Rest", verkehrt: "lief schlechter als der Rest", "nicht belegt": "kein Unterschied in der Rendite nachweisbar" };
+  return `<h5>Was ist davon belegt?</h5><p class="cp-note">${rendite ? "Mehr oder weniger Rendite brachte bisher keine meiner Kursregeln nachweisbar." : "Bei der Rendite gab es nachweisbare Unterschiede."}
+    ${r.abwaerts.sturz.belegt > 0 ? "Im Abwärtstrend kamen aber starke Verluste häufiger vor." : ""} ${r.zone.sturz.belegt < 0 ? "In der Einstiegszone waren sie seltener." : ""}</p>
+    <details class="br-regeln"><summary>Zahlen seit ${s.von}</summary><div class="rd-tw"><table class="rd-t"><thead><tr><th>Sechs Monate danach</th><th class="r">Fall um 20 %</th><th class="r">andere</th><th class="r">Rendite</th><th class="r">andere</th></tr></thead><tbody>
+      ${zeile("Abwärtstrend", r.abwaerts)}${zeile("In der Zone, Trend steigt", r.zone)}${zeile("Auswahl wie „Einen Blick wert“", r.auswahl)}</tbody></table></div>
+      <p>Jeden Monat nachgerechnet für ${s.titel.liste} Titel der Liste und ${s.titel.fremde} zufällig gezogene Firmen. ▲ und ▼ stehen nur, wo beide Gruppen ab 2019 dasselbe zeigen. Dass es in der Zone ruhiger zugeht, liegt auch daran, dass dort vor allem ruhige Aktien stehen. Pleiten fehlen, die Zahlen sind also etwas zu schön.</p>
+      <p>Die Bilanzregeln lassen sich nicht zurückrechnen, weil alte Bilanzstände fehlen. Sie werden seit ${k && k.von ? biD(k.von) : "Ende 2026"} jede Woche mitgeprüft. ${q && q.length ? q.map(([l, x]) => `„${BR_LAGE[l][1]}“: ${wort[x.rendite.urteil]}.`).join(" ") : ab ? `Ein erstes Urteil gibt es frühestens ab ${ab}.` : ""}</p></details>`;
+}
+
 /* ---------- Laden und Zeigen ---------- */
-const Berater = { erg: null, stand: null, fehler: false, offen: new Set() };
+const Berater = { studie: null, erg: null, stand: null, fehler: false, offen: new Set() };
 /** Dieselbe Aktie in zwei Zeilen zaehlt als eine Position. */
 function brZusammen(rows) {
   const m = new Map();
@@ -155,6 +176,7 @@ async function brRechne(rows, charts, st) {
   const zeilen = da.map(r => ({ sym: r.sym, n: r.n, value: r.value, shares: r.shares, sec: r.sec, typ: pos.get(r.sym).typ }));
   const depot = brDepot(zeilen, cpPortfolio(da, charts));
   await Promise.all([Chancen.load(), Termine.load()]).catch(() => {});
+  Berater.studie ||= await fetch("data/konrad_studie.json?v=1").then(x => x.ok ? x.json() : null).catch(() => null);
   const vor = brVorauswahl((Chancen.daten && Chancen.daten.titel) || [], zeilen, depot.sektoren), eigen = brDepotMonate(zeilen, charts), offen = [...vor], kand = [];
   await viele(3, async () => {
     while (offen.length) {
@@ -197,14 +219,13 @@ function brHtml(e) {
     const t = k.t, in_ = k.zone, anteil = e.depot.sektoren.get(dt(t.sektor)) || 0, fav = Favs.has(t.sym);
     const plus = ["Qualität", "Bewertung", "Wachstum"].filter(g => brStimme(k.rd.gruppen[g]) === 1), minus = ["Wachstum", "Risiko"].filter(g => brStimme(k.rd.gruppen[g]) === -1);
     return `<li><div class="br-n"><b>${esc(t.name)}</b><small>${esc(t.sym)} · ${esc(dt(t.sektor))}</small></div>
-      <span class="br-l br-${in_ ? "fuer" : "neutral"}">${zei(in_ ? "fuer" : "neutral")} ${in_ ? "In der Einstiegszone" : "Kurz vor der Zone"}</span>
+      <span class="br-l br-neutral">${zei("neutral")} ${in_ ? "In der Einstiegszone" : "Kurz vor der Zone"}</span>
       <p>Zone ${money(t.einstieg_tief, t.waehrung)} bis ${money(k.oben, t.waehrung)}, Kurs ${money(k.rd.kurs, t.waehrung)}, hinfällig unter ${money(t.stop, t.waehrung)}.${chTreffer(t) == null ? "" : ` Das Ziel ${money(t.ziel1, t.waehrung)} kam in ähnlichen Fällen zu ${brPz(chTreffer(t))} vor dem Stop.`}
         ${plus.length ? `Dafür: ${brListe(plus)}.` : ""} ${minus.length ? `Dagegen: ${brListe(minus)}.` : ""}
         ${anteil ? `Die Branche hat bei dir schon ${brPz(anteil)}.` : "Die Branche fehlt bei deinen Einzelaktien."}
         ${k.korr == null ? "" : k.korr < 0.4 ? "Läuft weitgehend unabhängig von deinem Depot." : k.korr < 0.7 ? "Läuft teilweise mit deinem Depot." : "Läuft stark mit deinem Depot, streut also wenig."}</p>
       <div class="br-k"><button class="dp-btn" data-merk="${esc(t.sym)}"${fav ? " disabled" : ""}>${fav ? "✓ Wird beobachtet" : "Beobachten"}</button><button class="dp-btn" data-open="${esc(t.sym)}">Ganze Analyse</button></div></li>`;
   }).join("");
-  const b = biDaten, bf = b && b.chancen.alle ? biBefund(b.chancen.alle, b.regeln.minWochen) : null;
   return `<p class="br-gruss">${esc(brGruss(e))}</p>
     ${e.abdruck !== brAbdruck() ? `<div class="notice">Dein Depot hat sich seitdem geändert. Rechne neu, damit das Ergebnis stimmt.</div>` : ""}
     <h5>Aufbau des Depots</h5><ul class="br-b">${e.depot.befunde.map(x => `<li>${zei(x.art)}<div><b>${esc(x.titel)}</b><p>${esc(x.text)}</p></div></li>`).join("")}</ul>
@@ -212,13 +233,14 @@ function brHtml(e) {
     ${e.fehlt ? `<p class="cp-note">${e.fehlt} ohne Kurs, deshalb nicht dabei.</p>` : ""}
     <h5>Einen Blick wert</h5>
     ${ideen ? `<ul class="br-i">${ideen}</ul>` : `<p class="cp-note">Gerade besteht kein Titel alle Prüfungen. Auch das ist ein Ergebnis.</p>`}
-    ${bf ? `<p class="bi-hinweis">${zei(bf.art)} <b>Wie gut waren solche Zonen bisher?</b> ${bf.text} <button data-zurbilanz>Zur Trefferbilanz</button></p>` : ""}
+    ${brBelege(Berater.studie, biDaten)}
+    <p class="bi-hinweis">Wie die echten Pläne aus dem Chancenraum liefen: <button data-zurbilanz>Zur Trefferbilanz</button></p>
     <details class="br-regeln"><summary>Nach welchen Regeln?</summary>
       <p><b>Überprüfen:</b> Kurs und 50-Tage-Schnitt liegen unter der 200-Tage-Linie, und Qualität, Bewertung oder Wachstum sprechen dagegen.</p>
       <p><b>In der Einstiegszone:</b> Der Kurs liegt höchstens ${brPz(AK_CONFIG.berater.zonenbreite, 1)} über der Unterstützung, der Trend steigt, nichts in der Bilanz spricht dagegen, und die Position ist kleiner als ${brPz(AK_CONFIG.berater.klumpen)} des Depots.</p>
       <p><b>Im Plan:</b> alles dazwischen. Fonds werden nur nach ihrem Gewicht beurteilt.</p>
-      <p><b>Einen Blick wert:</b> aus ${(Chancen.daten && Chancen.daten.geprueft) || "den"} täglich geprüften Titeln, nicht im Depot, Trend steigt, mögliche Chance mindestens ${String(AK_CONFIG.berater.crv).replace(".", ",")}-mal so groß wie das Risiko, Bilanz und Bewertung sprechen nicht dagegen. Was dein Depot besser streut, steht weiter oben.</p>
-      <p>Dein Einstandskurs zählt nicht: Was du bezahlt hast, sagt nichts darüber, wie es weitergeht. Ob diese Regeln Geld bringen, ist nicht belegt.</p></details>
+      <p><b>Einen Blick wert:</b> aus ${(Chancen.daten && Chancen.daten.geprueft) || "den"} täglich geprüften Titeln, nicht im Depot, Trend steigt, mögliche Chance mindestens ${String(AK_CONFIG.berater.crv).replace(".", ",")}-mal so groß wie das Risiko, Bilanz und Bewertung sprechen nicht dagegen. Zuerst steht, was am unabhängigsten von deinem Depot läuft.</p>
+      <p>Dein Einstandskurs zählt nicht: Was du bezahlt hast, sagt nichts darüber, wie es weitergeht.</p></details>
     <p class="dp-warn">Ausgedachte Figur mit festen Regeln, keine Anlageberatung. Sie kennt weder deine Ziele noch deine Rücklagen, Steuern oder deinen Zeitplan. Die Entscheidung triffst du.</p>`;
 }
 function brZeichne(rows, charts) {
