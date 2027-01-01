@@ -436,10 +436,7 @@ async function depotBuildRows(st) {
      Wer seit fuenf Jahren haelt, bekam "Nach 2,0 Jahren" zu sehen. */
   const seitListe = items.map(p => p.since ? Date.parse(p.since + "T00:00:00Z") : null)
                          .filter(x => x && isFinite(x));
-  const jahreZurueck = seitListe.length
-    ? (Date.now() - Math.min(...seitListe)) / (365 * 86400000) : 0;
-  const spanne = jahreZurueck > 9 ? "max" : jahreZurueck > 4 ? "10y"
-               : jahreZurueck > 1.8 ? "5y" : "2y";
+  const spanne = seitListe.length ? spanneSeit(Math.min(...seitListe)) : "2y";
 
   const charts = new Map(), rows = [];
   await Promise.all(items.map(p => new Promise(resolve => {
@@ -578,6 +575,7 @@ async function renderDepot() {
       <span class="si-stand"></span>
     </div>
     <div id="berater"></div>
+    <div id="stress"></div>
     <div class="dp-charts">
       <div class="dp-panel">
         <div class="dp-panel-h"><h4>Wertentwicklung <span class="dp-unit">in ${esc(cur)}</span></h4>
@@ -611,6 +609,7 @@ async function renderDepot() {
   dpDrawPie(rows);
   dpWireActions();
   brZeichne(rows, lang);
+  stZeichne(rows);
   siBald();
 }
 

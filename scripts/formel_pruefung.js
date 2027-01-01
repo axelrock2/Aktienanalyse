@@ -449,6 +449,20 @@ print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path")
     pruef("Namen ueberdecken sich nicht, Reihenfolge und Rand bleiben", so.every((y, i) => !i || y - so[i - 1] >= 20 - 1e-9) && pl[0] < pl[2] && pl[2] < pl[1] && so[0] >= 0 && so[4] <= 190 + 1e-9);
     pruef("Rechtsformen fallen weg", M.bhKurz("SAP SE") === "SAP" && M.bhKurz("Tesla, Inc.") === "Tesla" && M.bhKurz("Ericsson (publ)") === "Ericsson"); }
 
+  console.log("Stresstest");
+  { const tage = Array.from({ length: 10 }, (_, i) => `2020-01-${String(i + 1).padStart(2, "0")}`), R = k => ({ tage, k }), ph = { von: "2020-01-02", bis: "2020-01-06" };
+    const welt = R([100, 100, 90, 80, 90, 95, 99, 101, 102, 103]), a = R([50, 50, 40, 25, 30, 40, 45, 48, 50, 60]);
+    const e = M.stPhase([{ n: "A", value: 300, reihe: a }, { n: "Neu", value: 100, reihe: { tage: tage.slice(4), k: [1, 1, 1, 1, 1, 1] } }], welt, ph);
+    pruef("Tiefpunkt von Hand: 300 € halbiert, 100 € wie der Index", nah(e.tief, (-150 - 20) / 400) && e.tiefTag === "2020-01-04" && nah(e.welt, -0.2));
+    pruef("junge Titel: Index als Ersatz, Anteil genannt", e.fehlt.join() === "Neu" && nah(e.anteilFehlt, 0.25) && e.beitrag.find(b => b.n === "Neu").geschaetzt);
+    pruef("erholt am ersten Tag ueber dem Start, Depot und Index getrennt", e.erholt === "2020-01-09" && e.weltErholt === "2020-01-08");
+    pruef("nie erholt bleibt offen", M.stPhase([{ n: "A", value: 1, reihe: R([50, 50, 40, 25, 30, 40, 45, 48, 49, 49]) }], welt, ph).erholt === null);
+    pruef("Zwischenhoch im Zeitraum zaehlt nicht als Erholung", M.stPhase([{ n: "A", value: 1, reihe: R([50, 50, 45, 51, 30, 40, 45, 48, 49, 55]) }], welt, ph).erholt === "2020-01-10");
+    pruef("kein Kurs kurz vor dem Start heisst: gab es nicht", M.stLauf({ tage: ["2019-12-01", "2020-01-05"], k: [1, 2] }, "2020-01-02") === null);
+    pruef("Dauer in Wochen, Monaten, Jahren", M.stDauer("2020-01-01", "2020-01-29") === "4 Wochen" && M.stDauer("2020-01-01", "2020-07-01") === "6 Monate" && M.stDauer("2020-01-01", "2022-07-01") === "2,5 Jahre");
+    const jz = Date.UTC(2027, 0, 1), s = d => M.spanneSeit(Date.parse(d), jz);
+    pruef("lange Haltedauer: Tageskurse nach Datum statt range=max", s("2015-06-01") === "ab2014" && s("2020-06-01") === "10y" && s("2024-06-01") === "5y" && s("2026-06-01") === "2y"); }
+
   console.log("Kosten");
   { const k = { betrag: 1000, gebuehr: 1, spanne: 0.002, steuer: 0.25 }, p = M.koPlan({ ein: 100, stop: 95, ziel: 110 }, k);
     pruef("Kosten von Hand: 100 € brutto, 4 € Kosten, 25 % Steuer; 50 € Stop plus 4 €", nah(M.koFix(k), 4) && nah(p.gewinn, 72) && nah(p.verlust, 54) && nah(p.crv, 72 / 54));

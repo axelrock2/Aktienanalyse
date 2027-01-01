@@ -228,21 +228,31 @@ function kursSchnitt(k, range, jetzt = Date.now()) {
   return aus;
 }
 
+/** Kursspanne, die bis zu diesem Zeitpunkt reicht. Nicht "max": Dort schickt Yahoo trotz
+    interval=1d nur Monats- oder Quartalskurse, und jede Linie ueber 200 Tage waere falsch. */
+function spanneSeit(ms, jetzt = Date.now()) {
+  const j = (jetzt - ms) / (365 * 864e5);
+  return j > 9 ? "ab" + Math.max(1970, new Date(ms).getUTCFullYear() - 1) : j > 4 ? "10y" : j > 1.8 ? "5y" : "2y";
+}
+/** Lange Reihen bleiben nur im Arbeitsspeicher, im Browserspeicher verdraengten sie alles andere. */
+const LangeReihen = new Map();
+
 /** Tageskurse. live: Kursdatei uebergehen und den aktuellen Kurs holen. */
 /* mind: So viele Kurstage braucht der Aufrufer. Analysen 30; wer nur den Kurs will
    (Depot, Einlesen), kommt mit zwei aus - sonst fehlte jeder Boersenneuling. */
 async function loadChart(symbol, range = "2y", live = false, mind = 30) {
   /* "chart2": seit es bereinigte Kurse gibt. Mit dem alten Schluessel kaemen
      aus dem Zwischenspeicher Reihen ohne das Feld a zurueck. */
-  const key = "chart2." + symbol + "." + range;
-  const entry = Cache.getEntry(key, 10 * 60 * 1000);
+  const key = "chart2." + symbol + "." + range, lang = /^ab\d{4}$/.test(range);
+  const entry = lang ? (e => e && Date.now() - e.t < 600000 ? e : null)(LangeReihen.get(key)) : Cache.getEntry(key, 10 * 60 * 1000);
   if (entry) { if (entry.v.c.length < mind) throw new Error("Zu wenige Kursdaten"); Fresh.note(symbol, entry.t); return entry.v; }
   if (!live) {
     const k = await KursDatei.lade(symbol, range).catch(() => null);
     if (k && k.c.length >= 30) { Fresh.note(symbol, k.stand); return k; }
   }
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d&events=div`;
-  const data = await fetchJson(url, d => d && d.chart && d.chart.result && d.chart.result[0]);
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${
+    lang ? `period1=${Date.UTC(+range.slice(2), 0, 1) / 1000}&period2=${Math.ceil(Date.now() / 36e5) * 3600}` : "range=" + range}&interval=1d&events=div`;
+  const data = await fetchJson(url, d => d && d.chart && d.chart.result && d.chart.result[0], lang ? 25000 : undefined);
   const r = data.chart.result[0];
   const q = r.indicators.quote[0] || {};
   /* a = um Ausschuettungen bereinigter Schlusskurs. c bleibt der gehandelte
@@ -267,7 +277,7 @@ async function loadChart(symbol, range = "2y", live = false, mind = 30) {
     out.l.push(da("low") ?? c);
     out.v.push(da("volume") ?? 0);
   });
-  if (out.c.length) Cache.set(key, out);
+  if (out.c.length) lang ? LangeReihen.set(key, { t: Date.now(), v: out }) : Cache.set(key, out);
   if (out.c.length < mind) throw new Error("Zu wenige Kursdaten");
   Fresh.note(symbol, out.stand);
   return out;
