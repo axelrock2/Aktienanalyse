@@ -342,6 +342,19 @@ function biVorhaben(e, alt) {
   return "neuer stand";
 }
 
+/** Vorhandene Position zu einem Titel: erst das Kuerzel, sonst dieselbe Firma an einer anderen Boerse. */
+const biAlt = (item, depot) => item ? depot.find(p => p.sym === item.s) || depot.find(p => suKern(p.n) && suKern(p.n) === suKern(item.n) && !item.etf) : undefined;
+
+/** Positionen im Depot, zu denen keine Zeile im Bild gehoert. vielleicht: unsichere Zeile, die es doch sein koennte. */
+function biFehlend(zeilen, depot) {
+  const da = new Set();
+  for (const z of zeilen) { const a = biAlt(z.item, depot); if (a) depot.forEach(p => { if (p === a || p.sym === a.sym) da.add(p); }); }
+  return depot.filter(p => !da.has(p)).map(p => {
+    const z = zeilen.find(z => !(z.item && z.sicher) && (z.kand || []).some(k => k.punkte > 0.45 && biAlt(k.item, [p])));
+    return { p, vielleicht: z ? z.name : "" };
+  });
+}
+
 function biOeffne() {
   const host = $("#depotform");
   host.hidden = false; DepotUI.editId = null;
@@ -418,11 +431,29 @@ function biPruefe(box, erg, urls, zu, neu) {
     <div class="dp-tabs bi-seit" role="group" aria-label="Worauf beziehen sich die Prozentzahlen?"><span>Die Prozentzahlen gelten</span><button class="dp-tab" data-s="1">seit Kauf</button><button class="dp-tab" data-s="0">nur für heute</button></div>
     <div class="notice bi-heute" hidden>Aus der Veränderung von heute lässt sich dein Einstand nicht berechnen. Stelle deine App auf „seit Kauf“ um und mache ein neues Bild.</div>
     <div class="bi-liste"></div>
+    <details class="bi-weg" hidden><summary></summary><p class="bi-satz"></p><div></div></details>
     <div class="dp-f-foot"><span class="dp-f-note" aria-live="polite"></span><div class="dp-f-btns"><button class="dp-btn bi-neu">Anderes Bild</button><button class="dp-btn primary bi-los">Übernehmen</button></div></div>`;
   box.querySelectorAll(".bi-bilder button").forEach(b => b.onclick = () => box.querySelector(".bi-kopf").classList.toggle("gross"));
   const liste = box.querySelector(".bi-liste"), los = box.querySelector(".bi-los"), note = box.querySelector(".dp-f-note");
 
-  const alt = z => z.item && (depot.find(p => p.sym === z.item.s) || depot.find(p => suKern(p.n) && suKern(p.n) === suKern(z.item.n) && !z.item.etf));
+  const alt = z => biAlt(z.item, depot);
+  /* Was fehlt, kann verkauft sein oder nur ausserhalb des Bildes liegen. Deshalb wird gefragt und nie vorausgewaehlt. */
+  const weg = new Set(), wegBox = box.querySelector(".bi-weg"), fehlt = () => biFehlend(Z, depot), entfernt = () => fehlt().filter(f => weg.has(f.p.id)).map(f => f.p);
+  let wegStand = null;
+  const zeichneWeg = () => {
+    const l = fehlt(), html = l.map(({ p, vielleicht }) => `<label><input type="checkbox" value="${esc(p.id)}"><span><b>${esc(p.n || p.sym)}</b> <small>${esc(p.sym)} · ${biForm(p.shares, 4)} Anteile</small>${
+      vielleicht ? `<small class="bi-warn">Könnte die Zeile „${esc(vielleicht)}“ sein. Kläre sie zuerst oben.</small>` : ""}${
+      p.kaeufe ? `<small>Deine Buchungen${p.plan ? " und der Sparplan" : ""} dazu werden mit entfernt.</small>` : ""}</span></label>`).join("");
+    if (html !== wegStand) {
+      if (wegStand === null) wegBox.open = passt || l.length <= 5;
+      wegStand = html; wegBox.hidden = !l.length;
+      wegBox.querySelector("summary").textContent = l.length === 1 ? "Eine Position aus deinem Depot ist nicht auf dem Bild. Verkauft?" : `${l.length} Positionen aus deinem Depot sind nicht auf dem Bild. Verkauft?`;
+      wegBox.querySelector("p").textContent = (passt ? "Die Summe im Bild geht auf, es zeigt also wohl das ganze Depot bei diesem Anbieter." : "Das Bild zeigt vielleicht nur einen Teil deiner Liste.")
+        + " Setze nur dort ein Häkchen, wo du alles verkauft hast. Was woanders liegt oder nicht mit auf dem Bild ist, bleibt ohne Häkchen unverändert.";
+      wegBox.querySelector("div").innerHTML = html;
+      wegBox.querySelectorAll("input").forEach(i => { i.checked = weg.has(i.value); i.onchange = () => { weg[i.checked ? "add" : "delete"](i.value); fuss(); }; });
+    }
+  };
   /* Zwei Zeilen duerfen nicht dieselbe Position ueberschreiben. */
   const doppelt = z => z.item && Z.some(y => y !== z && y.item && y.item.s === z.item.s);
   const urteil = z => {
@@ -454,12 +485,13 @@ function biPruefe(box, erg, urls, zu, neu) {
   };
   const fuss = () => {
     const n = Z.filter(z => z.jetzt).length, offen = Z.filter(z => !z.jetzt && z.u && z.u.was !== "gleich").length;
-    los.disabled = !n; los.textContent = n ? `${n} übernehmen` : "Übernehmen";
+    const w = entfernt().length;
+    los.disabled = !n && !w; los.textContent = [n && `${n} übernehmen`, w && `${w} entfernen`].filter(Boolean).join(", ") || "Übernehmen";
     note.textContent = Z.some(z => z.laedt) ? "Kurse werden geladen …" : offen ? `${offen} noch nicht ausgewählt.` : "";
     box.querySelector(".bi-heute").hidden = seitKauf;
     box.querySelectorAll("[data-s]").forEach(b => { const ja = (b.dataset.s === "1") === seitKauf; b.classList.toggle("on", ja); b.setAttribute("aria-pressed", ja); });
   };
-  const alles = () => { Z.forEach(zeichne); fuss(); };
+  const alles = () => { Z.forEach(zeichne); zeichneWeg(); fuss(); };
   const hole = async z => {
     if (!z.item) return alles();
     const s = z.item.s; z.laedt = true; z.kurs = null; alles();
@@ -507,7 +539,7 @@ function biPruefe(box, erg, urls, zu, neu) {
   Z.forEach(z => { if (z.item) Queue.push(() => waehle(z), "depot"); });
 
   los.onclick = () => {
-    const vorher = JSON.parse(JSON.stringify(depot)), nachher = JSON.parse(JSON.stringify(depot)); let n = 0;
+    const raus = entfernt(), vorher = JSON.parse(JSON.stringify(depot)), nachher = vorher.filter(p => !raus.some(r => r.id === p.id)).map(p => ({ ...p })); let n = 0;
     for (const z of Z.filter(z => z.jetzt)) {
       const { e, a } = z.u, i = a ? nachher.findIndex(p => p.id === a.id) : -1, zahlen = { shares: e.shares, avgEur: e.avgEur, avg: null };
       if (i >= 0) { nachher[i] = { ...nachher[i], ...zahlen }; delete nachher[i].kaeufe; delete nachher[i].plan; }
@@ -515,7 +547,7 @@ function biPruefe(box, erg, urls, zu, neu) {
       n++;
     }
     if (!Depot.replaceAll(nachher)) { Depot.replaceAll(vorher); note.textContent = "Speichern fehlgeschlagen. Der Browser-Speicher ist voll."; return; }
-    box.innerHTML = `<p><b>${n} Position${n === 1 ? "" : "en"} übernommen.</b> Positionen, die nicht im Bild waren, sind unverändert.</p><div class="dp-f-btns"><button class="dp-btn bi-zurueck">Rückgängig</button><button class="dp-btn primary bi-fertig">Fertig</button></div>`;
+    box.innerHTML = `<p><b>${[n && `${n} Position${n === 1 ? "" : "en"} übernommen`, raus.length && `${raus.length} entfernt`].filter(Boolean).join(", ")}.</b> ${raus.length ? `Entfernt: ${raus.map(p => esc(p.n || p.sym)).join(", ")}. Alles andere ist unverändert.` : "Positionen, die nicht im Bild waren, sind unverändert."}</p><div class="dp-f-btns"><button class="dp-btn bi-zurueck">Rückgängig</button><button class="dp-btn primary bi-fertig">Fertig</button></div>`;
     box.querySelector(".bi-zurueck").onclick = () => { Depot.replaceAll(vorher); zu(); renderDepot(); };
     box.querySelector(".bi-fertig").onclick = zu;
     renderDepot();

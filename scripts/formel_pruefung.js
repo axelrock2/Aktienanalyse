@@ -57,6 +57,12 @@ const reihe = (c, a, meta) => ({ meta: { currency: "USD", ...meta }, t: c.map((_
   pruef("Namen aus Broker-Apps finden das richtige Papier", [["Core MSCI World USD (Acc)", "EUNL.DE"], ["Vanguard FTSE All-World (Acc)", "VWCE.DE"], ["FTSE All-World USD (Dist)", "?VGWL.DE"], ["FTSE All-World USD (Acc)", "?VWCE.DE"], ["Siemens", "SIE.DE"], ["Mastercard", "MA"], ["Münchener Rück", "MUV2.DE"], ["Rheinmetall", "RHM.DE"], ["Volkswagen AG Vz.", "VOW3.DE"], ["Hermès", "RMS.PA"], ["Apple Inc.", "AAPL"], ["Bitcoin", "BTC-EUR"], ["AMD", "AMD"]].every(([n, s]) => fi(n) === s));
   pruef("Mehrdeutige und unbekannte Namen gelten nie als sicher", ["MSCI World", "S&P 500 USD (Dist)", "Quatschfirma XYZ", ""].every(n => !M.biFinde(n).sicher));
   pruef("Vorhandene Position: gleich, neuer Stand oder neu", M.biVorhaben({ shares: 10.1, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "gleich" && M.biVorhaben({ shares: 15, geschaetzt: true, avgEur: 5 }, { shares: 10, avgEur: 5 }) === "neuer stand" && M.biVorhaben({}, undefined) === "neu");
+  { const dep = [["a", "SAP.DE", "SAP SE"], ["b", "TSLA", "Tesla, Inc."], ["c", "GOOGL", "Alphabet Inc. Class A"], ["d", "GOOG", "Alphabet Inc. Class C"], ["e", "SAP.DE", "SAP SE"]].map(([id, sym, n]) => ({ id, sym, n, shares: 1 }));
+    const z = (s, n, sicher = true, kand = []) => ({ name: n, item: s ? { s, n } : null, sicher, kand: kand.map(([s, n]) => ({ item: { s, n }, punkte: 0.7 })) });
+    const ids = zeilen => M.biFehlend(zeilen, dep).map(f => f.p.id + (f.vielleicht ? "?" : "")).join();
+    pruef("Nicht auf dem Bild: fehlende Positionen, andere Boerse und doppelte Eintraege gelten als da", ids([z("SAP", "SAP SE"), z("GOOGL", "Alphabet Inc. Class A")]) === "b,d" && ids([]) === "a,b,c,d,e", ids([z("SAP", "SAP SE"), z("GOOGL", "Alphabet Inc. Class A")]));
+    pruef("Nicht auf dem Bild: eine unklare Zeile wird als moeglicher Treffer genannt, eine sichere nicht", ids([z("SAP.DE", "SAP SE"), z("GOOGL", "A"), z("GOOG", "C"), z(null, "Tesl", false, [["TSLA", "Tesla, Inc."]])]) === "b?"
+      && ids([z("SAP.DE", "SAP SE"), z("GOOGL", "A"), z("GOOG", "C"), z("BMW.DE", "BMW", true, [["TSLA", "Tesla, Inc."]])]) === "b"); }
 
   console.log("Taegliche Plausibilitaetspruefung");
   const pw = require("./pruefe_werte.js");
