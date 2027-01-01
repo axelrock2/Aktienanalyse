@@ -101,6 +101,12 @@ Mit der Rendite haben sie nichts zu tun, mit dem Risiko schon. Im Abwärtstrend 
 öfter um 20 %, in der Zone seltener. Die Regeln samt Bilanz prüft `build_bilanz.js` ab
 30.12.2026 laufend (`konrad`).
 
+**Stresstest.** `stress.js` spielt das heutige Depot durch Finanzkrise, Corona-Crash,
+Zinsjahr 2022 und Zollschock: heutige Anteile, am Vortag gekauft, samt Dividenden und
+Wechselkursen. Für Titel, die es noch nicht gab, steht der Welt-Index; fehlt mehr als die
+Hälfte, gibt es keine Zahl. Lange Reihen holt `loadChart(sym, "ab2008")` nach Datum, denn
+bei `range=max` schickt Yahoo nur Monats- oder Quartalskurse.
+
 **Depot aus einem Bildschirmfoto.** `depotbild.js` lässt Qwen (Ollama auf diesem
 Mac) die Positionsliste einer Broker-App abschreiben. Das Bild geht an keinen
 Dienst im Netz und wird nicht gespeichert; einen Ausweg über Claude gibt es dort

@@ -1168,3 +1168,7 @@ body[data-ansicht=depot] main>:not([data-ansicht=depot]){display:none}
 .ko-felder{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px}.ko-felder label{font-size:12px;display:grid;gap:4px}.ko-felder span{display:flex;align-items:center;gap:6px}
 .ko-felder input,.ko-felder select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:14px}.ko-felder input{width:96px;text-align:right}
 @media (max-width:760px){.ko-felder input,.ko-felder select{font-size:16px}}
+.st-t td small{display:block;color:var(--faint);font-size:12px}
+@media (max-width:760px){.rd-tw .st-t{min-width:0;font-size:12.5px}.st-t td small{display:none}.st-t td,.st-t th{padding-left:3px;padding-right:3px}}
+#stress .br-regeln{margin-bottom:12px}
+.br .rd-t td:first-child{min-width:88px}
