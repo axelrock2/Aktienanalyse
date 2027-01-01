@@ -494,7 +494,9 @@ print(json.dumps(R))`], { input: JSON.stringify([k, tage]), cwd: require("path")
     pruef("Sprechweise: Tausenderpunkt, Waehrung, Prozent, Minus, Klammern", M.vtSprich("Rund 12.300\u00a0€ (−8,5 %).") === "Rund 12300 Euro, minus 8,5 Prozent." && M.vtSprich("142,35\u00a0$ am 31.12.2026, 200-Tage-Linie, AT&T") === "142,35 Dollar am 31.12.2026, 200-Tage-Linie, AT und T", M.vtSprich("Rund 12.300\u00a0€ (−8,5 %)."));
     pruef("Saetze: Abkuerzungen und Zahlen trennen nicht", M.vtSaetze("Erstens. Dr. Ing. Muster Inc. steht bei 1.200 €. Gut so. Ja?").length === 3);
     const S = (name, lang, localService, x = {}) => ({ name, lang, localService, voiceURI: name, ...x });
-    pruef("Nur deutsche Stimmen vom Geraet, nie aus dem Netz", M.vtStimmen([S("Google Deutsch", "de-DE", false, { default: true }), S("Eddy", "de-DE", true), S("Anna", "de-DE", true), S("Anna (Premium)", "de-DE", true), S("Samantha", "en-US", true)]).map(v => v.name).join() === "Anna (Premium),Anna,Eddy"); }
+    pruef("Nur deutsche Stimmen vom Geraet, nie aus dem Netz", M.vtStimmen([S("Google Deutsch", "de-DE", false, { default: true }), S("Eddy", "de-DE", true), S("Anna", "de-DE", true), S("Anna (Premium)", "de-DE", true), S("Samantha", "en-US", true)]).map(v => v.name).join() === "Anna (Premium),Anna,Eddy");
+    const py = require("fs").readFileSync(require("path").join(__dirname, "../mac/stimme.py"), "utf8");
+    pruef("Eigene Stimmen: Seite und Helfer kennen dieselben Namen", M.VT_EIGEN.length === 3 && M.VT_EIGEN.every(v => py.includes(`"${v.eigen}":`)) && M.vtEigene().length === 0); }
 
   console.log("Kosten");
   { const k = { betrag: 1000, gebuehr: 1, spanne: 0.002, steuer: 0.25 }, p = M.koPlan({ ein: 100, stop: 95, ziel: 110 }, k);

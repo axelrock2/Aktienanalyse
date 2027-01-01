@@ -112,7 +112,8 @@ Risiko, Positionen, Verbesserungen, Schluss) und liest sie vor. Der Text folgt f
 und den Zahlen von Konrad, Risikobeitrag und Stresstest; kein Sprachmodell. Zu jedem Befund
 rechnet er vor, was eine Änderung bewirken würde, etwa die Schwankung ohne Klumpen. Er fordert
 nicht zu Kauf oder Verkauf auf. Gesprochen wird nur mit Stimmen auf dem Gerät
-(`localService`): Online-Stimmen bekämen sonst den Text mit allen Beträgen.
+(`localService`): Online-Stimmen bekämen sonst den Text mit allen Beträgen. In der Mac-App
+sprechen drei eigene Stimmen, siehe unten.
 
 **Depot aus einem Bildschirmfoto.** `depotbild.js` lässt Qwen (Ollama auf diesem
 Mac) die Positionsliste einer Broker-App abschreiben. Das Bild geht an keinen
@@ -799,6 +800,11 @@ Command Line Tools (`xcode-select --install`) und ein Mac mit Apple-Chip ab macO
   neu bauen muss man nur, wenn sich etwas in `mac/` ändert.
 - Kurse holt sie direkt bei Yahoo, ohne Zwischenweg, und erneuert sie jede Minute, solange das
   Fenster sichtbar ist. Yahoo-Kurse sind je nach Börse rund 15 Minuten verzögert.
+- Den Depot-Vortrag lesen drei eigene Stimmen (Jonas, Konrad, Robin), ohne Netz: `mac/stimme.py`
+  formt sie aus der freien neuronalen Stimme „Thorsten“. Dafür braucht es
+  `python3 -m pip install --user piper-tts` und die Dateien `de_DE-thorsten-medium.onnx` und
+  `.onnx.json` in `~/Library/Application Support/Aktien-Cockpit/stimme/`. Fehlt etwas davon,
+  spricht die Systemstimme.
 - Mit Ollama auf demselben Mac spricht sie ohne weitere Einrichtung.
 - Die Brücke dafür (`window.akNativ`) nimmt nur Aufrufe der eigenen Seite an und lässt nur Yahoo
   sowie zwei Ollama-Befehle (Modelle auflisten, fragen) zu.
