@@ -5,6 +5,7 @@
    Stresstest. Kein Sprachmodell, das etwas dazuerfinden koennte. Er beschreibt den Aufbau
    und rechnet vor, was eine Aenderung bewirken wuerde; er fordert nicht zum Handeln auf.
 
+   In der Mac-App sprechen eigene, natuerlichere Stimmen (mac/stimme.py), sonst die des Geraets.
    Gesprochen wird nur mit Stimmen, die auf dem Geraet liegen (localService). Manche Browser
    bieten auch Stimmen aus dem Netz an, ihnen wuerde der Text mit allen Betraegen geschickt. */
 const VT_KEY = "ak.vorlesen", VT_TEMPO = [0.9, 1, 1.15, 1.3, 1.5], VT_ZEICHEN = 14.5;   // Zeichen je Sekunde bei Tempo 1
@@ -159,19 +160,47 @@ function vtSprich(t) {
 }
 
 /* ---------- Sprechen ---------- */
+/** Eigene Stimmen der Mac-App. Faellt der Helfer aus, uebernimmt bis zum Neuladen die Systemstimme. */
+const VT_EIGEN = [["jonas", "Jonas, natürlich"], ["konrad", "Konrad, tief und ruhig"], ["robin", "Robin, hell"]].map(([eigen, name]) => ({ eigen, name, voiceURI: "eigen:" + eigen, lang: "de-DE", localService: true }));
+const vtEigene = () => typeof window.akSprich === "function" && !Vortrag.eigenAus ? VT_EIGEN : [];
+const vtTon = new Map();                                  // fertige Saetze, damit der naechste ohne Pause kommt
+function vtHole(text, v) {
+  const k = [v.eigen, Vortrag.tempo, text].join("|");
+  if (!vtTon.has(k)) {
+    if (vtTon.size > 6) vtTon.delete(vtTon.keys().next().value);
+    const p = Promise.race([window.akSprich({ text: vtSprich(text), stimme: v.eigen, tempo: Vortrag.tempo }), new Promise((_, n) => setTimeout(() => n(new Error("Zeit")), 15000))]);
+    p.catch(() => vtTon.delete(k)); vtTon.set(k, p);
+  }
+  return vtTon.get(k);
+}
+/** Alles, was gerade spricht, sofort anhalten. */
+function vtStill() { if (Vortrag.audio) { Vortrag.audio.pause(); Vortrag.audio = null; } if (vtKann() && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }
 const vtKann = () => "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function";
 /** Deutsche Stimmen auf diesem Geraet, die natuerlichste zuerst. */
 function vtStimmen(alle = vtKann() ? speechSynthesis.getVoices() : []) {
   const rang = v => /premium|enhanced|erweitert/i.test(v.name + v.voiceURI) ? 0 : v.default ? 1 : /^anna/i.test(v.name) ? 2 : 3;
   return [...alle].filter(v => v.localService === true && /^de\b/i.test(v.lang)).sort((a, b) => rang(a) - rang(b));
 }
-const vtStimme = () => { const l = vtStimmen(); return l.find(v => v.voiceURI === Vortrag.stimme) || l[0] || null; };
+const vtAlle = () => [...vtEigene(), ...vtStimmen()];
+const vtStimme = () => { const l = vtAlle(); return l.find(v => v.voiceURI === Vortrag.stimme) || l[0] || null; };
 const vtMerke = () => { try { localStorage.setItem(VT_KEY, JSON.stringify({ tempo: Vortrag.tempo, stimme: Vortrag.stimme })); } catch (e) {} };
 
 /** Einen Text sprechen. fertig(ok) kommt genau einmal, ausser etwas Neueres hat ihn abgeloest. */
 function vtSage(text, fertig) {
-  const marke = ++Vortrag.marke, v = vtStimme(), u = new SpeechSynthesisUtterance(vtSprich(text)); let los = false;
+  const marke = ++Vortrag.marke, v = vtStimme(); let los = false;
   const ende = ok => { if (marke === Vortrag.marke) { Vortrag.marke++; fertig(ok); } };
+  if (v && v.eigen) {
+    vtStill();
+    vtHole(text, v).then(async wav => {
+      if (marke !== Vortrag.marke) return;
+      const a = Vortrag.audio = new Audio("data:audio/wav;base64," + wav);
+      a.onended = () => ende(true);
+      await new Promise((ja, nein) => { a.onerror = () => nein(new Error("Ton")); a.play().then(ja, nein); });
+    }).catch(x => { if (marke !== Vortrag.marke) return; console.warn("Eigene Stimme:", x); Vortrag.eigenAus = true; vtSage(text, fertig); });
+    return;
+  }
+  if (!v) return ende(false);
+  const u = new SpeechSynthesisUtterance(vtSprich(text));
   u.voice = v; u.lang = v.lang; u.rate = Vortrag.tempo;
   u.onstart = () => { los = true; }; u.onend = () => ende(los);   // Ende ohne Anfang: Hier spricht niemand
   u.onerror = () => ende(false);
@@ -182,7 +211,7 @@ function vtSage(text, fertig) {
 }
 function vtPause() {
   if (!Vortrag.spielt && !Vortrag.stand) return;
-  Vortrag.spielt = false; Vortrag.marke++; if (vtKann()) speechSynthesis.cancel(); vtMarkiere();
+  Vortrag.spielt = false; Vortrag.marke++; vtStill(); vtMarkiere();
 }
 function vtSpiele(i = Vortrag.i) {
   const V = Vortrag; if (!V.saetze.length) return;
@@ -193,8 +222,10 @@ function vtSpiele(i = Vortrag.i) {
     if (!ok) { V.spielt = false; V.hinweis = "stumm"; vtZeichne(); return; }
     if (V.i + 1 >= V.saetze.length || !Depot.list().length) { V.spielt = false; V.i = 0; vtMarkiere(); return; }
     const neu = V.saetze[V.i + 1].k !== V.saetze[V.i].k, marke = V.marke;
-    setTimeout(() => { if (V.spielt && marke === V.marke) vtSpiele(V.i + 1); }, neu ? 650 : 120);
+    setTimeout(() => { if (V.spielt && marke === V.marke) vtSpiele(V.i + 1); }, neu ? 750 : 260);
   });
+  const v = vtStimme(), nach = V.saetze[V.i + 1];
+  if (v.eigen && nach) vtHole(nach.t, v).catch(() => {});
 }
 
 /* ---------- Oberflaeche ---------- */
@@ -236,7 +267,7 @@ const VT_HINWEIS = {
 };
 function vtZeichne() {
   const V = Vortrag, box = $("#vortrag"); if (!box) return;
-  const da = V.saetze.length > 0, alt = da && V.abdruck !== brAbdruck(), l = vtStimmen(), v = vtStimme(), rollt = box.querySelector(".vt-text");
+  const da = V.saetze.length > 0, alt = da && V.abdruck !== brAbdruck(), l = vtAlle(), v = vtStimme(), rollt = box.querySelector(".vt-text");
   const oben = rollt ? rollt.scrollTop : V.rollt || 0;
   box.innerHTML = `<div class="dp-panel br vt"><div class="br-kopf"><div><h4>Dein Depot, vorgelesen</h4><small>Aufbau, Risiko und was sich verbessern lässt</small></div>
       <button class="dp-btn primary" id="vtlos"${V.stand ? " disabled" : ""}>Anhören</button></div>
@@ -248,7 +279,7 @@ function vtZeichne() {
       <div class="vt-wahl"><label>Tempo<select id="vttempo">${VT_TEMPO.map(t => `<option value="${t}"${t === V.tempo ? " selected" : ""}>${String(t).replace(".", ",")}-fach</option>`).join("")}</select></label>
         ${l.length > 1 ? `<label>Stimme<select id="vtstimme">${l.map(x => `<option value="${esc(x.voiceURI)}"${x === v ? " selected" : ""}>${esc(x.name.replace(/\s*\(Deutsch.*$/, ""))}</option>`).join("")}</select></label>` : ""}
         <button class="dp-btn vt-neu">Neu zusammenstellen</button></div>
-      <p class="cp-fuss">Tippe auf einen Satz, um dort weiterzuhören. Stand ${new Date(V.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr. Gesprochen wird auf diesem Gerät, dein Depot verlässt es nicht.</p>`
+      <p class="cp-fuss">Tippe auf einen Satz, um dort weiterzuhören. Stand ${new Date(V.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr. Gesprochen wird auf diesem Gerät, dein Depot verlässt es nicht.${vtEigene().length ? "" : " Natürlicher klingt es in der Mac-App."}</p>`
     : `<p class="br-gruss">Ein kurzer Vortrag erklärt dir, wie dein Depot aufgebaut ist, wo das Risiko steckt und welche Änderungen etwas bewirken würden. Zum Anhören und Mitlesen.</p>`}</div></div>`;
   if (V.stand) zeigeStand(box.querySelector(".vt-lade"), V.stand, "Vortrag wird vorbereitet");
   box.querySelector("#vtlos").onclick = () => V.spielt ? vtPause() : V.saetze.length ? vtSpiele() : vtStarte();

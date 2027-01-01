@@ -3,7 +3,8 @@
 // Die Seite selbst wird nicht mitgeliefert, sondern geladen - so ist die App immer
 // auf dem Stand der Website. Zusaetzlich bekommt sie eine Bruecke fuer zwei Dinge,
 // die ein Browser nicht darf: Yahoo direkt abfragen und mit Ollama auf diesem Mac
-// sprechen. Beides ist auf feste Adressen begrenzt.
+// sprechen. Beides ist auf feste Adressen begrenzt. Den Depot-Vortrag liest ein Helfer
+// (stimme.py) ohne Netz vor.
 import Cocoa
 import WebKit
 import UserNotifications
@@ -83,6 +84,59 @@ final class Melder: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
+/// Natuerliche Stimme: stimme.py laeuft nebenher und bekommt je Satz eine Zeile. Ohne Modell im
+/// Ordner gibt es die Bruecke nicht, dann spricht die Seite mit der Systemstimme.
+final class Stimme: NSObject, WKScriptMessageHandlerWithReply {
+    static let modell = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Aktien-Cockpit/stimme/de_DE-thorsten-medium.onnx")
+    static var da: Bool { FileManager.default.fileExists(atPath: modell.path) && Bundle.main.url(forResource: "stimme", withExtension: "py") != nil }
+    private var prozess: Process?, ein: FileHandle?, rest = Data(), nr = 0
+    private var offen: [Int: (Any?, String?) -> Void] = [:]
+
+    private func starte() throws {
+        let p = Process(), i = Pipe(), o = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = [Bundle.main.url(forResource: "stimme", withExtension: "py")!.path, Stimme.modell.path]
+        p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
+        rest = Data()
+        o.fileHandleForReading.readabilityHandler = { h in
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
+            DispatchQueue.main.async { if self.prozess === p { self.lies(d) } }
+        }
+        p.terminationHandler = { _ in DispatchQueue.main.async { if self.prozess === p { self.ende() } } }
+        try p.run()
+        /* Stirbt der Helfer, darf das Schreiben nicht die ganze App beenden. */
+        _ = fcntl(i.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        prozess = p; ein = i.fileHandleForWriting
+    }
+    private func ende() {
+        prozess = nil; ein = nil
+        let alle = offen.values; offen = [:]
+        alle.forEach { $0(nil, "Die Stimme ist nicht verfügbar") }
+    }
+    private func lies(_ d: Data) {
+        rest.append(d)
+        while let n = rest.firstIndex(of: 10) {
+            let zeile = rest[rest.startIndex..<n]; rest = Data(rest[(n + 1)...])
+            guard let j = try? JSONSerialization.jsonObject(with: Data(zeile)) as? [String: Any], let id = j["id"] as? Int, let f = offen.removeValue(forKey: id) else { continue }
+            if let w = j["wav"] as? String { f(w, nil) } else { f(nil, "Satz nicht gesprochen") }
+        }
+    }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler antwort: @escaping (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, eigene(m.frameInfo.request.url), let d = m.body as? [String: Any], let text = d["text"] as? String
+        else { return antwort(nil, "Nicht erlaubt") }
+        nr += 1
+        let auftrag: [String: Any] = ["id": nr, "text": String(text.prefix(1200)), "stimme": d["stimme"] as? String ?? "jonas", "tempo": d["tempo"] as? Double ?? 1]
+        do {
+            if prozess == nil { try starte() }
+            offen[nr] = antwort
+            try ein!.write(contentsOf: JSONSerialization.data(withJSONObject: auftrag) + Data([10]))
+        } catch { if offen.removeValue(forKey: nr) != nil || prozess == nil { antwort(nil, "Die Stimme ist nicht verfügbar") } }
+    }
+}
+
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UNUserNotificationCenterDelegate {
     private var thema: NSKeyValueObservation?
     /// Haelt den Takt auch bei verdecktem Fenster; der Mac darf trotzdem schlafen.
@@ -95,11 +149,14 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         let k = WKWebViewConfiguration()
         k.userContentController.addScriptMessageHandler(Bruecke(), contentWorld: .page, name: "netz")
         k.userContentController.addScriptMessageHandler(Melder(), contentWorld: .page, name: "melden")
+        k.userContentController.addScriptMessageHandler(Stimme(), contentWorld: .page, name: "stimme")
+        k.mediaTypesRequiringUserActionForPlayback = []          // Satz fuer Satz, der Klick liegt dann schon zurueck
         k.preferences.inactiveSchedulingPolicy = .none
         UNUserNotificationCenter.current().delegate = self
         k.userContentController.addUserScript(WKUserScript(source: """
             window.akNativ = (url, method = "GET", body = null) => webkit.messageHandlers.netz.postMessage({ url, method, body });
             window.akMelden = d => webkit.messageHandlers.melden.postMessage(d);
+            \(Stimme.da ? "window.akSprich = d => webkit.messageHandlers.stimme.postMessage(d);" : "")
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: k)
         web.navigationDelegate = self
