@@ -89,30 +89,30 @@ function brDepot(zeilen, risiko) {
   const K = AK_CONFIG.berater, summe = zeilen.reduce((s, z) => s + z.value, 0), B = [];
   if (!(summe > 0)) return { befunde: B, sektoren: new Map(), summe: 0 };
   const einzel = zeilen.filter(z => z.typ === "EQUITY"), anteil = l => l.reduce((s, z) => s + z.value, 0) / summe;
-  const dazu = (art, titel, text) => B.push({ art, titel, text });
+  const dazu = (was, art, titel, text) => B.push({ was, art, titel, text });
   const gross = einzel.filter(z => z.value / summe >= K.klumpen).sort((a, b) => b.value - a.value);
-  if (gross.length) dazu("gegen", gross.length > 1 ? "Große Einzelpositionen" : "Große Einzelposition",
+  if (gross.length) dazu("klumpen", "gegen", gross.length > 1 ? "Große Einzelpositionen" : "Große Einzelposition",
     `${brListe(gross.map(z => `${z.n} (${brPz(z.value / summe)})`))}. Gewöhnliche Fonds dürfen höchstens ${brPz(K.klumpen)} in eine einzelne Firma stecken, damit ein Fehlgriff nicht das Ganze trifft.`);
   const sektoren = new Map();
   /* Die Quellen nennen Branchen verschieden (Technology, Information Technology); erst uebersetzt sind sie gleich. */
   einzel.forEach(z => z.sec && sektoren.set(dt(z.sec), (sektoren.get(dt(z.sec)) || 0) + z.value / summe));
   const [sek] = [...sektoren].sort((a, b) => b[1] - a[1]);
-  if (sek && sek[1] >= K.sektor) dazu("gegen", "Schwerpunkt in einer Branche", `${sek[0]} macht ${brPz(sek[1])} des Depots aus. Schlechte Nachrichten für die Branche treffen dann vieles zugleich.`);
+  if (sek && sek[1] >= K.sektor) dazu("branche", "gegen", "Schwerpunkt in einer Branche", `${sek[0]} macht ${brPz(sek[1])} des Depots aus. Schlechte Nachrichten für die Branche treffen dann vieles zugleich.`);
   const kr = anteil(zeilen.filter(z => z.typ === "CRYPTOCURRENCY"));
-  if (kr >= K.krypto) dazu("gegen", "Hoher Kryptoanteil", `${brPz(kr)} liegen in Kryptowährungen. Sie schwanken meist mehrfach so stark wie Aktien.`);
+  if (kr >= K.krypto) dazu("krypto", "gegen", "Hoher Kryptoanteil", `${brPz(kr)} liegen in Kryptowährungen. Sie schwanken meist mehrfach so stark wie Aktien.`);
   if (risiko && !risiko.grund) {
     const s = risiko.eintraege.filter(e => e.ueberhang >= AK_CONFIG.portfolio.ueberhangWarnung);
-    if (s.length) dazu("neutral", "Wer das Depot bewegt", `${brListe(s.map(e => `${e.name} (${brPz(e.anteil)} des Risikos bei ${brPz(e.gewicht)} Gewicht)`))}.`);
+    if (s.length) dazu("risiko", "neutral", "Wer das Depot bewegt", `${brListe(s.map(e => `${e.name} (${brPz(e.anteil)} des Risikos bei ${brPz(e.gewicht)} Gewicht)`))}.`);
     const P = [];
     risiko.korr.forEach((z, i) => z.forEach((v, j) => { if (j > i && v >= K.gleichlauf) P.push([v, risiko.symbole[i], risiko.symbole[j]]); }));
     const name = s => (zeilen.find(z => z.sym === s) || {}).n || s;
     P.sort((a, b) => b[0] - a[0]);
-    if (P.length) dazu("neutral", "Laufen fast gleich", `${brListe(P.slice(0, 3).map(p => `${name(p[1])} mit ${name(p[2])}`))}. Zusammen streuen sie kaum mehr als eine Position allein.`);
+    if (P.length) dazu("gleichlauf", "neutral", "Laufen fast gleich", `${brListe(P.slice(0, 3).map(p => `${name(p[1])} mit ${name(p[2])}`))}. Zusammen streuen sie kaum mehr als eine Position allein.`);
   }
   const klein = zeilen.filter(z => z.value / summe < K.klein);
-  if (klein.length >= 3) dazu("neutral", "Viele Kleinstpositionen", `${klein.length} Positionen liegen unter ${brPz(K.klein)}. Selbst eine Verdopplung würde das Depot kaum bewegen, im Blick behalten musst du sie trotzdem.`);
+  if (klein.length >= 3) dazu("klein", "neutral", "Viele Kleinstpositionen", `${klein.length} Positionen liegen unter ${brPz(K.klein)}. Selbst eine Verdopplung würde das Depot kaum bewegen, im Blick behalten musst du sie trotzdem.`);
   const fonds = anteil(zeilen.filter(z => z.typ === "ETF" || z.typ === "MUTUALFUND"));
-  if (!B.some(b => b.art === "gegen")) dazu("fuer", "Kein Klumpen", `Keine Einzelaktie über ${brPz(K.klumpen)}, keine Branche über ${brPz(K.sektor)}${fonds > 0 ? `, ${brPz(fonds)} in Fonds` : ""}.`);
+  if (!B.some(b => b.art === "gegen")) dazu("", "fuer", "Kein Klumpen", `Keine Einzelaktie über ${brPz(K.klumpen)}, keine Branche über ${brPz(K.sektor)}${fonds > 0 ? `, ${brPz(fonds)} in Fonds` : ""}.`);
   return { befunde: B, sektoren, summe };
 }
 
@@ -174,7 +174,7 @@ async function brRechne(rows, charts, st) {
     }
   });
   const zeilen = da.map(r => ({ sym: r.sym, n: r.n, value: r.value, shares: r.shares, sec: r.sec, typ: pos.get(r.sym).typ }));
-  const depot = brDepot(zeilen, cpPortfolio(da, charts));
+  const risiko = cpPortfolio(da, charts), depot = brDepot(zeilen, risiko);
   await Promise.all([Chancen.load(), Termine.load()]).catch(() => {});
   Berater.studie ||= await fetch("data/konrad_studie.json?v=1").then(x => x.ok ? x.json() : null).catch(() => null);
   const vor = brVorauswahl((Chancen.daten && Chancen.daten.titel) || [], zeilen, depot.sektoren), eigen = brDepotMonate(zeilen, charts), offen = [...vor], kand = [];
@@ -190,7 +190,7 @@ async function brRechne(rows, charts, st) {
     }
   });
   st.weiter(st.gesamt);
-  return { zeit: Date.now(), waehrung, abdruck, pos: da.map(r => pos.get(r.sym)), fehlt: rows.filter(r => !(r.ok && r.value > 0)).length, depot, ideen: brAuswahl(kand), geprueft: vor.length, stand: Chancen.daten && Chancen.daten.generated };
+  return { zeit: Date.now(), waehrung, abdruck, zeilen, risiko, pos: da.map(r => pos.get(r.sym)), fehlt: rows.filter(r => !(r.ok && r.value > 0)).length, depot, ideen: brAuswahl(kand), geprueft: vor.length, stand: Chancen.daten && Chancen.daten.generated };
 }
 const brOeffne = (e, sym) => {
   const p = e.pos.find(x => x.r.sym === sym), k = e.ideen.find(x => x.t.sym === sym);
@@ -243,6 +243,16 @@ function brHtml(e) {
       <p>Dein Einstandskurs zählt nicht: Was du bezahlt hast, sagt nichts darüber, wie es weitergeht.</p></details>
     <p class="dp-warn">Ausgedachte Figur mit festen Regeln, keine Anlageberatung. Sie kennt weder deine Ziele noch deine Rücklagen, Steuern oder deinen Zeitplan. Die Entscheidung triffst du.</p>`;
 }
+/** Rechnen und zeigen. Laeuft es schon, kommt derselbe Lauf zurueck. */
+function brStarte(rows, charts) {
+  if (Berater.stand) return Berater.lauf;
+  Berater.stand = stand(brZusammen(rows).length + AK_CONFIG.berater.kandidaten); Berater.fehler = false;
+  brZeichne(rows, charts);
+  return (Berater.lauf = (async () => {
+    try { Berater.erg = await brRechne(rows, charts, Berater.stand); } catch (x) { console.error(x); Berater.fehler = true; }
+    Berater.stand = null; brZeichne(DepotUI.rows, DepotUI.charts);
+  })());
+}
 function brZeichne(rows, charts) {
   const box = $("#berater");
   if (!box) return;
@@ -253,13 +263,7 @@ function brZeichne(rows, charts) {
       : `<p class="br-gruss">Ich prüfe jede Position nach denselben Regeln, sehe mir den Aufbau deines Depots an und suche Titel, die dazu passen könnten. Alles bleibt auf diesem Gerät.</p>`}</div></div>`;
   /* Das Depot zeichnet sich alle paar Minuten neu, auch waehrend hier gerechnet wird. */
   if (Berater.stand) zeigeStand(box.querySelector(".br-in"), Berater.stand, "Konrad rechnet");
-  $("#brlos").onclick = async () => {
-    if (Berater.stand) return;
-    Berater.stand = stand(brZusammen(rows).length + AK_CONFIG.berater.kandidaten); Berater.fehler = false;
-    brZeichne(rows, charts);
-    try { Berater.erg = await brRechne(rows, charts, Berater.stand); } catch (x) { console.error(x); Berater.fehler = true; }
-    Berater.stand = null; brZeichne(DepotUI.rows, DepotUI.charts);
-  };
+  $("#brlos").onclick = () => brStarte(rows, charts);
   if (Berater.stand || !e) return;
   box.querySelectorAll("[data-br]").forEach(d => d.ontoggle = () => Berater.offen[d.open ? "add" : "delete"](d.dataset.br));
   box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => brOeffne(e, b.dataset.open));

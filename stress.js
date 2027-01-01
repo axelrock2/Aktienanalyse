@@ -83,6 +83,14 @@ function stHtml(e) {
     <details class="br-regeln"><summary>Was am meisten verloren hätte</summary>${mehr}</details>
     <p class="cp-note">Gerechnet mit deinen heutigen Anteilen, samt Dividenden und Wechselkursen. Für Titel, die es noch nicht gab, steht der Welt-Index. Deine Aktien haben diese Krisen überlebt, sonst wären sie nicht im Depot. Die nächste kann anders und schlimmer verlaufen.</p>`;
 }
+function stStarte(rows) {
+  if (Stress.stand) return Stress.lauf;
+  Stress.stand = stand(brZusammen(rows).length + 1); Stress.fehler = false; stZeichne(rows);
+  return (Stress.lauf = (async () => {
+    try { Stress.erg = await stRechne(rows, Stress.stand); } catch (x) { console.error(x); Stress.fehler = true; }
+    Stress.stand = null; stZeichne(DepotUI.rows);
+  })());
+}
 function stZeichne(rows) {
   const box = $("#stress"); if (!box) return;
   const e = Stress.erg && Stress.erg.waehrung === depotCur() ? Stress.erg : null;
@@ -91,10 +99,5 @@ function stZeichne(rows) {
     <div class="br-in">${Stress.fehler ? `<div class="notice">Die alten Kurse waren nicht abrufbar. Versuche es gleich noch einmal.</div>` : ""}${e && e.abdruck !== brAbdruck() ? `<div class="notice">Dein Depot hat sich seitdem geändert. Rechne neu, damit das Ergebnis stimmt.</div>` : ""}${e ? stHtml(e)
       : `<p class="br-gruss">Wie viel Euro hättest du zwischenzeitlich verloren, und wie lange hätte die Erholung gedauert?</p>`}</div></div>`;
   if (Stress.stand) zeigeStand(box.querySelector(".br-in"), Stress.stand, "Lade alte Kurse");
-  $("#stlos").onclick = async () => {
-    if (Stress.stand) return;
-    Stress.stand = stand(brZusammen(rows).length + 1); Stress.fehler = false; stZeichne(rows);
-    try { Stress.erg = await stRechne(rows, Stress.stand); } catch (x) { console.error(x); Stress.fehler = true; }
-    Stress.stand = null; stZeichne(DepotUI.rows);
-  };
+  $("#stlos").onclick = () => stStarte(rows);
 }

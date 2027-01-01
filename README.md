@@ -107,6 +107,13 @@ Wechselkursen. Für Titel, die es noch nicht gab, steht der Welt-Index; fehlt me
 Hälfte, gibt es keine Zahl. Lange Reihen holt `loadChart(sym, "ab2008")` nach Datum, denn
 bei `range=max` schickt Yahoo nur Monats- oder Quartalskurse.
 
+**Depot-Vortrag.** `vortrag.js` erklärt das Depot in sechs Kapiteln (Überblick, Aufbau,
+Risiko, Positionen, Verbesserungen, Schluss) und liest sie vor. Der Text folgt festen Regeln
+und den Zahlen von Konrad, Risikobeitrag und Stresstest; kein Sprachmodell. Zu jedem Befund
+rechnet er vor, was eine Änderung bewirken würde, etwa die Schwankung ohne Klumpen. Er fordert
+nicht zu Kauf oder Verkauf auf. Gesprochen wird nur mit Stimmen auf dem Gerät
+(`localService`): Online-Stimmen bekämen sonst den Text mit allen Beträgen.
+
 **Depot aus einem Bildschirmfoto.** `depotbild.js` lässt Qwen (Ollama auf diesem
 Mac) die Positionsliste einer Broker-App abschreiben. Das Bild geht an keinen
 Dienst im Netz und wird nicht gespeichert; einen Ausweg über Claude gibt es dort
