@@ -459,6 +459,8 @@ async function depotBuildRows(st) {
       } catch (e) { /* Kurs nicht verfügbar */ }
       teil.ende();
       const cur = (chart && chart.meta.currency) || p.cur || "";
+      /* Ohne gespeicherte Waehrung kennt sie erst der Kurs. Sonst fehlte die Position in allen Summen. */
+      if (depotRate(cur) == null) await depotEnsureFx([cur]).catch(() => {});
       const rate = depotRate(cur);
       const price = chart ? chart.c[chart.c.length - 1] : null;
       const avgConv = costPerShare(p, cur);                 // Einstand je Anteil in Anzeigewaehrung

@@ -95,7 +95,11 @@ Depots selbst nach, zum Schlusskurs des Ausführungstags und ohne Gebühren.
 **Depotblick (Konrad Kühl).** `berater.js` ordnet jede Position nach festen Regeln ein
 (überprüfen, in der Einstiegszone, im Plan, nicht einzuordnen), benennt Klumpen im Depot und
 sucht im Chancenraum Titel, die dazu passen. Keine Aufforderung zu Kauf oder Verkauf, kein
-Sprachmodell, alles im Browser. Schwellen: `AK_CONFIG.berater`.
+Sprachmodell, alles im Browser. Schwellen: `AK_CONFIG.berater`. Die Kursregeln hat
+`scripts/konrad_befund.js` für jeden Monat seit 2011 nachgerechnet (`data/konrad_studie.json`):
+Mit der Rendite haben sie nichts zu tun, mit dem Risiko schon. Im Abwärtstrend fiel der Kurs
+öfter um 20 %, in der Zone seltener. Die Regeln samt Bilanz prüft `build_bilanz.js` ab
+30.12.2026 laufend (`konrad`).
 
 **Depot aus einem Bildschirmfoto.** `depotbild.js` lässt Qwen (Ollama auf diesem
 Mac) die Positionsliste einer Broker-App abschreiben. Das Bild geht an keinen

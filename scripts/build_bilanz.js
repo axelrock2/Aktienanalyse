@@ -177,6 +177,19 @@ function renditeAb(k, am, n) {
   return i < 0 || i + n >= k.t.length ? null : k.a[i + n] / k.a[i] - 1;
 }
 
+/** Fasst woechentliche Unterschiede zusammen. */
+function spannenUrteil(spannen, n) {
+  /* Nur Zeitraeume, die sich nicht ueberschneiden, sind eigene Beobachtungen. Ein Tag
+     Spielraum, weil der Lauf nicht jede Woche zur selben Stunde startet. */
+  const frei = []; for (const x of spannen) if (!frei.length || x.am - frei[frei.length - 1].am >= (n * 7 / 5 - 1) * TAG) frei.push(x);
+  if (!spannen.length) return null;
+  const d = frei.map(x => x.d), m = mittel(d), sd = d.length > 1 ? Math.sqrt(d.reduce((s, x) => s + (x - m) ** 2, 0) / (d.length - 1)) : null;
+  const t = sd > 0 ? m / (sd / Math.sqrt(d.length)) : null;
+  /* Bei 26 Methoden schlaegt eine Schwelle von 2 staendig zufaellig an, deshalb 3. */
+  return { spanne: mittel(spannen.map(x => x.d)), n: spannen.length, frei: frei.length, t,
+    urteil: frei.length < MIN_WOCHEN ? "zu frueh" : t > 3 ? "trennt" : t < -3 ? "verkehrt" : "nicht belegt" };
+}
+
 /** Je Methode: Rendite der Titel mit "dafuer" minus der mit "dagegen", je Woche. */
 function werteUrteileAus(protokolle, kurse) {
   const namen = [...new Set(protokolle.flatMap(p => p.methoden))];
@@ -194,17 +207,47 @@ function werteUrteileAus(protokolle, kurse) {
         }
         if (g["+"].length >= 5 && g["-"].length >= 5) spannen.push({ am: p.am, d: mittel(g["+"]) - mittel(g["-"]) });
       }
-      /* Nur Zeitraeume, die sich nicht ueberschneiden, sind eigene Beobachtungen. Ein Tag
-         Spielraum, weil der Lauf nicht jede Woche zur selben Stunde startet. */
-      const frei = []; for (const x of spannen) if (!frei.length || x.am - frei[frei.length - 1].am >= (n * 7 / 5 - 1) * TAG) frei.push(x);
-      if (!spannen.length) continue;
-      const d = frei.map(x => x.d), m = mittel(d), sd = d.length > 1 ? Math.sqrt(d.reduce((s, x) => s + (x - m) ** 2, 0) / (d.length - 1)) : null;
-      const t = sd > 0 ? m / (sd / Math.sqrt(d.length)) : null;
-      /* Bei 26 Methoden schlaegt eine Schwelle von 2 staendig zufaellig an, deshalb 3. */
-      zeile[h] = { spanne: mittel(spannen.map(x => x.d)), n: spannen.length, frei: frei.length, t,
-        urteil: frei.length < MIN_WOCHEN ? "zu frueh" : t > 3 ? "trennt" : t < -3 ? "verkehrt" : "nicht belegt" };
+      const e = spannenUrteil(spannen, n); if (e) zeile[h] = e;
     }
     aus.methoden.push(zeile);
+  }
+  return aus;
+}
+
+/* Konrads Regeln (berater.js) brauchen Bilanzurteile, und die gibt es nur ab Beginn des
+   Protokolls. Deshalb werden seine Einordnungen hier aus Protokoll und Kursen nachgebildet. */
+const GRUPPEN = {
+  "Bewertung": ["KGV", "EV/EBIT", "KBV", "FCF-Rendite", "DCF", "Zyklusbereinigtes KGV", "Analystenziel"],
+  "Qualität": ["Eigenkapitalrendite", "Margentrend", "Piotroski", "Altman Z", "Schulden"],
+  "Wachstum": ["Umsatz p. a.", "Gewinn p. a.", "Ausschüttungsquote"],
+};
+/** "pruefen", "zone" oder "rest"; null ohne genug Kursgeschichte oder Bilanz. */
+function konradLage(urteile, methoden, k, am, stimme) {
+  const { bereite, stuetze } = require("./punkte_befund.js"), bis = k.t.findIndex(t => t + TAG / 2 > am), d = (bis < 0 ? k.t.length : bis) - 1;
+  if (d < 200) return null;
+  const s = Object.fromEntries(Object.entries(GRUPPEN).map(([g, namen]) => { const u = namen.map(n => urteile[methoden.indexOf(n)]), z = x => u.filter(y => y === x).length;
+    return [g, stimme({ fuer: z("+"), neutral: z("0"), gegen: z("-") })]; }));
+  if (s["Qualität"] == null && s["Bewertung"] == null) return null;
+  const a = stuetze(k, bereite(k), d), schwach = Object.values(s).includes(-1);
+  if (a.kurs < a.s200 && a.s50 < a.s200 && schwach) return "pruefen";
+  return a.kurs <= a.basis * 1.035 && a.kurs > a.s200 && a.s50 > a.s200 * 0.985 && !schwach ? "zone" : "rest";
+}
+/** Je Einordnung: Rendite und tiefster Stand der Titel minus die aller uebrigen, je Woche. */
+function werteKonradAus(protokolle, kurse, stimme) {
+  const aus = { von: protokolle.length ? protokolle[0].datum : null, heute: null };
+  const reihen = protokolle.map(p => ({ am: p.am, lagen: Object.entries(p.titel).filter(([s]) => kurse[s]).map(([s, u]) => [s, konradLage(u, p.methoden, kurse[s], p.am, stimme)]).filter(x => x[1]) }));
+  if (reihen.length) aus.heute = Object.fromEntries(["pruefen", "zone", "rest"].map(l => [l, reihen.at(-1).lagen.filter(x => x[1] === l).length]));
+  const tief = (k, am, n) => { const i = k.t.findIndex(t => t > am); return i < 0 || i + n >= k.t.length ? null : Math.min(...k.a.slice(i, i + n + 1)) / k.a[i] - 1; };
+  for (const l of ["pruefen", "zone"]) {
+    aus[l] = {};
+    for (const [h, n] of Object.entries(HORIZONTE)) for (const [was, f] of [["rendite", renditeAb], ["tief", tief]]) {
+      const sp = [];
+      for (const r of reihen) {
+        const w = r.lagen.map(([s, x]) => [x, f(kurse[s], r.am, n)]).filter(x => x[1] != null), A = w.filter(x => x[0] === l).map(x => x[1]), B = w.filter(x => x[0] !== l).map(x => x[1]);
+        if (A.length >= 3 && B.length >= 5) sp.push({ am: r.am, d: mittel(A) - mittel(B) });
+      }
+      const e = spannenUrteil(sp, n); if (e) (aus[l][h] ||= {})[was] = e;
+    }
   }
   return aus;
 }
@@ -228,7 +271,7 @@ function neuePlaene(plaene, liste, kurse) {
   return neu;
 }
 
-module.exports = { spiele, halte, vergleich, bereich, punkteUnterschied, eichung, werteChancenAus, werteUrteileAus, neuePlaene, renditeAb, atrVor };
+module.exports = { spiele, halte, vergleich, bereich, punkteUnterschied, eichung, werteChancenAus, werteUrteileAus, werteKonradAus, konradLage, GRUPPEN, neuePlaene, renditeAb, atrVor };
 
 /* ---------- Lauf ---------- */
 async function lauf() {
@@ -287,8 +330,9 @@ async function lauf() {
       fs.writeFileSync(path.join(ORDNER, p.datum + ".json"), JSON.stringify(p).replace(/"titel":\{/, '"titel":{\n').replace(/",(?="[^"]+":"[-+0.]+")/g, '",\n') + "\n");
     } else console.error("Zu wenige Urteile - diese Woche wird beim naechsten Lauf nachgeholt.");
   }
+  const protokolle = dateien().map(f => lies(path.join(ORDNER, f)));
   const bilanz = { stand: datum(Date.now()), regeln: { warten: WARTEN, halten: HALTEN, minWochen: MIN_WOCHEN, minBloecke: MIN_BLOECKE },
-    chancen: werteChancenAus(plaene, kurse), urteile: werteUrteileAus(dateien().map(f => lies(path.join(ORDNER, f))), kurse) };
+    chancen: werteChancenAus(plaene, kurse), urteile: werteUrteileAus(protokolle, kurse), konrad: werteKonradAus(protokolle, kurse, S.brStimme) };
   fs.writeFileSync(ZIEL, JSON.stringify(bilanz, (k, v) => typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v));
   console.log(`${da} Kursreihen, ${plaene.length} Plaene (${plaene.length - vorher} neu), ${bilanz.urteile.wochen} Wochen Urteile`);
 }
